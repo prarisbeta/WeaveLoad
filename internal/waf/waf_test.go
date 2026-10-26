@@ -88,8 +88,12 @@ func TestClient_Status(t *testing.T) {
 	}
 
 	down := (&Client{MetricsURL: "http://127.0.0.1:1"}).Status(context.Background())
-	if down.Reachable || down.Error == "" || len(down.Warnings()) != 1 {
+	if down.Reachable || len(down.Warnings()) != 1 {
 		t.Errorf("unreachable agent status = %+v", down)
+	}
+	// An operator sees what to do, not Go's "dial tcp ... connection refused".
+	if !strings.Contains(down.Error, "belum dipasang atau belum berjalan") || strings.Contains(down.Error, "dial tcp") {
+		t.Errorf("error = %q, want a plain explanation of a refused connection", down.Error)
 	}
 	if st := (&Client{}).Status(context.Background()); st.Reachable || st.Error == "" {
 		t.Errorf("unconfigured status = %+v", st)

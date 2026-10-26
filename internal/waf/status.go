@@ -2,11 +2,14 @@ package waf
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
+	"net"
 	"net/http"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -129,6 +132,19 @@ func StatusFromMetrics(samples []Sample) Status {
 	return st
 }
 
+// describeError turns a failed scrape into a sentence an operator can act
+// on, instead of the Go network error ("dial tcp ... connection refused").
+func describeError(err error) string {
+	var ne net.Error
+	switch {
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "tidak ada proses yang mendengarkan di alamat metrics: agen belum dipasang atau belum berjalan"
+	case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()):
+		return fmt.Sprintf("agen tidak menjawab dalam %d detik", int(scrapeTimeout.Seconds()))
+	}
+	return "gagal terhubung ke alamat metrics"
+}
+
 // Client reads the agent's metrics endpoint.
 type Client struct {
 	// MetricsURL is the base address given to coraza-spoa --metrics-addr,
@@ -170,7 +186,7 @@ func (c *Client) Status(ctx context.Context) Status {
 	}
 	resp, err := get("/metrics")
 	if err != nil {
-		st.Error = err.Error()
+		st.Error = describeError(err)
 		return st
 	}
 	defer resp.Body.Close()

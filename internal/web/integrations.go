@@ -67,7 +67,11 @@ func (h *IntegrationsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	}
 	if h.WAF != nil {
 		data.Status = h.WAF.Status(r.Context())
-		data.Warnings = data.Status.Warnings()
+		// An agent that is down is already the status card's headline; a
+		// second red box saying the same thing is noise.
+		if data.Status.Reachable {
+			data.Warnings = data.Status.Warnings()
+		}
 		if data.Status.Requests > 0 {
 			data.HitRate = strconv.FormatFloat(100*data.Status.Denied/data.Status.Requests, 'f', 2, 64)
 		}
