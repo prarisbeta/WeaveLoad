@@ -31,8 +31,23 @@ func NewTailerAtEnd(path string) (*Tailer, error) {
 // call (or since construction, for a fresh Tailer), parsed the same way
 // Read parses lines. A trailing partial line (no final newline yet) is left
 // unconsumed and picked up by a later call, once it's complete — the offset
-// only ever advances past a line that ended in '\n'.
+// only ever advances past a line that ended in a newline.
 func (t *Tailer) ReadNew() ([]Line, error) {
+	raw, err := t.ReadNewRaw()
+	if err != nil || len(raw) == 0 {
+		return nil, err
+	}
+	lines := make([]Line, 0, len(raw))
+	for _, r := range raw {
+		lines = append(lines, parseLine(r))
+	}
+	return lines, nil
+}
+
+// ReadNewRaw is ReadNew without HAProxy parsing: the complete new lines as
+// text, for tailing other logs (the WAF's JSON log) with the same rotation
+// and partial-line handling.
+func (t *Tailer) ReadNewRaw() ([]string, error) {
 	f, err := os.Open(t.Path)
 	if err != nil {
 		return nil, err
@@ -55,14 +70,14 @@ func (t *Tailer) ReadNew() ([]Line, error) {
 	if err != nil {
 		return nil, err
 	}
-	lastNL := bytes.LastIndexByte(buf, '\n')
+	lastNL := bytes.LastIndexByte(buf, 10) // '\n'
 	if lastNL < 0 {
 		return nil, nil // no complete line yet
 	}
 
-	var lines []Line
-	for _, raw := range bytes.Split(buf[:lastNL], []byte("\n")) {
-		lines = append(lines, parseLine(string(raw)))
+	var lines []string
+	for _, raw := range bytes.Split(buf[:lastNL], []byte{10}) {
+		lines = append(lines, string(raw))
 	}
 	t.offset += int64(lastNL) + 1
 	return lines, nil

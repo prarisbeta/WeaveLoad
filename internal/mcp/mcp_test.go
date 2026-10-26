@@ -105,8 +105,8 @@ func TestToolsListMarksReadToolsReadOnlyAndNotPropose(t *testing.T) {
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Tools) != 16 {
-		t.Fatalf("got %d tools, want 16", len(out.Tools))
+	if len(out.Tools) != 18 {
+		t.Fatalf("got %d tools, want 18", len(out.Tools))
 	}
 	for _, tl := range out.Tools {
 		ro := tl.Annotations["readOnlyHint"] == true
@@ -131,6 +131,8 @@ func TestToolCall_ReadToolsHitTheRightPaths(t *testing.T) {
 		`{"name":"get_top_error_paths","arguments":{"class":"5xx","lines":500,"limit":5}}`: "/traffic/errors?class=5xx&limit=5&lines=500",
 		`{"name":"get_ip_profile","arguments":{"ip":"203.0.113.9"}}`:                       "/security/ip/203.0.113.9",
 		`{"name":"list_security_events"}`:                                                  "/security/events",
+		`{"name":"get_waf_status"}`:                                                        "/waf/status",
+		`{"name":"list_waf_events","arguments":{"limit":10}}`:                              "/waf/events?limit=10",
 		`{"name":"list_security_events","arguments":{"rule":"brute_force","severity":"high","status":"open","ip":"203.0.113.9","since":"7d","limit":20,"page":2}}`: "/security/events?ip=203.0.113.9&limit=20&page=2&rule=brute_force&severity=high&since=7d&status=open",
 		`{"name":"get_security_event","arguments":{"id":42}}`:             "/security/events/42",
 		`{"name":"get_waiting_room","arguments":{"minutes":30}}`:          "/waiting-room?minutes=30",

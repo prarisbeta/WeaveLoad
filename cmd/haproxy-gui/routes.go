@@ -25,6 +25,7 @@ import (
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/sysinfo"
 	"haproxy-gui/internal/threatintel"
+	"haproxy-gui/internal/waf"
 	"haproxy-gui/internal/web"
 )
 
@@ -67,6 +68,8 @@ type routeDeps struct {
 	canary    *canary.Watcher
 	intel     *threatintel.Service // nil unless feeds or an AbuseIPDB key are configured
 	geo       *geoip.Locator       // nil unless a GeoIP database is configured
+	wafClient *waf.Client          // nil unless the WAF integration is on
+	wafConfig waf.Config
 	fleetHub  *fleet.Hub
 	gate      *license.Gate // nil allows everything (tests, development)
 }
@@ -275,6 +278,16 @@ func buildRoutes(d routeDeps) http.Handler {
 	}
 	mux.Handle("GET /ask", chain(&web.CopilotPageHandler{Templates: d.templates, Enabled: aiProvider != nil}, requireAuth, requireViewSecurity))
 	mux.Handle("POST /api/ai/ask", chain(&web.CopilotAskHandler{Provider: aiProvider, Toolbox: toolbox, Engine: d.policy, Audit: d.store, Templates: d.templates}, requireAuth, requireViewSecurity, auth.RequireCSRF))
+
+	// --- Integrations: the coraza-spoa WAF (read-only) ---
+	integrations := &web.IntegrationsHandler{Config: d.wafConfig, Haproxy: d.cfgfile, Store: d.store, Templates: d.templates}
+	apiWAFStatus := &web.APIV1WAFStatusHandler{Config: d.wafConfig, Haproxy: d.cfgfile}
+	if d.wafClient != nil { // a nil *Client in the interface would not compare equal to nil
+		integrations.WAF, apiWAFStatus.WAF = d.wafClient, d.wafClient
+	}
+	mux.Handle("GET /integrations", chain(integrations, requireAuth, requireViewSecurity))
+	mux.Handle("GET /api/v1/waf/status", chain(apiWAFStatus, requireAPI, requireViewSecurity))
+	mux.Handle("GET /api/v1/waf/events", chain(&web.APIV1WAFEventsHandler{Store: d.store}, requireAPI, requireViewSecurity))
 
 	// --- Policy Engine: the single gate for automated and proposed changes ---
 	requirePolicyView := requireViewSecurity

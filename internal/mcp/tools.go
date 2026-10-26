@@ -53,7 +53,7 @@ func Tools() []Tool {
 			}, Required: []string{"ip"}}, Annotations: readOnly},
 		{Name: "list_security_events", Description: "List security detections (the Security page): brute force, path scans, sensitive probes, rate anomalies, threat-intel hits and so on, newest first, with the total count, the 10 highest-risk IPs, and ip_info (country, ASN/network operator and ISP of each IP, when GeoIP or threat intelligence knows them). Filter by rule, severity, status, IP and time window.",
 			InputSchema: Schema{Type: "object", Properties: map[string]any{
-				"rule":     str("brute_force, rate_anomaly, path_scan, sensitive_probe, http_abuse, backend_abuse, rate_limited, threat_intel, known_bad_ip or traffic_anomaly (optional)"),
+				"rule":     str("brute_force, rate_anomaly, path_scan, sensitive_probe, http_abuse, backend_abuse, rate_limited, threat_intel, known_bad_ip, traffic_anomaly, waf_block or waf_anomaly (optional)"),
 				"severity": str("low, medium, high or critical (optional)"),
 				"status":   str("open, acknowledged, dismissed or escalated (optional)"),
 				"ip":       str("Only detections against this IP (optional)"),
@@ -65,6 +65,12 @@ func Tools() []Tool {
 			InputSchema: Schema{Type: "object", Properties: map[string]any{
 				"id": map[string]any{"type": "integer", "description": "Security event ID"},
 			}, Required: []string{"id"}}, Annotations: readOnly},
+		{Name: "get_waf_status", Description: "Status of the WAF agent: reachable and healthy, requests inspected, requests it decided to block, detect-only count, rule matches, p95 handling time, loaded rule sets, per-application counters, warnings, and whether haproxy.cfg is wired to it (backend, filter, blocking mode). Enabled=false when the integration is off.",
+			InputSchema: Schema{Type: "object", Properties: map[string]any{}}, Annotations: readOnly},
+		{Name: "list_waf_events", Description: "Newest WAF detections of the last 7 days (waf_block: anomaly score exceeded; waf_anomaly: attack rules matched), with client IP, severity, hit counts, rule IDs, attack classes, MITRE techniques and sample URIs in each event's evidence.",
+			InputSchema: Schema{Type: "object", Properties: map[string]any{
+				"limit": map[string]any{"type": "integer", "description": "Rows to return (1-200, default 25)"},
+			}}, Annotations: readOnly},
 		{Name: "get_waiting_room", Description: "Show how many visitors are held on the waiting page (HTTP 429) right now: visitors waiting, admitted and abandoned in the look-back window, 429 responses, longest wait, per-pool counts and the longest-waiting client IPs. Estimated from the access log, so counts are distinct client IPs.",
 			InputSchema: Schema{Type: "object", Properties: map[string]any{
 				"minutes": map[string]any{"type": "integer", "description": "Look-back window in minutes (1-60, default 10)"},

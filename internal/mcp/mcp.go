@@ -245,6 +245,14 @@ func (s *Server) callTool(ctx context.Context, p CallToolParams) (map[string]any
 			return nil, &Error{Code: CodeInvalidParams, Message: "Valid security event ID is required"}
 		}
 		return get(fmt.Sprintf("/security/events/%d", id))
+	case "get_waf_status":
+		return get("/waf/status")
+	case "list_waf_events":
+		path := "/waf/events"
+		if n := intArg(p.Arguments["limit"]); n > 0 {
+			path += "?limit=" + strconv.FormatInt(n, 10)
+		}
+		return get(path)
 	case "get_active_sessions":
 		return get("/sessions")
 	case "list_incidents":

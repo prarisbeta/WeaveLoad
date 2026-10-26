@@ -20,6 +20,8 @@ const (
 	RuleThreatIntel    Rule = "threat_intel"
 	RuleKnownBadIP     Rule = "known_bad_ip"
 	RuleTrafficAnomaly Rule = "traffic_anomaly"
+	RuleWAFBlock       Rule = "waf_block"   // the WAF's anomaly score exceeded its threshold
+	RuleWAFAnomaly     Rule = "waf_anomaly" // attack rules matched without reaching a verdict
 )
 
 // Severity ranks how serious a Detection is. Higher severities contribute

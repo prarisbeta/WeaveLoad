@@ -42,3 +42,21 @@ func TestProposeBlocks_NilPolicyIsNoOp(t *testing.T) {
 	r := &Runner{}
 	r.proposeBlocks([]Detection{{Rule: RuleThreatIntel, Severity: SeverityCritical, SubjectType: SubjectIP, Subject: "9.9.9.1"}}, map[string]float64{"9.9.9.1": 99}, nil)
 }
+
+func TestProposeBlocks_WAFVerdictIsProposeOnly(t *testing.T) {
+	sub := &captureSubmitter{}
+	r := &Runner{Policy: sub}
+	dets := []Detection{
+		{Rule: RuleWAFBlock, Severity: SeverityHigh, SubjectType: SubjectIP, Subject: "9.9.9.1", Count: 4, Fingerprint: "fp-waf"},
+		{Rule: RuleWAFAnomaly, Severity: SeverityHigh, SubjectType: SubjectIP, Subject: "9.9.9.2"}, // no verdict: never proposed
+		{Rule: RuleWAFBlock, Severity: SeverityMedium, SubjectType: SubjectIP, Subject: "9.9.9.3"},
+	}
+	r.proposeBlocks(dets, map[string]float64{"9.9.9.1": 70, "9.9.9.2": 90, "9.9.9.3": 90}, map[string]int64{"fp-waf": 42})
+	if len(sub.got) != 1 {
+		t.Fatalf("submitted %d actions, want only the waf_block verdict: %+v", len(sub.got), sub.got)
+	}
+	a := sub.got[0]
+	if a.Source != "auto:waf" || a.MaxMode != policy.ModePropose || a.EventID != 42 || a.Target != "9.9.9.1" {
+		t.Errorf("action = %+v, want auto:waf capped at propose and linked to event 42", a)
+	}
+}

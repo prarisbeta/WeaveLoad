@@ -18,6 +18,7 @@ import (
 	"haproxy-gui/internal/fleet"
 	"haproxy-gui/internal/policy"
 	"haproxy-gui/internal/store"
+	"haproxy-gui/internal/waf"
 	"haproxy-gui/internal/web"
 )
 
@@ -207,6 +208,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		Provider: cannedProvider{}, Toolbox: &web.CopilotToolbox{Store: ps}, Engine: pe, Audit: ps, Templates: realTemplates(t),
 	})
 	mux.Handle("GET /policy", &web.PolicyHandler{Engine: pe, Store: ps, Templates: realTemplates(t)})
+	mux.Handle("GET /integrations", &web.IntegrationsHandler{WAF: cannedWAF{}, Config: waf.DefaultConfig(), Store: ps, Templates: realTemplates(t)})
 	mux.Handle("GET /pools", &web.PoolsHandler{PoolService: svc})
 	mux.Handle("GET /pools/new", &web.PoolNewFormHandler{PoolService: svc})
 	mux.Handle("GET /pools/{name}", &web.PoolDetailHandler{PoolService: svc})
@@ -263,6 +265,9 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"ask_result_recs", http.MethodPost, "/api/ai/ask", url.Values{"question": {"kenapa lambat?"}}, "203.0.113.77"},
 		{"fleet.html", http.MethodGet, "/fleet", nil, "site-b"},
 		{"policy.html", http.MethodGet, "/policy", nil, "Kill switch"},
+		{"integrations.html", http.MethodGet, "/integrations", nil, "Integrasi: WAF"},
+		{"integrations_status", http.MethodGet, "/integrations", nil, "OWASP_CRS 4.25.0"},
+		{"integrations_snippet", http.MethodGet, "/integrations", nil, "filter spoe engine waf"},
 		{"policy_pending_action", http.MethodGet, "/policy", nil, "9.9.9.9"},
 		{"policy_modes", http.MethodGet, "/policy", nil, `name="mode_block_ip"`},
 		{"api_token_result.html", http.MethodPost, "/api/settings/api-tokens", url.Values{"name": {"claude-code"}}, "kgw_plaintextplaintextplaintext"},
@@ -302,4 +307,12 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 			_ = os.WriteFile(filepath.Join(dir, p.file), []byte(body), 0o644)
 		}
 	}
+}
+
+// cannedWAF is a reachable agent with one rule set and some traffic.
+type cannedWAF struct{}
+
+func (cannedWAF) Status(context.Context) waf.Status {
+	return waf.Status{Reachable: true, Healthy: true, Requests: 200, Denied: 4,
+		Rulesets: []waf.Ruleset{{Application: "main", Name: "OWASP_CRS", Version: "4.25.0"}}}
 }

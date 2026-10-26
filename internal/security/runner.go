@@ -54,6 +54,10 @@ type Runner struct {
 	// is set, which notifies on its own.
 	Notifier Notifier
 
+	// Sources add detections that do not come from the HAProxy access log,
+	// such as the WAF's own log. They are polled every Tick.
+	Sources []Source
+
 	// Signals, when set, is told about every persisted event (with its ID),
 	// so high and critical detections become linked alerts.
 	Signals Signaller
@@ -132,8 +136,11 @@ func (r *Runner) Tick() error {
 	t := now()
 	r.maybeDecay(t)
 
+	extra := r.pollSources(t)
+
 	lines, err := r.Tailer.ReadNew()
 	if err != nil {
+		r.finishSources(extra, t)
 		return fmt.Errorf("read new log lines: %w", err)
 	}
 	if len(lines) > maxLinesPerTick {
@@ -144,6 +151,7 @@ func (r *Runner) Tick() error {
 	// when the previous 5-minute bucket closes and a traffic collapse shows.
 	r.runAnomaly(lines, t)
 	if len(lines) == 0 {
+		r.finishSources(extra, t)
 		return nil
 	}
 
@@ -172,7 +180,45 @@ func (r *Runner) Tick() error {
 		}
 	}
 	r.proposeBlocks(detections, scores, eventIDs)
+	r.finishSources(extra, t)
 	return nil
+}
+
+// Source yields detections found outside the access log.
+type Source interface {
+	Poll(now time.Time) []Detection
+}
+
+func (r *Runner) pollSources(now time.Time) []Detection {
+	var out []Detection
+	for _, s := range r.Sources {
+		out = append(out, s.Poll(now)...)
+	}
+	return out
+}
+
+// finishSources persists detections from external sources, rescoring each
+// IP once, and offers WAF verdicts to the Policy Engine.
+func (r *Runner) finishSources(dets []Detection, now time.Time) {
+	if len(dets) == 0 {
+		return
+	}
+	eventIDs := map[string]int64{}
+	scores := map[string]float64{}
+	for _, d := range dets {
+		id, ok := r.persist(d)
+		if !ok {
+			continue
+		}
+		eventIDs[d.Fingerprint] = id
+		if d.SubjectType == SubjectIP {
+			scores[d.Subject] = 0
+		}
+	}
+	for ip := range scores {
+		scores[ip] = r.updateRisk(ip, now)
+	}
+	r.proposeBlocks(dets, scores, eventIDs)
 }
 
 // Signaller hears about every persisted security event.
@@ -305,14 +351,16 @@ func (r *Runner) proposeBlocks(detections []Detection, scores map[string]float64
 		return
 	}
 	for _, d := range detections {
-		if d.Rule != RuleThreatIntel || d.Severity != SeverityCritical || d.SubjectType != SubjectIP {
+		isCTI := d.Rule == RuleThreatIntel && d.Severity == SeverityCritical
+		isWAF := d.Rule == RuleWAFBlock && (d.Severity == SeverityHigh || d.Severity == SeverityCritical)
+		if !(isCTI || isWAF) || d.SubjectType != SubjectIP {
 			continue
 		}
 		if scores[d.Subject] < autoBlockScore {
 			continue
 		}
 		evidence, _ := json.Marshal(d.Evidence)
-		_, _, err := r.Policy.Submit(policy.Action{
+		action := policy.Action{
 			Type:       policy.BlockIP,
 			Target:     d.Subject,
 			Reason:     fmt.Sprintf("critical threat-intel detection (%d hits)", d.Count),
@@ -320,7 +368,15 @@ func (r *Runner) proposeBlocks(detections []Detection, scores map[string]float64
 			Source:     "auto:threat_intel",
 			Confidence: 0.9,
 			EventID:    eventIDs[d.Fingerprint],
-		})
+		}
+		if isWAF {
+			// The WAF is new and may misjudge legitimate traffic, so its
+			// verdicts can only ever be proposed to a human, whatever the
+			// configured mode is.
+			action.Reason = fmt.Sprintf("WAF blocked %d requests (anomaly score exceeded)", d.Count)
+			action.Source, action.Confidence, action.MaxMode = "auto:waf", 0.7, policy.ModePropose
+		}
+		_, _, err := r.Policy.Submit(action)
 		if err != nil {
 			log.Printf("security: submit block for %s: %v", d.Subject, err)
 		}

@@ -11,6 +11,8 @@ import (
 var ruleMultiplier = map[Rule]float64{
 	RuleThreatIntel:    1.5,
 	RuleKnownBadIP:     1.2,
+	RuleWAFBlock:       1.5,
+	RuleWAFAnomaly:     1.0,
 	RuleSensitiveProbe: 1.5,
 	RuleBruteForce:     1.3,
 	RulePathScan:       1.2,

@@ -1,0 +1,78 @@
+{{define "integrations.html"}}{{template "chrome_header" .}}{{template "integrations_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "integrations_content"}}
+<h1>Integrasi: WAF</h1>
+<p class="hint">WAF berbasis OWASP CRS berjalan sebagai agen SPOE untuk HAProxy. HAProxy mengirim setiap request ke agen, agen menjawab, dan HAProxy yang memutuskan blokir. Halaman ini hanya membaca: status agen, kejadian WAF, dan apakah haproxy.cfg sudah terhubung.</p>
+
+{{range .Warnings}}<div class="panel" style="border:1px solid var(--danger, #dc2626);"><strong>Perhatian:</strong> {{.}}</div>{{end}}
+
+{{if not .Enabled}}
+<div class="panel">
+  <h3 style="margin-top:0">Integrasi WAF belum diaktifkan</h3>
+  <p class="muted">Setel <code>KONSOLGW_WAF=1</code> di <code>/etc/haproxy-gui/env</code>, lalu restart layanan. Tanpa itu Konsol tidak membaca agen maupun lognya.</p>
+</div>
+{{else}}
+<div class="panel">
+  <h3 style="margin-top:0">Status agen
+    {{if .Status.Reachable}}{{if .Status.Healthy}}<span class="badge badge-up">sehat</span>{{else}}<span class="badge badge-warn">tidak sehat</span>{{end}}
+    {{else}}<span class="badge badge-down">tidak terjangkau</span>{{end}}
+  </h3>
+  {{if not .Status.Reachable}}
+  <p class="muted">{{.Status.Error}}. Alamat metrics: <code>{{.Config.MetricsURL}}</code>. Situs tetap berjalan: tanpa agen, request lolos tanpa pemeriksaan (fail-open).</p>
+  {{else}}
+  <table>
+    <tr><th>Request diperiksa</th><td>{{printf "%.0f" .Status.Requests}}</td></tr>
+    <tr><th>Diputuskan blokir</th><td>{{printf "%.0f" .Status.Denied}}{{if .HitRate}} ({{.HitRate}}%){{end}}</td></tr>
+    <tr><th>Dalam mode detect-only</th><td>{{printf "%.0f" .Status.DetectOnly}}</td></tr>
+    <tr><th>Rule cocok</th><td>{{printf "%.0f" .Status.RuleMatches}}</td></tr>
+    <tr><th>p95 penanganan</th><td>{{if .Status.HandleP95}}{{printf "%.0f" (mulf .Status.HandleP95 1000)}} ms{{else}}<span class="muted">belum ada data</span>{{end}}</td></tr>
+    <tr><th>Rule set</th><td>{{range .Status.Rulesets}}<code>{{.Name}} {{.Version}}</code> {{else}}<span class="muted">-</span>{{end}}</td></tr>
+  </table>
+  <p class="hint">Angka dihitung sejak agen terakhir start.</p>
+  {{if .Status.Apps}}
+  <div class="table-scroll"><table>
+    <tr><th>Aplikasi</th><th>Request</th><th>Transaksi</th><th>Blokir</th><th>Mencurigakan</th><th>Error</th></tr>
+    {{range .Status.Apps}}<tr><td>{{or .Name "-"}}</td><td>{{printf "%.0f" .Requests}}</td><td>{{printf "%.0f" .Transactions}}</td><td>{{printf "%.0f" .Denied}}</td><td>{{printf "%.0f" .Suspicious}}</td><td>{{printf "%.0f" .Errors}}</td></tr>{{end}}
+  </table></div>
+  {{end}}
+  {{end}}
+</div>
+
+<div class="panel">
+  <h3 style="margin-top:0">Keterhubungan HAProxy</h3>
+  {{if not .InstallKnow}}
+  <p class="muted">haproxy.cfg tidak bisa dibaca.</p>
+  {{else}}
+  <table>
+    <tr><th>Backend agen</th><td>{{if .Install.Backend}}<span class="badge badge-up">ada</span>{{else}}<span class="badge badge-warn">belum</span>{{end}}</td></tr>
+    <tr><th>filter spoe</th><td>{{if .Install.Filter}}<span class="badge badge-up">ada</span>{{else}}<span class="badge badge-warn">belum</span>{{end}}</td></tr>
+    <tr><th>Mode</th><td>{{if .Install.Blocking}}<span class="badge badge-down">memblokir</span>{{else}}<span class="badge badge-maint">hanya deteksi</span>{{end}}</td></tr>
+  </table>
+  {{end}}
+  <p class="hint">Konsol tidak menulis haproxy.cfg untuk WAF. Salin potongan di bawah, uji dengan editor /config (<code>haproxy -c</code>), lalu terapkan. Mulai dengan agen dalam mode <code>SecRuleEngine DetectionOnly</code> dan baris <code>deny</code> tetap dikomentari.</p>
+  <details><summary>haproxy.cfg</summary><pre>{{.HAProxy}}</pre></details>
+  <details><summary>{{.Config.SPOEFile}}</summary><pre>{{.SPOE}}</pre></details>
+</div>
+
+<div class="panel">
+  <h3 style="margin-top:0">Kejadian WAF (7 hari terakhir)</h3>
+  {{if not .Events}}
+  <p class="muted">Belum ada kejadian WAF. Log dibaca dari <code>{{.Config.LogPath}}</code>; agen harus memakai <code>log_format: json</code>.</p>
+  {{else}}
+  <div class="table-scroll"><table>
+    <tr><th>Terakhir</th><th>Rule</th><th>Tingkat</th><th>IP</th><th>Jumlah</th><th></th></tr>
+    {{range .Events}}
+    <tr>
+      <td class="muted" style="white-space:nowrap">{{.LastSeen.Format "2006-01-02 15:04:05"}}</td>
+      <td>{{.Rule}}</td>
+      <td><span class="badge{{if or (eq .Severity "high") (eq .Severity "critical")}} badge-down{{end}}">{{.Severity}}</span></td>
+      <td><a href="/security/ip/{{ip .Subject}}">{{ip .Subject}}</a></td>
+      <td>{{.Count}}</td>
+      <td><a href="/security/events/{{.ID}}">Detail</a></td>
+    </tr>
+    {{end}}
+  </table></div>
+  {{end}}
+</div>
+{{end}}
+{{end}}

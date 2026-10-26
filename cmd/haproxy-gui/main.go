@@ -43,6 +43,7 @@ import (
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/sysinfo"
 	"haproxy-gui/internal/threatintel"
+	"haproxy-gui/internal/waf"
 	"haproxy-gui/internal/web"
 )
 
@@ -102,6 +103,30 @@ func startGeoIP(ctx context.Context) *geoip.Locator {
 	go geoip.WatchFiles(ctx, loc, time.Hour)
 	log.Printf("geoip enabled: country=%q asn=%q", countryPath, asnPath)
 	return loc
+}
+
+// wafSetup reads the WAF integration from the environment, or returns a
+// disabled config so a default install reads nothing and calls nothing.
+//
+//	KONSOLGW_WAF=1                       turn the integration on (Pro edition)
+//	KONSOLGW_WAF_METRICS_URL=http://127.0.0.1:9101   coraza-spoa --metrics-addr
+//	KONSOLGW_WAF_LOG=/var/log/coraza-spoa/coraza.log  its JSON log
+//	KONSOLGW_WAF_APP=main                application name used in HAProxy
+//	KONSOLGW_WAF_BIND=127.0.0.1:9000     the agent's SPOA address
+func wafSetup(allowed bool) waf.Config {
+	c := waf.DefaultConfig()
+	c.MetricsURL = getenv("KONSOLGW_WAF_METRICS_URL", c.MetricsURL)
+	c.LogPath = getenv("KONSOLGW_WAF_LOG", c.LogPath)
+	c.App = getenv("KONSOLGW_WAF_APP", c.App)
+	c.Bind = getenv("KONSOLGW_WAF_BIND", c.Bind)
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("KONSOLGW_WAF"))) {
+	case "1", "true", "on", "yes":
+		c.Enabled = allowed
+		if !allowed {
+			log.Printf("waf: KONSOLGW_WAF is set but the licence does not include the waf feature")
+		}
+	}
+	return c
 }
 
 // newFleetAgent returns the agent that reports this gateway's state to a hub,
@@ -352,11 +377,20 @@ func run() error {
 	geo := startGeoIP(intelCtx)
 	defer geo.Close()
 
+	wafConfig := wafSetup(gate.Allows("waf"))
+	var wafClient *waf.Client
+	if wafConfig.Enabled {
+		wafClient = &waf.Client{MetricsURL: wafConfig.MetricsURL}
+		log.Printf("waf enabled: metrics %s, log %s", wafConfig.MetricsURL, wafConfig.LogPath)
+	}
+
 	mux := buildRoutes(routeDeps{
 		gate:      gate,
 		fleetHub:  fleetHub,
 		intel:     intel,
 		geo:       geo,
+		wafClient: wafClient,
+		wafConfig: wafConfig,
 		policy:    policyEngine,
 		canary:    canaryWatcher,
 		templates: tpl,
@@ -380,7 +414,7 @@ func run() error {
 	go sweeper.Run(retentionCtx, time.Hour)
 	go expirePolicyPeriodically(retentionCtx, policyEngine)
 	go pushRateLimitEventsPeriodically(s, cf, cfg.LogPath)
-	if err := runSecurityEnginePeriodically(s, cfg.LogPath, policyEngine, intel, notifier, hub, gate.Allows("anomaly")); err != nil {
+	if err := runSecurityEnginePeriodically(s, cfg.LogPath, policyEngine, intel, notifier, hub, gate.Allows("anomaly"), wafConfig); err != nil {
 		log.Printf("security engine disabled: %v", err)
 	}
 
@@ -469,7 +503,36 @@ func (q redisQueue) Trim(key string, start, stop int) error {
 // reuses whatever Redis connection the Settings page has configured for the
 // rate-limit queue, read fresh on every tick so a later configuration
 // change takes effect without a restart.
-func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.Engine, intel *threatintel.Service, nf *notify.Notifier, hub *signals.Hub, withAnomaly bool) error {
+// wafSources tails the agent's JSON log when the integration is on. A log
+// that does not exist yet (agent not installed) just yields no detections:
+// the tailer starts when the file appears.
+func wafSources(c waf.Config) []security.Source {
+	if !c.Enabled {
+		return nil
+	}
+	return []security.Source{&waf.Collector{Tail: &lazyTail{path: c.LogPath}}}
+}
+
+// lazyTail opens the log at its current end the first time it exists, so a
+// WAF installed after the gateway is picked up without a restart and an old
+// log is not replayed.
+type lazyTail struct {
+	path string
+	t    *haproxylog.Tailer
+}
+
+func (l *lazyTail) ReadNewRaw() ([]string, error) {
+	if l.t == nil {
+		t, err := haproxylog.NewTailerAtEnd(l.path)
+		if err != nil {
+			return nil, nil // not there yet
+		}
+		l.t = t
+	}
+	return l.t.ReadNewRaw()
+}
+
+func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.Engine, intel *threatintel.Service, nf *notify.Notifier, hub *signals.Hub, withAnomaly bool, wafConfig waf.Config) error {
 	tailer, err := haproxylog.NewTailerAtEnd(logPath)
 	if err != nil {
 		return err
@@ -487,6 +550,7 @@ func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.En
 		Notifier: notifierOrNil(nf),
 		Signals:  hub,
 		Anomaly:  tracker,
+		Sources:  wafSources(wafConfig),
 		RedisOpts: func() (redisping.Options, bool) {
 			rs, err := s.GetRedisSettings()
 			if err != nil || rs.Host == "" {

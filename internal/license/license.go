@@ -54,6 +54,7 @@ var minEdition = map[string]Edition{
 	"intel_feeds":      Pro,
 	"anomaly":          Pro,
 	"copilot":          Pro,
+	"waf":              Pro,
 	"fleet":            Enterprise,
 }
 

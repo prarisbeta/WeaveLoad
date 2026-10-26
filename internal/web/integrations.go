@@ -1,0 +1,128 @@
+package web
+
+import (
+	"context"
+	"html/template"
+	"net/http"
+	"sort"
+	"strconv"
+	"time"
+
+	"haproxy-gui/internal/store"
+	"haproxy-gui/internal/waf"
+)
+
+// WAFSource reads the coraza-spoa agent's status.
+type WAFSource interface {
+	Status(ctx context.Context) waf.Status
+}
+
+// wafRules are the detections that come from the WAF.
+var wafRules = []string{"waf_block", "waf_anomaly"}
+
+// wafEvents returns the newest WAF events of the last 7 days, newest first.
+func wafEvents(st SecurityStore, limit int) ([]store.SecurityEvent, error) {
+	var all []store.SecurityEvent
+	for _, rule := range wafRules {
+		evs, _, err := st.ListSecurityEvents(store.SecurityFilter{Rule: rule, Since: time.Now().Add(-7 * 24 * time.Hour), Limit: limit})
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, evs...)
+	}
+	sort.Slice(all, func(i, j int) bool { return all[i].LastSeen.After(all[j].LastSeen) })
+	if len(all) > limit {
+		all = all[:limit]
+	}
+	return all, nil
+}
+
+// IntegrationsHandler renders GET /integrations: the WAF's live status, its
+// recent events, whether HAProxy is wired to it, and the configuration to
+// paste when it is not. Gated by CapViewSecurity in routes.go.
+type IntegrationsHandler struct {
+	WAF       WAFSource // nil when the integration is off
+	Config    waf.Config
+	Haproxy   interface{ Active() (string, error) } // optional
+	Store     SecurityStore
+	Templates *template.Template
+}
+
+func (h *IntegrationsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	data := struct {
+		Chrome
+		Enabled     bool
+		Config      waf.Config
+		Status      waf.Status
+		Warnings    []string
+		Install     waf.InstallState
+		InstallKnow bool
+		SPOE        string
+		HAProxy     string
+		Events      []store.SecurityEvent
+		HitRate     string
+	}{
+		Chrome: NewChrome(r, "integrations"), Enabled: h.WAF != nil, Config: h.Config,
+		SPOE: waf.SPOEConfig(), HAProxy: h.Config.HAProxySnippet(),
+	}
+	if h.WAF != nil {
+		data.Status = h.WAF.Status(r.Context())
+		data.Warnings = data.Status.Warnings()
+		if data.Status.Requests > 0 {
+			data.HitRate = strconv.FormatFloat(100*data.Status.Denied/data.Status.Requests, 'f', 2, 64)
+		}
+	}
+	if h.Haproxy != nil {
+		if cfg, err := h.Haproxy.Active(); err == nil {
+			data.Install, data.InstallKnow = waf.Installed(cfg), true
+			if data.Install.DenyOnError {
+				data.Warnings = append(data.Warnings, "haproxy.cfg menolak request saat txn.waf.error: agen yang mati akan membuat semua situs 500. Hapus aturan itu (fail-open).")
+			}
+		}
+	}
+	if h.Store != nil {
+		if evs, err := wafEvents(h.Store, 25); err == nil {
+			data.Events = evs
+		}
+	}
+	renderTemplate(w, h.Templates, "integrations.html", data)
+}
+
+// APIV1WAFStatusHandler serves GET /api/v1/waf/status.
+type APIV1WAFStatusHandler struct {
+	WAF     WAFSource
+	Config  waf.Config
+	Haproxy interface{ Active() (string, error) }
+}
+
+func (h *APIV1WAFStatusHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h.WAF == nil {
+		writeAPIJSON(w, http.StatusOK, APIResponse{Success: true, Data: map[string]any{"enabled": false}})
+		return
+	}
+	st := h.WAF.Status(r.Context())
+	out := map[string]any{"enabled": true, "status": st, "warnings": st.Warnings()}
+	if h.Haproxy != nil {
+		if cfg, err := h.Haproxy.Active(); err == nil {
+			out["haproxy"] = waf.Installed(cfg)
+		}
+	}
+	writeAPIJSON(w, http.StatusOK, APIResponse{Success: true, Data: out})
+}
+
+// APIV1WAFEventsHandler serves GET /api/v1/waf/events: the newest WAF
+// detections (waf_block, waf_anomaly), with the same fields as security
+// events.
+type APIV1WAFEventsHandler struct {
+	Store SecurityStore
+}
+
+func (h *APIV1WAFEventsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	limit := clampQueryInt(r.URL.Query().Get("limit"), 25, 1, apiSecurityMaxLimit)
+	evs, err := wafEvents(h.Store, limit)
+	if err != nil {
+		writeAPIJSON(w, http.StatusInternalServerError, APIResponse{Error: "failed to read WAF events: " + err.Error()})
+		return
+	}
+	writeAPIJSON(w, http.StatusOK, APIResponse{Success: true, Data: map[string]any{"events": evs}, Meta: map[string]any{"count": len(evs)}})
+}
