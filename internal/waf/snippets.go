@@ -51,14 +51,13 @@ spoe-group waf-req
 `
 }
 
-// BackendBlock is the top-level backend that reaches the agent. The
-// "no option" lines undo HTTP-only defaults (httpchk, forwardfor) that a
-// typical defaults section sets and a tcp backend cannot use.
+// BackendBlock is the top-level backend that reaches the agent. A defaults
+// section with HTTP-only options (httpchk, forwardfor) makes haproxy -c warn
+// about this tcp backend; HAProxy 2.8 has no "no option" form to undo them,
+// and the warnings are harmless because the server has no "check".
 func (c Config) BackendBlock() string {
 	return fmt.Sprintf(`backend waf_agent
     mode tcp
-    no option httpchk
-    no option forwardfor
     timeout connect 5s
     timeout server  3m
     server waf1 %s maxconn 1000

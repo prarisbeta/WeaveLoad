@@ -239,3 +239,17 @@ func TestConnectScriptMatchesTheSnippetsOnThePage(t *testing.T) {
 		}
 	}
 }
+
+// HAProxy 2.8 rejects the "no option httpchk" and "no option forwardfor" forms.
+func TestNothingUsesNoOptionForms(t *testing.T) {
+	raw, err := os.ReadFile("../../deploy/connect-waf.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := DefaultConfig()
+	for name, text := range map[string]string{"connect-waf.sh": string(raw), "snippet": c.HAProxySnippet(), "backend": c.BackendBlock()} {
+		if strings.Contains(text, "no option") {
+			t.Errorf("%s uses a 'no option' form, which HAProxy 2.8 rejects for httpchk and forwardfor", name)
+		}
+	}
+}

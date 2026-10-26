@@ -70,15 +70,13 @@ install -o root -g haproxy -m 640 "$tmp/waf.cfg" "$SPOE"
 # Lines for the frontend, placed right after its "capture request header Host"
 # line so they run before use_backend.
 cat > "$tmp/frontend.txt" <<'EOF'
-    http-request set-var(txn.waf.app) str(main)
-    filter spoe engine waf config /etc/haproxy/waf.cfg
-    http-request send-spoe-group waf waf-req
+        http-request set-var(txn.waf.app) str(main)
+        filter spoe engine waf config /etc/haproxy/waf.cfg
+        http-request send-spoe-group waf waf-req
 EOF
 cat > "$tmp/backend.txt" <<'EOF'
 backend waf_agent
     mode tcp
-    no option httpchk
-    no option forwardfor
     timeout connect 5s
     timeout server  3m
     server waf1 127.0.0.1:9000 maxconn 1000
