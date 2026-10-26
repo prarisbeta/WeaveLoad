@@ -197,3 +197,10 @@ func TestInstalled_ReadsOnlyLiveLines(t *testing.T) {
 		t.Errorf("empty config = %+v", st)
 	}
 }
+
+func TestSnippetsDoNotNameTheConfigFile(t *testing.T) {
+	c := DefaultConfig()
+	if strings.Contains(c.HAProxySnippet(), "haproxy.cfg") || strings.Contains(SPOEConfig(), "haproxy.cfg") {
+		t.Error("the snippets shown in the GUI must not name the config file")
+	}
+}

@@ -37,7 +37,7 @@ func wafEvents(st SecurityStore, limit int) ([]store.SecurityEvent, error) {
 	return all, nil
 }
 
-// IntegrationsHandler renders GET /integrations: the WAF's live status, its
+// IntegrationsHandler renders GET /waf: the WAF's live status, its
 // recent events, whether HAProxy is wired to it, and the configuration to
 // paste when it is not. Gated by CapViewSecurity in routes.go.
 type IntegrationsHandler struct {
@@ -62,7 +62,7 @@ func (h *IntegrationsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		Events      []store.SecurityEvent
 		HitRate     string
 	}{
-		Chrome: NewChrome(r, "integrations"), Enabled: h.WAF != nil, Config: h.Config,
+		Chrome: NewChrome(r, "waf"), Enabled: h.WAF != nil, Config: h.Config,
 		SPOE: waf.SPOEConfig(), HAProxy: h.Config.HAProxySnippet(),
 	}
 	if h.WAF != nil {
@@ -76,7 +76,7 @@ func (h *IntegrationsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		if cfg, err := h.Haproxy.Active(); err == nil {
 			data.Install, data.InstallKnow = waf.Installed(cfg), true
 			if data.Install.DenyOnError {
-				data.Warnings = append(data.Warnings, "haproxy.cfg menolak request saat txn.waf.error: agen yang mati akan membuat semua situs 500. Hapus aturan itu (fail-open).")
+				data.Warnings = append(data.Warnings, "Konfigurasi HAProxy menolak request saat txn.waf.error: agen yang mati akan membuat semua situs 500. Hapus aturan itu (fail-open).")
 			}
 		}
 	}
@@ -85,7 +85,7 @@ func (h *IntegrationsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 			data.Events = evs
 		}
 	}
-	renderTemplate(w, h.Templates, "integrations.html", data)
+	renderTemplate(w, h.Templates, "waf.html", data)
 }
 
 // APIV1WAFStatusHandler serves GET /api/v1/waf/status.

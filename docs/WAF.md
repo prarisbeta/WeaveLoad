@@ -1,4 +1,4 @@
-# WAF (halaman Integrasi)
+# WAF (halaman /waf)
 
 Konsol membaca agen WAF di host yang sama (OWASP Coraza dengan CRS v4, berjalan sebagai agen SPOE untuk HAProxy). Konsol **hanya membaca**: status, metrik, log, dan memeriksa apakah `haproxy.cfg` sudah terhubung. Konsol tidak menulis `haproxy.cfg` dan tidak menjalankan perintah ke agen pada tahap ini.
 
@@ -20,14 +20,14 @@ KONSOLGW_WAF_METRICS_URL=http://127.0.0.1:9101
 KONSOLGW_WAF_LOG=/var/log/waf/waf.log
 ```
 
-Lalu `systemctl restart haproxy-gui` dan buka **Integrasi** di menu Keamanan. Halaman itu menampilkan potongan konfigurasi HAProxy yang siap disalin.
+Lalu `systemctl restart haproxy-gui` dan buka **WAF** di menu Keamanan. Halaman itu menampilkan potongan konfigurasi HAProxy yang siap disalin.
 
 ## Aturan keselamatan (jangan dilanggar)
 
 - **Fail-open.** Jangan pernah membuat `deny` untuk `txn.waf.error`. Agen yang mati atau lambat akan membuat semua situs menjawab 500. Konsol memberi peringatan bila aturan itu ada.
-- **Deteksi dulu.** Jalankan agen dengan `SecRuleEngine DetectionOnly` dan biarkan baris `deny` dikomentari minimal satu minggu. Periksa false positive di halaman Integrasi dan Security (login SSO, upload, JSON API).
+- **Deteksi dulu.** Jalankan agen dengan `SecRuleEngine DetectionOnly` dan biarkan baris `deny` dikomentari minimal satu minggu. Periksa false positive di halaman WAF dan Security (login SSO, upload, JSON API).
 - **Paranoia level 1** untuk awal. Rule lokal memakai ID 100000 sampai 189999 (diabaikan oleh penghitung serangan).
-- **Batasi sumber daya agen** (systemd `CPUQuota`/`MemoryLimit`); server berbagi dengan HAProxy produksi. Pantau p95 penanganan di halaman Integrasi (peringatan di atas 200 ms).
+- **Batasi sumber daya agen** (systemd `CPUQuota`/`MemoryLimit`); server berbagi dengan HAProxy produksi. Pantau p95 penanganan di halaman WAF (peringatan di atas 200 ms).
 - Aktifkan hanya untuk frontend/host yang dipilih, bukan semua sekaligus.
 
 ## Agen

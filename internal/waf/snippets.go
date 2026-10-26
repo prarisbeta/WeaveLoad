@@ -55,7 +55,7 @@ spoe-group waf-req
 // through unchecked instead of answering 500 for every site. The deny line
 // is commented out; turn it on only after the detect-only review.
 func (c Config) HAProxySnippet() string {
-	return fmt.Sprintf(`# 1. A backend for the agent (top level of haproxy.cfg)
+	return fmt.Sprintf(`# 1. A backend for the agent (top level of the HAProxy config)
 backend waf_agent
     mode tcp
     timeout connect 5s

@@ -58,7 +58,7 @@ const SlowHandleSeconds = 0.2
 func (s Status) Warnings() []string {
 	var w []string
 	if !s.Reachable {
-		return []string{"agen coraza-spoa tidak terjangkau"}
+		return []string{"agen WAF tidak terjangkau"}
 	}
 	if !s.Healthy {
 		w = append(w, "endpoint /healthz tidak sehat")

@@ -1,7 +1,7 @@
-{{define "integrations.html"}}{{template "chrome_header" .}}{{template "integrations_content" .}}{{template "chrome_footer" .}}{{end}}
+{{define "waf.html"}}{{template "chrome_header" .}}{{template "waf_content" .}}{{template "chrome_footer" .}}{{end}}
 
-{{define "integrations_content"}}
-<h1>Integrasi: WAF</h1>
+{{define "waf_content"}}
+<h1>WAF</h1>
 <p class="hint">WAF berbasis OWASP CRS berjalan sebagai agen SPOE untuk HAProxy. HAProxy mengirim setiap request ke agen, agen menjawab, dan HAProxy yang memutuskan blokir. Halaman ini hanya membaca: status agen, kejadian WAF, dan apakah haproxy.cfg sudah terhubung.</p>
 
 {{range .Warnings}}<div class="panel" style="border:1px solid var(--danger, #dc2626);"><strong>Perhatian:</strong> {{.}}</div>{{end}}
@@ -41,7 +41,7 @@
 <div class="panel">
   <h3 style="margin-top:0">Keterhubungan HAProxy</h3>
   {{if not .InstallKnow}}
-  <p class="muted">haproxy.cfg tidak bisa dibaca.</p>
+  <p class="muted">Konfigurasi HAProxy tidak bisa dibaca.</p>
   {{else}}
   <table>
     <tr><th>Backend agen</th><td>{{if .Install.Backend}}<span class="badge badge-up">ada</span>{{else}}<span class="badge badge-warn">belum</span>{{end}}</td></tr>
@@ -49,8 +49,8 @@
     <tr><th>Mode</th><td>{{if .Install.Blocking}}<span class="badge badge-down">memblokir</span>{{else}}<span class="badge badge-maint">hanya deteksi</span>{{end}}</td></tr>
   </table>
   {{end}}
-  <p class="hint">Konsol tidak menulis haproxy.cfg untuk WAF. Salin potongan di bawah, uji dengan editor /config (<code>haproxy -c</code>), lalu terapkan. Mulai dengan agen dalam mode <code>SecRuleEngine DetectionOnly</code> dan baris <code>deny</code> tetap dikomentari.</p>
-  <details><summary>haproxy.cfg</summary><pre>{{.HAProxy}}</pre></details>
+  <p class="hint">Konsol tidak mengubah konfigurasi HAProxy untuk WAF. Salin potongan di bawah, uji dengan editor /config (<code>haproxy -c</code>), lalu terapkan. Mulai dengan agen dalam mode <code>SecRuleEngine DetectionOnly</code> dan baris <code>deny</code> tetap dikomentari.</p>
+  <details><summary>Konfigurasi HAProxy</summary><pre>{{.HAProxy}}</pre></details>
   <details><summary>{{.Config.SPOEFile}}</summary><pre>{{.SPOE}}</pre></details>
 </div>
 

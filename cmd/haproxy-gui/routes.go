@@ -285,7 +285,8 @@ func buildRoutes(d routeDeps) http.Handler {
 	if d.wafClient != nil { // a nil *Client in the interface would not compare equal to nil
 		integrations.WAF, apiWAFStatus.WAF = d.wafClient, d.wafClient
 	}
-	mux.Handle("GET /integrations", chain(integrations, requireAuth, requireViewSecurity))
+	mux.Handle("GET /waf", chain(integrations, requireAuth, requireViewSecurity))
+	mux.Handle("GET /integrations", http.RedirectHandler("/waf", http.StatusMovedPermanently)) // the page's first name
 	mux.Handle("GET /api/v1/waf/status", chain(apiWAFStatus, requireAPI, requireViewSecurity))
 	mux.Handle("GET /api/v1/waf/events", chain(&web.APIV1WAFEventsHandler{Store: d.store}, requireAPI, requireViewSecurity))
 
