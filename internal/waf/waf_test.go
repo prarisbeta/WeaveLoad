@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -206,5 +207,35 @@ func TestSnippetsDoNotNameTheConfigFile(t *testing.T) {
 	c := DefaultConfig()
 	if strings.Contains(c.HAProxySnippet(), "haproxy.cfg") || strings.Contains(SPOEConfig(), "haproxy.cfg") {
 		t.Error("the snippets shown in the GUI must not name the config file")
+	}
+}
+
+// The connect script carries its own copy of the configuration so it can run
+// on the server alone; this keeps it identical to what the page shows.
+func TestConnectScriptMatchesTheSnippetsOnThePage(t *testing.T) {
+	raw, err := os.ReadFile("../../deploy/connect-waf.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := string(raw)
+	c := DefaultConfig()
+	for name, text := range map[string]string{"spoe": SPOEConfig(), "frontend": c.FrontendLines(), "backend": c.BackendBlock()} {
+		for _, line := range strings.Split(text, "\n") {
+			if strings.TrimSpace(line) == "" {
+				continue
+			}
+			if !strings.Contains(script, line+"\n") {
+				t.Errorf("connect-waf.sh is missing the %s line %q", name, line)
+			}
+		}
+	}
+	install, err := os.ReadFile("../../deploy/install-waf-agent.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"bind: " + c.Bind, "-metrics-addr=127.0.0.1:9101", c.LogPath} {
+		if !strings.Contains(string(install), want) {
+			t.Errorf("install-waf-agent.sh does not contain %q, which the gateway's defaults expect", want)
+		}
 	}
 }

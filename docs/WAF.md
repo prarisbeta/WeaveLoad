@@ -40,3 +40,13 @@ Lalu `systemctl restart haproxy-gui` dan buka **WAF** di menu Keamanan. Halaman 
 ## Pemulihan
 
 Matikan WAF dengan membuang `filter spoe` dari frontend lewat editor /config (atau rollback konfigurasi), lalu `systemctl stop` agen. Karena fail-open, menghentikan agen saja tidak memutus layanan.
+
+## Pemasangan lengkap (dua skrip di server)
+
+1. `install-waf-agent.sh /tmp/waf-agent`: memasang agen (mode deteksi, localhost, log JSON). Belum menerima trafik.
+2. `connect-waf.sh`: menyambungkan frontend `https_in` ke agen. Skrip memeriksa agen sehat, menulis `/etc/haproxy/waf.cfg`, menambah blok bermarka `# haproxy-gui:waf begin/end` (satu di frontend, satu backend `waf_agent`), lalu menerapkannya lewat `haproxy-gui-apply` (validasi `haproxy -c`, cadangan, rollback otomatis bila reload gagal). Setelah itu skrip mengirim satu request uji dan membandingkan hitungan agen sebelum/sesudah.
+3. Batalkan kapan saja: `connect-waf.sh --remove`.
+
+Hanya `https_in` yang tersambung. Port 80 dan port GUI tidak disentuh. Tidak ada aturan `deny`, jadi tidak ada yang diblokir.
+
+Body request tidak dikirim ke agen (tanpa `option http-buffer-request`), karena opsi itu menahan setiap request sampai body-nya tiba dan `tune.bufsize` server ini 32 KB. Pemeriksaan mencakup URI, query, dan header. Aktifkan body hanya setelah ulasan deteksi, dan uji upload (misalnya CV) dulu.

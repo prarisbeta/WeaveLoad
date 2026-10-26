@@ -27,9 +27,10 @@ func DefaultConfig() Config {
 	}
 }
 
-// SPOEConfig is the HAProxy-side coraza.cfg. Request inspection only: the
-// body is the buffered request body, so the frontend needs
-// "option http-buffer-request".
+// SPOEConfig is the HAProxy-side SPOE file. It sends request metadata only
+// (URI, headers). The request body is empty unless the frontend also sets
+// "option http-buffer-request", which delays every request until its body
+// has arrived; that is left off until the detect-only review is done.
 func SPOEConfig() string {
 	return `[waf]
 spoe-agent waf-agent
@@ -38,7 +39,7 @@ spoe-agent waf-agent
     option      set-on-error    error
     timeout     hello           2s
     timeout     idle            2m
-    timeout     processing      500ms
+    timeout     processing      200ms
     use-backend waf_agent
     log         global
 
@@ -50,28 +51,41 @@ spoe-group waf-req
 `
 }
 
-// HAProxySnippet is what to add to haproxy.cfg. It is fail-open on purpose:
-// nothing denies on txn.coraza.error, so a dead or slow agent lets traffic
-// through unchecked instead of answering 500 for every site. The deny line
-// is commented out; turn it on only after the detect-only review.
-func (c Config) HAProxySnippet() string {
-	return fmt.Sprintf(`# 1. A backend for the agent (top level of the HAProxy config)
-backend waf_agent
+// BackendBlock is the top-level backend that reaches the agent. The
+// "no option" lines undo HTTP-only defaults (httpchk, forwardfor) that a
+// typical defaults section sets and a tcp backend cannot use.
+func (c Config) BackendBlock() string {
+	return fmt.Sprintf(`backend waf_agent
     mode tcp
+    no option httpchk
+    no option forwardfor
     timeout connect 5s
     timeout server  3m
-    server waf1 %s
+    server waf1 %s maxconn 1000
+`, c.Bind)
+}
 
-# 2. Inside each frontend that should be inspected
-    option http-buffer-request
-    http-request set-var(txn.waf.app) str(%s)
+// FrontendLines are the lines for a frontend that should be inspected, in
+// the order HAProxy needs: the application name first, then the filter,
+// then the request to the agent. Fail-open: nothing here denies on the
+// agent's error, so a dead agent lets traffic through unchecked instead of
+// answering 500 for every site.
+func (c Config) FrontendLines() string {
+	return fmt.Sprintf(`    http-request set-var(txn.waf.app) str(%s)
     filter spoe engine waf config %s
     http-request send-spoe-group waf waf-req
+`, c.App, c.SPOEFile)
+}
 
-# 3. Blocking. Leave commented while the agent runs with
-#    SecRuleEngine DetectionOnly. Never deny on txn.waf.error (fail-open).
-#http-request deny deny_status 403 if { var(txn.waf.action) -m str deny }
-`, c.Bind, c.App, c.SPOEFile)
+// HAProxySnippet is what to add to the HAProxy config, as shown on the page.
+// The deny line is commented out; turn it on only after the detect-only
+// review.
+func (c Config) HAProxySnippet() string {
+	return "# 1. A backend for the agent (top level of the HAProxy config)\n" + c.BackendBlock() +
+		"\n# 2. Inside each frontend that should be inspected\n" + c.FrontendLines() +
+		"\n# 3. Blocking. Leave commented while the agent runs with\n" +
+		"#    SecRuleEngine DetectionOnly. Never deny on txn.waf.error (fail-open).\n" +
+		"#http-request deny deny_status 403 if { var(txn.waf.action) -m str deny }\n"
 }
 
 // InstallState reports which parts of the snippet are already in haproxy.cfg.
