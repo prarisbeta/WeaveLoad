@@ -101,8 +101,8 @@ func TestRead_UnparseableLineHasZeroTimeAndStatus(t *testing.T) {
 func TestParseLine_FullHTTPLogLine(t *testing.T) {
 	raw := `Sep 26 08:21:10 haproxy-programmer haproxy[28813]: ::ffff:3.111.138.44:39516 [26/Sep/2026:08:21:10.602] https_in~ https_oms/node02 0/0/3/13/16 200 1045 - - --NI 3/2/0/0/0 0/0 {oms.cni.net.id} "HEAD / HTTP/1.1"`
 	l := parseLine(raw)
-	if l.ClientIP != "::ffff:3.111.138.44" {
-		t.Errorf("ClientIP = %q", l.ClientIP)
+	if l.ClientIP != "3.111.138.44" {
+		t.Errorf("ClientIP = %q, want the IPv4-mapped address written as plain IPv4", l.ClientIP)
 	}
 	if l.Frontend != "https_in~" {
 		t.Errorf("Frontend = %q", l.Frontend)
@@ -207,5 +207,20 @@ func TestTailRecent_LimitKeepsNewest(t *testing.T) {
 func TestTailRecent_MissingFileIsError(t *testing.T) {
 	if _, err := TailRecent(filepath.Join(t.TempDir(), "nope.log"), 5); err == nil {
 		t.Error("want error for missing log file")
+	}
+}
+
+func TestCanonicalIP(t *testing.T) {
+	for in, want := range map[string]string{
+		"::ffff:18.141.238.237": "18.141.238.237",
+		"::FFFF:18.141.238.237": "18.141.238.237",
+		"18.141.238.237":        "18.141.238.237",
+		"2001:db8::1":           "2001:db8::1",
+		"not-an-ip":             "not-an-ip",
+		"":                      "",
+	} {
+		if got := CanonicalIP(in); got != want {
+			t.Errorf("CanonicalIP(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

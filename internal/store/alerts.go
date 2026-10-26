@@ -2,7 +2,6 @@ package store
 
 import (
 	"errors"
-	"fmt"
 	"time"
 )
 
@@ -16,30 +15,29 @@ type Alert struct {
 	CreatedAt time.Time
 	AckedAt   *time.Time
 	AckedBy   string
+
+	// Links to what the alert is about; 0 means none.
+	EventID        int64
+	PolicyActionID int64
+	IncidentID     int64
+	// Fingerprint makes UpsertAlert raise an alert once per thing; empty
+	// for alerts that may repeat.
+	Fingerprint string
 }
 
 func (s *Store) CreateAlert(rule, severity, subject, message string) (Alert, error) {
-	res, err := s.db.Exec(
-		`INSERT INTO alerts (rule, severity, subject, message, status) VALUES (?, ?, ?, ?, 'active')`,
-		rule, severity, subject, message,
-	)
-	if err != nil {
-		return Alert{}, fmt.Errorf("insert alert: %w", err)
-	}
-	id, _ := res.LastInsertId()
-	return Alert{
-		ID:        id,
-		Rule:      rule,
-		Severity:  severity,
-		Subject:   subject,
-		Message:   message,
-		Status:    "active",
-		CreatedAt: time.Now(),
-	}, nil
+	a, _, err := s.UpsertAlert(Alert{Rule: rule, Severity: severity, Subject: subject, Message: message})
+	return a, err
 }
 
 func (s *Store) ListAlerts() ([]Alert, error) {
-	rows, err := s.db.Query(`SELECT id, rule, severity, subject, message, status, created_at, COALESCE(acked_at,''), COALESCE(acked_by,'') FROM alerts ORDER BY id DESC`)
+	return s.queryAlerts(`ORDER BY id DESC`)
+}
+
+// queryAlerts selects alerts with the given WHERE/ORDER tail.
+func (s *Store) queryAlerts(tail string, args ...any) ([]Alert, error) {
+	rows, err := s.db.Query(`SELECT id, rule, severity, subject, message, status, created_at, COALESCE(acked_at,''), COALESCE(acked_by,''),
+		COALESCE(event_id,0), COALESCE(policy_action_id,0), COALESCE(incident_id,0), COALESCE(fingerprint,'') FROM alerts `+tail, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +47,8 @@ func (s *Store) ListAlerts() ([]Alert, error) {
 	for rows.Next() {
 		var a Alert
 		var createdStr, ackedStr string
-		if err := rows.Scan(&a.ID, &a.Rule, &a.Severity, &a.Subject, &a.Message, &a.Status, &createdStr, &ackedStr, &a.AckedBy); err != nil {
+		if err := rows.Scan(&a.ID, &a.Rule, &a.Severity, &a.Subject, &a.Message, &a.Status, &createdStr, &ackedStr, &a.AckedBy,
+			&a.EventID, &a.PolicyActionID, &a.IncidentID, &a.Fingerprint); err != nil {
 			return nil, err
 		}
 		a.CreatedAt, _ = time.Parse(time.RFC3339, createdStr)

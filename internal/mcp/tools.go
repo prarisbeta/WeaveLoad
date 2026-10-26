@@ -47,10 +47,24 @@ func Tools() []Tool {
 				"lines": map[string]any{"type": "integer", "description": "How many of the newest log lines to analyze (100-5000, default 2000)"},
 				"limit": map[string]any{"type": "integer", "description": "Rows to return (1-25, default 10)"},
 			}}, Annotations: readOnly},
-		{Name: "get_ip_profile", Description: "Everything known about one client IP: risk score and state, recent security detections, threat intelligence when configured, and its recent request pattern (status mix, top paths).",
+		{Name: "get_ip_profile", Description: "Everything known about one client IP: risk score and state, country and ASN (geo), recent security detections, threat intelligence when configured, and its recent request pattern (status mix, top paths).",
 			InputSchema: Schema{Type: "object", Properties: map[string]any{
 				"ip": str("IPv4 or IPv6 address"),
 			}, Required: []string{"ip"}}, Annotations: readOnly},
+		{Name: "list_security_events", Description: "List security detections (the Security page): brute force, path scans, sensitive probes, rate anomalies, threat-intel hits and so on, newest first, with the total count, the 10 highest-risk IPs, and ip_info (country, ASN/network operator and ISP of each IP, when GeoIP or threat intelligence knows them). Filter by rule, severity, status, IP and time window.",
+			InputSchema: Schema{Type: "object", Properties: map[string]any{
+				"rule":     str("brute_force, rate_anomaly, path_scan, sensitive_probe, http_abuse, backend_abuse, rate_limited, threat_intel, known_bad_ip or traffic_anomaly (optional)"),
+				"severity": str("low, medium, high or critical (optional)"),
+				"status":   str("open, acknowledged, dismissed or escalated (optional)"),
+				"ip":       str("Only detections against this IP (optional)"),
+				"since":    str("Time window: 1h, 24h or 7d (default 24h)"),
+				"limit":    map[string]any{"type": "integer", "description": "Rows per page (1-200, default 50)"},
+				"page":     map[string]any{"type": "integer", "description": "Page number (default 1)"},
+			}}, Annotations: readOnly},
+		{Name: "get_security_event", Description: "Get one security detection with its full evidence, the risk profile of its subject IP, and its country, ASN and ISP when known.",
+			InputSchema: Schema{Type: "object", Properties: map[string]any{
+				"id": map[string]any{"type": "integer", "description": "Security event ID"},
+			}, Required: []string{"id"}}, Annotations: readOnly},
 		{Name: "get_waiting_room", Description: "Show how many visitors are held on the waiting page (HTTP 429) right now: visitors waiting, admitted and abandoned in the look-back window, 429 responses, longest wait, per-pool counts and the longest-waiting client IPs. Estimated from the access log, so counts are distinct client IPs.",
 			InputSchema: Schema{Type: "object", Properties: map[string]any{
 				"minutes": map[string]any{"type": "integer", "description": "Look-back window in minutes (1-60, default 10)"},

@@ -231,6 +231,12 @@ func (s *Store) migrate() error {
 	if err := s.migrateLanguage(); err != nil {
 		return err
 	}
+	if err := s.migrateMappedIPs(); err != nil {
+		return err
+	}
+	if err := s.migrateLinks(); err != nil {
+		return err
+	}
 	return s.migrateTOTP()
 }
 

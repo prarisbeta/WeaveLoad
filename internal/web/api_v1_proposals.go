@@ -73,6 +73,11 @@ func (h *APIV1ProposalHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	if in.Action != "" {
 		pd, ok := h.submitAction(r, u.Email, in.Action, in.Target, in.TTLSeconds, in.Reason, in.Evidence)
 		data["policy"] = pd
+		if id, isID := pd["action_id"].(int64); isID {
+			if linker, can := h.Store.(interface{ LinkAlertToPolicyAction(int64, int64) error }); can {
+				_ = linker.LinkAlertToPolicyAction(alert.ID, id)
+			}
+		}
 		if !ok {
 			data["policy_note"] = "the proposal is recorded as an alert, but the Policy Engine refused the action"
 		}

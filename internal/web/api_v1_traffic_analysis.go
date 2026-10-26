@@ -141,11 +141,12 @@ type IPProfileStore interface {
 type APIV1IPProfileHandler struct {
 	Store   IPProfileStore
 	Intel   IntelPeeker // optional
+	Geo     GeoLocator  // optional
 	LogPath string      // optional
 }
 
 func (h *APIV1IPProfileHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	ip := r.PathValue("ip")
+	ip := haproxylog.CanonicalIP(r.PathValue("ip"))
 	if net.ParseIP(ip) == nil {
 		writeAPIJSON(w, http.StatusBadRequest, APIResponse{Error: "a valid IP address is required"})
 		return
@@ -163,6 +164,9 @@ func (h *APIV1IPProfileHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	out["events_total"] = total
 	if h.Intel != nil {
 		out["intel"] = h.Intel.Peek(ip)
+	}
+	if geo := lookupGeo(h.Geo, h.Intel, ip); !geo.empty() {
+		out["geo"] = geo
 	}
 	if h.LogPath != "" {
 		if lines, err := haproxylog.TailRecent(h.LogPath, maxErrorLines); err == nil {

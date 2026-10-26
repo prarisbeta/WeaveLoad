@@ -6,7 +6,7 @@
   <p class="hint" style="margin-bottom:10px">{{.Total}} kejadian ditemukan, terbaru di atas.</p>
   <div class="table-scroll">
   <table>
-    <tr><th>Terakhir</th><th>Rule</th><th>Tingkat</th><th>Subjek</th><th>Jumlah</th><th>Status</th></tr>
+    <tr><th>Terakhir</th><th>Rule</th><th>Tingkat</th><th>Subjek</th><th>Negara / ISP</th><th>Jumlah</th><th>Status</th></tr>
     {{range .Events}}
     <tr>
       <td class="muted" style="white-space:nowrap">{{.LastSeen.Format "2006-01-02 15:04:05"}}</td>
@@ -15,6 +15,7 @@
       <td>
         {{if eq .SubjectType "ip"}}<a href="/security/ip/{{.Subject}}">{{.Subject}}</a>{{else}}{{.Subject}}{{end}}
       </td>
+      <td class="muted">{{with index $.Geo .Subject}}{{if .Country}}<span title="{{.CountryName}}">{{.Country}}</span>{{end}}{{with .Network}} {{.}}{{end}}{{if .ASN}} (AS{{.ASN}}){{end}}{{else}}-{{end}}</td>
       <td>{{.Count}}</td>
       <td>
         <a href="/security/events/{{.ID}}" style="text-decoration:none">
@@ -28,6 +29,7 @@
     </tr>
     {{end}}
   </table>
+  {{if .GeoCredit}}<p class="hint" style="margin-top:8px">{{.GeoCredit}}</p>{{end}}
   </div>
   {{end}}
 </div>

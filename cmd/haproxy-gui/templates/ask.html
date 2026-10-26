@@ -57,7 +57,7 @@
   <div class="table-scroll"><table>
     <tr><th>Aksi</th><th>Target</th><th>Alasan</th><th>Keyakinan</th><th>Status</th></tr>
     {{range .Recs}}
-    <tr><td><code>{{.Type}}</code></td><td><strong>{{.Target}}</strong></td><td>{{.Reason}}</td><td>{{printf "%.0f" (mulf .Confidence 100)}}%</td><td>{{.Note}}</td></tr>
+    <tr><td><code>{{.Type}}</code></td><td><strong>{{ip .Target}}</strong></td><td>{{.Reason}}</td><td>{{printf "%.0f" (mulf .Confidence 100)}}%</td><td>{{.Note}}</td></tr>
     {{end}}
   </table></div>
   <p class="hint">Setujui atau tolak di halaman <a href="/policy">Policy</a>.</p>

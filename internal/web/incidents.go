@@ -246,23 +246,42 @@ func (h *IncidentDetailHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	u, _ := auth.UserFromContext(r.Context())
 	canManage := u.Role.Can(store.CapManageIncidents)
 
+	// Policy actions and alerts tied to this incident, directly or through
+	// its events. A store without the link queries shows neither panel.
+	var actions []store.PolicyAction
+	var alerts []store.Alert
+	if ls, ok := h.Store.(incidentLinkStore); ok {
+		actions, _ = ls.ListPolicyActionsForIncident(id)
+		alerts, _ = ls.ListAlertsForIncident(id)
+	}
+
 	data := struct {
 		Chrome
-		Incident   store.Incident
-		Events     []store.SecurityEvent
-		Notes      []store.IncidentNote
-		Candidates []store.SecurityEvent
-		CanManage  bool
+		Incident      store.Incident
+		Events        []store.SecurityEvent
+		Notes         []store.IncidentNote
+		Candidates    []store.SecurityEvent
+		PolicyActions []store.PolicyAction
+		Alerts        []store.Alert
+		CanManage     bool
 	}{
-		Chrome:     NewChrome(r, "incidents"),
-		Incident:   inc,
-		Events:     events,
-		Notes:      notes,
-		Candidates: candidates,
-		CanManage:  canManage,
+		Chrome:        NewChrome(r, "incidents"),
+		Incident:      inc,
+		Events:        events,
+		Notes:         notes,
+		Candidates:    candidates,
+		PolicyActions: actions,
+		Alerts:        alerts,
+		CanManage:     canManage,
 	}
 
 	renderTemplate(w, h.Templates, "incident_detail.html", data)
+}
+
+// incidentLinkStore lists what other modules recorded about an incident.
+type incidentLinkStore interface {
+	ListPolicyActionsForIncident(incidentID int64) ([]store.PolicyAction, error)
+	ListAlertsForIncident(incidentID int64) ([]store.Alert, error)
 }
 
 // IncidentStatusAction handles status updates (open/investigating/mitigated/resolved).

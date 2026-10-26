@@ -92,7 +92,7 @@
             {{if .Time.IsZero}}-{{else}}{{.Time.Format "2006-01-02 15:04:05"}}{{end}}
           </td>
           <td style="font-weight:600; font-family:ui-monospace, monospace;">
-            {{if .ClientIP}}{{.ClientIP}}{{else}}<span class="muted">-</span>{{end}}
+            {{if .ClientIP}}{{ip .ClientIP}}{{else}}<span class="muted">-</span>{{end}}
           </td>
           <td>
             {{if .Pool}}
@@ -116,13 +116,13 @@
           <td style="text-align:right; white-space:nowrap;">
             {{if .ClientIP}}
             <div style="display:inline-flex; gap:6px;">
-              <button type="button" class="btn btn-release-ip" data-ip="{{.ClientIP}}" data-pool="{{.Pool}}" style="font-size:11px; padding:4px 8px;" title="Lepaskan batas laju IP ini dari stick-table HAProxy">
+              <button type="button" class="btn btn-release-ip" data-ip="{{ip .ClientIP}}" data-pool="{{.Pool}}" style="font-size:11px; padding:4px 8px;" title="Lepaskan batas laju IP ini dari stick-table HAProxy">
                 {{t $.Language "queue_btn_release_ip"}}
               </button>
-              <button type="button" class="btn btn-whitelist-ip" data-ip="{{.ClientIP}}" style="font-size:11px; padding:4px 8px;" title="Bebaskan IP ini ke Allowlist">
+              <button type="button" class="btn btn-whitelist-ip" data-ip="{{ip .ClientIP}}" style="font-size:11px; padding:4px 8px;" title="Bebaskan IP ini ke Allowlist">
                 {{t $.Language "queue_btn_whitelist"}}
               </button>
-              <button type="button" class="btn btn-forward-incident" data-ip="{{.ClientIP}}" data-pool="{{.Pool}}" style="font-size:11px; padding:4px 8px; color:#f59e0b;" title="Eskalasi ke Incident Management">
+              <button type="button" class="btn btn-forward-incident" data-ip="{{ip .ClientIP}}" data-pool="{{.Pool}}" style="font-size:11px; padding:4px 8px; color:#f59e0b;" title="Eskalasi ke Incident Management">
                 {{t $.Language "queue_btn_create_incident"}}
               </button>
             </div>

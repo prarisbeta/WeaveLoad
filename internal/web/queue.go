@@ -14,6 +14,7 @@ import (
 
 	"haproxy-gui/internal/auth"
 	"haproxy-gui/internal/errorpages"
+	"haproxy-gui/internal/haproxylog"
 	"haproxy-gui/internal/ratelimitqueue"
 	"haproxy-gui/internal/redisping"
 	"haproxy-gui/internal/store"
@@ -151,7 +152,9 @@ func (h *QueueReleaseIPAction) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	pool := strings.TrimSpace(r.FormValue("pool"))
-	ip := strings.TrimSpace(r.FormValue("ip"))
+	// The stick tables are "type ip", which store an IPv4-mapped client as
+	// plain IPv4, so that is the key that clears it.
+	ip := haproxylog.CanonicalIP(strings.TrimSpace(r.FormValue("ip")))
 
 	if pool == "" || ip == "" {
 		http.Error(w, "pool dan IP harus diisi", http.StatusBadRequest)
@@ -192,7 +195,7 @@ func (h *QueueForwardIncidentAction) ServeHTTP(w http.ResponseWriter, r *http.Re
 		http.Error(w, "invalid form body", http.StatusBadRequest)
 		return
 	}
-	ip := strings.TrimSpace(r.FormValue("ip"))
+	ip := haproxylog.CanonicalIP(strings.TrimSpace(r.FormValue("ip")))
 	pool := strings.TrimSpace(r.FormValue("pool"))
 	severity := strings.TrimSpace(r.FormValue("severity"))
 	if severity == "" {
@@ -214,7 +217,7 @@ func (h *QueueForwardIncidentAction) ServeHTTP(w http.ResponseWriter, r *http.Re
 		UpdatedAt: time.Now(),
 	}
 
-	id, err := h.Store.CreateIncident(inc, nil)
+	id, err := h.Store.CreateIncident(inc, h.recentEventIDs(ip))
 	if err != nil {
 		http.Error(w, "Gagal membuat insiden: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -234,6 +237,30 @@ func (h *QueueForwardIncidentAction) ServeHTTP(w http.ResponseWriter, r *http.Re
 		"incident_id": id,
 		"message":     fmt.Sprintf("Insiden #%d berhasil dibuat.", id),
 	})
+}
+
+// recentEventIDs returns the open security events of the last 24 hours
+// recorded against ip and not yet part of an incident, so a forwarded queue
+// event arrives in Incident Management with its evidence attached. A store
+// that cannot list events links nothing.
+func (h *QueueForwardIncidentAction) recentEventIDs(ip string) []int64 {
+	lister, ok := h.Store.(interface {
+		ListSecurityEvents(store.SecurityFilter) ([]store.SecurityEvent, int, error)
+	})
+	if !ok || ip == "" {
+		return nil
+	}
+	evs, _, err := lister.ListSecurityEvents(store.SecurityFilter{Subject: ip, Since: time.Now().Add(-24 * time.Hour), Limit: 50})
+	if err != nil {
+		return nil
+	}
+	var ids []int64
+	for _, ev := range evs {
+		if ev.IncidentID == nil && ev.Status != "dismissed" {
+			ids = append(ids, ev.ID)
+		}
+	}
+	return ids
 }
 
 // QueueWaitingRoomHandler serves the standalone interactive waiting room demo page.
@@ -311,6 +338,7 @@ func (h *QueueConsumeAction) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for _, line := range raw {
 		var ev ratelimitqueue.Event
 		if json.Unmarshal([]byte(line), &ev) == nil {
+			ev.ClientIP = haproxylog.CanonicalIP(ev.ClientIP) // entries queued before the reader normalised IPs
 			events = append(events, ev)
 		}
 	}

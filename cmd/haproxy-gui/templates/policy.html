@@ -33,18 +33,19 @@
   <p class="muted">Tidak ada usulan yang menunggu.</p>
   {{else}}
   <div class="table-scroll"><table>
-    <tr><th>Waktu</th><th>Aksi</th><th>Target</th><th>TTL</th><th>Sumber</th><th>Alasan</th><th></th></tr>
+    <tr><th>Waktu</th><th>Aksi</th><th>Target</th><th>TTL</th><th>Sumber</th><th>Alasan</th><th>Terkait</th><th></th></tr>
     {{range .Pending}}
     <tr>
       <td>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
       <td><code>{{.Type}}</code></td>
-      <td><strong>{{.Target}}</strong></td>
+      <td><strong>{{ip .Target}}</strong></td>
       <td>{{.TTLSeconds}} dtk</td>
       <td>{{.Source}}</td>
       <td>{{.Reason}}{{if .Evidence}}<details><summary class="muted">bukti</summary><pre>{{.Evidence}}</pre></details>{{end}}</td>
+      <td style="white-space:nowrap">{{template "policy_links" .}}</td>
       <td>
         {{if $.CanDecide}}
-        <form method="POST" action="/api/policy/{{.ID}}/approve" style="display:inline" onsubmit="return confirm('Jalankan {{.Type}} pada {{.Target}} sekarang?')">
+        <form method="POST" action="/api/policy/{{.ID}}/approve" style="display:inline" onsubmit="return confirm('Jalankan {{.Type}} pada {{ip .Target}} sekarang?')">
           <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="primary">Setujui</button></form>
         <form method="POST" action="/api/policy/{{.ID}}/reject" style="display:inline">
           <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit">Tolak</button></form>
@@ -85,12 +86,12 @@
   <p class="muted">Belum ada aksi.</p>
   {{else}}
   <div class="table-scroll"><table>
-    <tr><th>Waktu</th><th>Aksi</th><th>Target</th><th>Status</th><th>Berakhir</th><th>Oleh</th><th>Hasil</th><th></th></tr>
+    <tr><th>Waktu</th><th>Aksi</th><th>Target</th><th>Status</th><th>Berakhir</th><th>Oleh</th><th>Hasil</th><th>Terkait</th><th></th></tr>
     {{range .History}}
-    <tr>
+    <tr id="pa-{{.ID}}">
       <td>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
       <td><code>{{.Type}}</code></td>
-      <td>{{.Target}}</td>
+      <td>{{ip .Target}}</td>
       <td>
         {{if eq .Status "executed"}}<span class="badge badge-up">executed</span>
         {{else if eq .Status "pending"}}<span class="badge badge-warn">pending</span>
@@ -100,6 +101,7 @@
       <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "15:04:05"}}{{else}}-{{end}}</td>
       <td>{{if .DecidedBy}}{{.DecidedBy}}{{else}}{{.Source}}{{end}}</td>
       <td>{{.Result}}</td>
+      <td style="white-space:nowrap">{{template "policy_links" .}}</td>
       <td>{{if and $.CanDecide (eq .Status "executed")}}
         <form method="POST" action="/api/policy/{{.ID}}/revert" style="display:inline" onsubmit="return confirm('Batalkan aksi ini sekarang?')">
           <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit">Batalkan</button></form>{{end}}</td>
@@ -109,3 +111,5 @@
   {{end}}
 </div>
 {{end}}
+
+{{define "policy_links"}}{{if .EventID}}<a href="/security/events/{{.EventID}}">Kejadian #{{.EventID}}</a><br>{{end}}{{if .IncidentID}}<a href="/incidents/{{.IncidentID}}">Insiden #{{.IncidentID}}</a>{{end}}{{if not (or .EventID .IncidentID)}}<span class="muted">-</span>{{end}}{{end}}

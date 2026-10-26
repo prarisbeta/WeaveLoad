@@ -110,7 +110,7 @@ func (s *Server) Handle(ctx context.Context, req Request) *Response {
 			"protocolVersion": negotiate(p.ProtocolVersion),
 			"serverInfo":      map[string]any{"name": name, "version": version},
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"instructions":    "Read-only view of a HAProxy load balancer (status, backends, servers, security incidents). propose_action only records a proposal for a human operator; it never changes traffic.",
+			"instructions":    "Read-only view of a HAProxy load balancer (status, backends, servers, security detections and incidents). propose_action only records a proposal for a human operator; it never changes traffic.",
 		})
 	case "ping":
 		return ok(map[string]any{})
@@ -222,6 +222,29 @@ func (s *Server) callTool(ctx context.Context, p CallToolParams) (map[string]any
 			return nil, &Error{Code: CodeInvalidParams, Message: "A valid IP address is required"}
 		}
 		return get("/security/ip/" + url.PathEscape(ip))
+	case "list_security_events":
+		q := url.Values{}
+		for _, k := range []string{"rule", "severity", "status", "ip", "since"} {
+			if v, _ := p.Arguments[k].(string); strings.TrimSpace(v) != "" {
+				q.Set(k, strings.TrimSpace(v))
+			}
+		}
+		for _, k := range []string{"limit", "page"} {
+			if n := intArg(p.Arguments[k]); n > 0 {
+				q.Set(k, strconv.FormatInt(n, 10))
+			}
+		}
+		path := "/security/events"
+		if len(q) > 0 {
+			path += "?" + q.Encode()
+		}
+		return get(path)
+	case "get_security_event":
+		id := intArg(p.Arguments["id"])
+		if id <= 0 {
+			return nil, &Error{Code: CodeInvalidParams, Message: "Valid security event ID is required"}
+		}
+		return get(fmt.Sprintf("/security/events/%d", id))
 	case "get_active_sessions":
 		return get("/sessions")
 	case "list_incidents":

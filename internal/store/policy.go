@@ -27,9 +27,13 @@ type PolicyAction struct {
 	ExecutedAt *time.Time
 	ExpiresAt  *time.Time
 	Result     string
+	// EventID is the security event that prompted the action and
+	// IncidentID the incident it belongs to; 0 means none.
+	EventID    int64
+	IncidentID int64
 }
 
-const policyCols = `id, created_at, type, target, ttl_seconds, reason, evidence, source, confidence, status, decided_by, decided_at, executed_at, expires_at, result`
+const policyCols = `id, created_at, type, target, ttl_seconds, reason, evidence, source, confidence, status, decided_by, decided_at, executed_at, expires_at, result, COALESCE(event_id,0), COALESCE(incident_id,0)`
 
 func fmtT(t time.Time) string { return t.UTC().Format(timeLayout) }
 
@@ -46,10 +50,10 @@ func (s *Store) CreatePolicyAction(a PolicyAction) (int64, error) {
 		a.CreatedAt = time.Now()
 	}
 	res, err := s.db.Exec(`INSERT INTO policy_actions
-		(created_at, type, target, ttl_seconds, reason, evidence, source, confidence, status, decided_by, decided_at, executed_at, expires_at, result)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		(created_at, type, target, ttl_seconds, reason, evidence, source, confidence, status, decided_by, decided_at, executed_at, expires_at, result, event_id, incident_id)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		fmtT(a.CreatedAt), a.Type, a.Target, a.TTLSeconds, a.Reason, a.Evidence, a.Source, a.Confidence,
-		a.Status, a.DecidedBy, fmtTP(a.DecidedAt), fmtTP(a.ExecutedAt), fmtTP(a.ExpiresAt), a.Result)
+		a.Status, a.DecidedBy, fmtTP(a.DecidedAt), fmtTP(a.ExecutedAt), fmtTP(a.ExpiresAt), a.Result, nullID(a.EventID), nullID(a.IncidentID))
 	if err != nil {
 		return 0, fmt.Errorf("insert policy action: %w", err)
 	}
@@ -72,7 +76,7 @@ func scanPolicy(r rowScanner) (PolicyAction, error) {
 	var created string
 	var decided, executed, expires sql.NullString
 	if err := r.Scan(&a.ID, &created, &a.Type, &a.Target, &a.TTLSeconds, &a.Reason, &a.Evidence, &a.Source,
-		&a.Confidence, &a.Status, &a.DecidedBy, &decided, &executed, &expires, &a.Result); err != nil {
+		&a.Confidence, &a.Status, &a.DecidedBy, &decided, &executed, &expires, &a.Result, &a.EventID, &a.IncidentID); err != nil {
 		return PolicyAction{}, err
 	}
 	a.CreatedAt, _ = time.Parse(timeLayout, created)
@@ -146,10 +150,18 @@ func (s *Store) CountPolicyActionsSince(typ string, statuses []string, since tim
 }
 
 // HasOpenPolicyAction reports whether typ/target is already waiting for a
-// decision or currently in force.
+// decision or currently in force. An IPv4 target also matches a row stored
+// in its IPv4-mapped spelling (and the reverse), so a block recorded before
+// IPs were normalised is not duplicated.
 func (s *Store) HasOpenPolicyAction(typ, target string) (bool, error) {
+	forms := mappedForms(target)
+	ph := strings.TrimSuffix(strings.Repeat("?,", len(forms)), ",")
+	args := []any{typ}
+	for _, f := range forms {
+		args = append(args, f)
+	}
 	var n int
-	err := s.db.QueryRow(`SELECT COUNT(*) FROM policy_actions WHERE type = ? AND target = ? AND status IN ('pending','executed')`, typ, target).Scan(&n)
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM policy_actions WHERE type = ? AND target IN (`+ph+`) AND status IN ('pending','executed')`, args...).Scan(&n)
 	return n > 0, err
 }
 

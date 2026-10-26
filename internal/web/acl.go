@@ -11,6 +11,7 @@ import (
 
 	"haproxy-gui/internal/auth"
 	"haproxy-gui/internal/haproxycfg"
+	"haproxy-gui/internal/haproxylog"
 	"haproxy-gui/internal/store"
 )
 
@@ -169,7 +170,9 @@ func (h *AclAddHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.FormValue("path")
-	key := strings.TrimSpace(r.FormValue("key"))
+	// New IP entries are written as plain IPv4; HAProxy's ip match covers
+	// IPv4-mapped clients too. Host names and other keys pass unchanged.
+	key := haproxylog.CanonicalIP(strings.TrimSpace(r.FormValue("key")))
 	value := strings.TrimSpace(r.FormValue("value"))
 
 	mf, ok := h.AclHandler.findFile(path)

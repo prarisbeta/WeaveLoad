@@ -26,6 +26,7 @@ import (
 	"haproxy-gui/internal/certs"
 	"haproxy-gui/internal/cfgfile"
 	"haproxy-gui/internal/fleet"
+	"haproxy-gui/internal/geoip"
 	"haproxy-gui/internal/haproxycfg"
 	"haproxy-gui/internal/haproxylog"
 	"haproxy-gui/internal/license"
@@ -37,6 +38,7 @@ import (
 	"haproxy-gui/internal/retention"
 	"haproxy-gui/internal/runtime"
 	"haproxy-gui/internal/security"
+	"haproxy-gui/internal/signals"
 	"haproxy-gui/internal/stats"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/sysinfo"
@@ -69,6 +71,37 @@ func newIntelService(s *store.Store) *threatintel.Service {
 	limit, _ := strconv.Atoi(os.Getenv("KONSOLGW_ABUSEIPDB_DAILY_LIMIT"))
 	log.Printf("threat intel enabled: %d feed(s), abuseipdb=%v", len(feeds), key != "")
 	return &threatintel.Service{Feeds: feeds, Store: s, AbuseKey: key, AbuseDailyLimit: limit}
+}
+
+// startGeoIP opens the offline GeoIP databases and keeps them current until
+// ctx ends, or returns nil when none is configured, so a default install
+// makes no outbound calls.
+//
+//	KONSOLGW_GEOIP=dbip   download DB-IP Lite country + ASN monthly into
+//	                      KONSOLGW_GEOIP_DIR (default /var/lib/haproxy-gui/geoip)
+//	KONSOLGW_GEOIP_COUNTRY_DB=/path/GeoLite2-Country.mmdb
+//	KONSOLGW_GEOIP_ASN_DB=/path/GeoLite2-ASN.mmdb   (files kept current by
+//	                      e.g. geoipupdate; re-read when they change)
+func startGeoIP(ctx context.Context) *geoip.Locator {
+	countryPath, asnPath := os.Getenv("KONSOLGW_GEOIP_COUNTRY_DB"), os.Getenv("KONSOLGW_GEOIP_ASN_DB")
+	switch mode := strings.ToLower(strings.TrimSpace(os.Getenv("KONSOLGW_GEOIP"))); {
+	case mode == "dbip":
+		u := &geoip.DBIPUpdater{Dir: getenv("KONSOLGW_GEOIP_DIR", "/var/lib/haproxy-gui/geoip")}
+		countryPath, asnPath = u.Paths()
+		loc := geoip.Open(countryPath, asnPath)
+		go u.Run(ctx, loc, 24*time.Hour)
+		log.Printf("geoip enabled: DB-IP Lite in %s, checked daily", u.Dir)
+		return loc
+	case mode != "":
+		log.Printf("geoip: ignoring unknown KONSOLGW_GEOIP=%q (known: dbip)", mode)
+	}
+	if countryPath == "" && asnPath == "" {
+		return nil
+	}
+	loc := geoip.Open(countryPath, asnPath)
+	go geoip.WatchFiles(ctx, loc, time.Hour)
+	log.Printf("geoip enabled: country=%q asn=%q", countryPath, asnPath)
+	return loc
 }
 
 // newFleetAgent returns the agent that reports this gateway's state to a hub,
@@ -259,6 +292,14 @@ func run() error {
 		go notifier.Run(notifyCtx)
 	}
 
+	// One hub turns detections, policy outcomes and canary rollbacks into
+	// linked alerts, notifications and (for automatic blocks) incidents.
+	hub := &signals.Hub{Store: s}
+	if notifier != nil { // a nil *Notifier in the interface would not compare equal to nil
+		hub.Notifier = notifier
+	}
+	policyEngine.Observer = hub
+
 	canaryWatcher := &canary.Watcher{
 		Window: policyEngine.CanaryWindow,
 		NewSource: func() (canary.LogSource, error) {
@@ -278,12 +319,7 @@ func run() error {
 			}
 			return nil
 		},
-		Alert: func(rule, severity, subject, message string) {
-			if _, err := s.CreateAlert(rule, severity, subject, message); err != nil {
-				log.Printf("canary: create alert: %v", err)
-			}
-			notifier.Notify(notify.Notice{Severity: severity, Title: rule + " " + subject, Detail: message})
-		},
+		Alert: hub.Raise,
 		Audit: s,
 	}
 
@@ -313,11 +349,14 @@ func run() error {
 	if intel != nil {
 		go intel.Run(intelCtx, 6*time.Hour)
 	}
+	geo := startGeoIP(intelCtx)
+	defer geo.Close()
 
 	mux := buildRoutes(routeDeps{
 		gate:      gate,
 		fleetHub:  fleetHub,
 		intel:     intel,
+		geo:       geo,
 		policy:    policyEngine,
 		canary:    canaryWatcher,
 		templates: tpl,
@@ -341,7 +380,7 @@ func run() error {
 	go sweeper.Run(retentionCtx, time.Hour)
 	go expirePolicyPeriodically(retentionCtx, policyEngine)
 	go pushRateLimitEventsPeriodically(s, cf, cfg.LogPath)
-	if err := runSecurityEnginePeriodically(s, cfg.LogPath, policyEngine, intel, notifier, gate.Allows("anomaly")); err != nil {
+	if err := runSecurityEnginePeriodically(s, cfg.LogPath, policyEngine, intel, notifier, hub, gate.Allows("anomaly")); err != nil {
 		log.Printf("security engine disabled: %v", err)
 	}
 
@@ -430,7 +469,7 @@ func (q redisQueue) Trim(key string, start, stop int) error {
 // reuses whatever Redis connection the Settings page has configured for the
 // rate-limit queue, read fresh on every tick so a later configuration
 // change takes effect without a restart.
-func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.Engine, intel *threatintel.Service, nf *notify.Notifier, withAnomaly bool) error {
+func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.Engine, intel *threatintel.Service, nf *notify.Notifier, hub *signals.Hub, withAnomaly bool) error {
 	tailer, err := haproxylog.NewTailerAtEnd(logPath)
 	if err != nil {
 		return err
@@ -446,6 +485,7 @@ func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.En
 		Policy:   pe,
 		Intel:    intelOrNil(intel),
 		Notifier: notifierOrNil(nf),
+		Signals:  hub,
 		Anomaly:  tracker,
 		RedisOpts: func() (redisping.Options, bool) {
 			rs, err := s.GetRedisSettings()

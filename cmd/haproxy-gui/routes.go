@@ -17,6 +17,7 @@ import (
 	"haproxy-gui/internal/cfgfile"
 	"haproxy-gui/internal/errorpages"
 	"haproxy-gui/internal/fleet"
+	"haproxy-gui/internal/geoip"
 	"haproxy-gui/internal/license"
 	"haproxy-gui/internal/omsdir"
 	"haproxy-gui/internal/policy"
@@ -65,6 +66,7 @@ type routeDeps struct {
 	policy    *policy.Engine
 	canary    *canary.Watcher
 	intel     *threatintel.Service // nil unless feeds or an AbuseIPDB key are configured
+	geo       *geoip.Locator       // nil unless a GeoIP database is configured
 	fleetHub  *fleet.Hub
 	gate      *license.Gate // nil allows everything (tests, development)
 }
@@ -151,12 +153,19 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("GET /queue/waiting-room", &web.QueueWaitingRoomHandler{Manager: errPagesMgr})
 
 	securityHandler := &web.SecurityHandler{Store: d.store, Templates: d.templates}
+	ipHandler := &web.SecurityIPHandler{Store: d.store, Templates: d.templates}
+	apiSecEvents := &web.APIV1SecurityEventsHandler{Store: d.store}
+	apiSecEvent := &web.APIV1SecurityEventHandler{Store: d.store}
+	if d.intel != nil { // assigning a nil *Service would make the interface non-nil
+		securityHandler.Intel, ipHandler.Intel = d.intel, d.intel
+		apiSecEvents.Intel, apiSecEvent.Intel = d.intel, d.intel
+	}
+	if d.geo != nil { // same nil-interface caveat as intel
+		securityHandler.Geo, ipHandler.Geo = d.geo, d.geo
+		apiSecEvents.Geo, apiSecEvent.Geo = d.geo, d.geo
+	}
 	mux.Handle("GET /security", chain(securityHandler, requireAuth, requireViewSecurity))
 	mux.Handle("GET /security/events/{id}", chain(&web.SecurityEventDetail{Store: d.store, Templates: d.templates}, requireAuth, requireViewSecurity))
-	ipHandler := &web.SecurityIPHandler{Store: d.store, Templates: d.templates}
-	if d.intel != nil { // assigning a nil *Service would make the interface non-nil
-		ipHandler.Intel = d.intel
-	}
 	mux.Handle("GET /security/ip/{ip}", chain(ipHandler, requireAuth, requireViewSecurity))
 	mux.Handle("POST /api/security/events/{id}/status", chain(&web.SecurityEventStatusAction{Store: d.store, Audit: d.store}, requireAuth, requireManageIncidents, auth.RequireCSRF))
 
@@ -297,7 +306,12 @@ func buildRoutes(d routeDeps) http.Handler {
 	if d.intel != nil { // a nil *Service in the interface would not compare equal to nil
 		ipProfile.Intel = d.intel
 	}
+	if d.geo != nil {
+		ipProfile.Geo = d.geo
+	}
 	mux.Handle("GET /api/v1/security/ip/{ip}", chain(ipProfile, requireAPI, requireViewSecurity))
+	mux.Handle("GET /api/v1/security/events", chain(apiSecEvents, requireAPI, requireViewSecurity))
+	mux.Handle("GET /api/v1/security/events/{id}", chain(apiSecEvent, requireAPI, requireViewSecurity))
 	mux.Handle("GET /api/v1/traffic", chain(&web.APIV1TrafficHandler{LogPath: d.cfg.LogPath}, requireAPI))
 	mux.Handle("GET /api/v1/incidents", chain(&web.APIV1IncidentsHandler{Store: d.store}, requireAPI, requireViewSecurity))
 	mux.Handle("GET /api/v1/incidents/{id}", chain(&web.APIV1IncidentDetailHandler{Store: d.store}, requireAPI, requireViewSecurity))

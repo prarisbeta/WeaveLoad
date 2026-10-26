@@ -24,7 +24,7 @@ func TestProposeBlocks_OnlyCriticalThreatIntelWithHighScore(t *testing.T) {
 		{Rule: RuleThreatIntel, Severity: SeverityCritical, SubjectType: SubjectIP, Subject: "9.9.9.4"},     // score too low
 		{Rule: RuleThreatIntel, Severity: SeverityCritical, SubjectType: SubjectBackend, Subject: "be_one"}, // not an IP
 	}
-	r.proposeBlocks(dets, map[string]float64{"9.9.9.1": 75, "9.9.9.2": 90, "9.9.9.3": 90, "9.9.9.4": 20})
+	r.proposeBlocks(dets, map[string]float64{"9.9.9.1": 75, "9.9.9.2": 90, "9.9.9.3": 90, "9.9.9.4": 20}, nil)
 
 	if len(sub.got) != 1 {
 		t.Fatalf("submitted %d actions, want exactly the first detection: %+v", len(sub.got), sub.got)
@@ -40,5 +40,5 @@ func TestProposeBlocks_OnlyCriticalThreatIntelWithHighScore(t *testing.T) {
 
 func TestProposeBlocks_NilPolicyIsNoOp(t *testing.T) {
 	r := &Runner{}
-	r.proposeBlocks([]Detection{{Rule: RuleThreatIntel, Severity: SeverityCritical, SubjectType: SubjectIP, Subject: "9.9.9.1"}}, map[string]float64{"9.9.9.1": 99})
+	r.proposeBlocks([]Detection{{Rule: RuleThreatIntel, Severity: SeverityCritical, SubjectType: SubjectIP, Subject: "9.9.9.1"}}, map[string]float64{"9.9.9.1": 99}, nil)
 }

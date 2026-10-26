@@ -4,6 +4,7 @@ import (
 	"html/template"
 	"strings"
 
+	"haproxy-gui/internal/haproxylog"
 	"haproxy-gui/internal/i18n"
 	"haproxy-gui/internal/sysinfo"
 )
@@ -17,6 +18,9 @@ func TemplateFuncs() template.FuncMap {
 		"t":     i18n.T,
 		"list":  func(v ...string) []string { return v },
 		"mulf":  func(a, b float64) float64 { return a * b },
+		// ip writes an IPv4-mapped address ("::ffff:1.2.3.4", kept as stored
+		// for exact-key operations like reverting a block) as plain IPv4.
+		"ip": haproxylog.CanonicalIP,
 	}
 }
 

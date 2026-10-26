@@ -12,6 +12,7 @@ import (
 
 	"haproxy-gui/internal/ai"
 	"haproxy-gui/internal/auth"
+	"haproxy-gui/internal/haproxylog"
 	"haproxy-gui/internal/policy"
 	"haproxy-gui/internal/store"
 )
@@ -60,6 +61,7 @@ func (t *CopilotToolbox) Call(ctx context.Context, name string, args map[string]
 		return toJSON(map[string]any{"total": total, "events": evs}, nil)
 	case "ip_profile":
 		ip, _ := args["ip"].(string)
+		ip = haproxylog.CanonicalIP(ip)
 		if net.ParseIP(ip) == nil {
 			return "", fmt.Errorf("ip tidak valid")
 		}

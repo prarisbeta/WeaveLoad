@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -64,6 +65,30 @@ type Action struct {
 	// configured mode is. API tokens and the AI use ModePropose, so they can
 	// never cause an automatic change. Empty means no cap.
 	MaxMode Mode
+	// EventID is the security event that prompted the action, recorded on
+	// the action so alerts and incidents can link back to it. 0 means none.
+	EventID int64
+}
+
+// Observer hears about every policy outcome: each status an action reaches,
+// and requests the engine refused (which leave no action row). The gateway
+// uses it to raise alerts, notify and open incidents. Calls happen inline,
+// after the change is persisted.
+type Observer interface {
+	PolicyAction(store.PolicyAction)
+	PolicyRefused(Action, Decision)
+}
+
+// canonicalTarget writes an IPv4-mapped block_ip target as plain IPv4, the
+// form the log reader now produces. Stored targets are never rewritten,
+// since a revert needs the exact key the block was added with.
+func canonicalTarget(a *Action) {
+	if a.Type != BlockIP {
+		return
+	}
+	if addr, err := netip.ParseAddr(strings.TrimSpace(a.Target)); err == nil {
+		a.Target = addr.Unmap().String()
+	}
 }
 
 // Config is the persisted policy.
@@ -141,6 +166,14 @@ type Engine struct {
 	Allow func(feature string) bool
 	// Now defaults to time.Now; overridable for tests.
 	Now func() time.Time
+	// Observer, when set, is told about every outcome.
+	Observer Observer
+}
+
+func (e *Engine) observe(rec store.PolicyAction) {
+	if e.Observer != nil {
+		e.Observer.PolicyAction(rec)
+	}
 }
 
 func (e *Engine) allowed(feature string) bool { return e.Allow == nil || e.Allow(feature) }
@@ -298,6 +331,7 @@ func (e *Engine) capReason(a Action, c Config) string {
 // Check is a dry run: what would Submit do with a, without recording or
 // running anything.
 func (e *Engine) Check(a Action) Decision {
+	canonicalTarget(&a)
 	c := e.Config()
 	mode := c.mode(a.Type)
 	if c.KillSwitch {
@@ -330,8 +364,12 @@ func (e *Engine) Check(a Action) Decision {
 // Submit evaluates a and acts on the result. A refused action is not
 // recorded (the Decision explains why); every other outcome leaves a record.
 func (e *Engine) Submit(a Action) (store.PolicyAction, Decision, error) {
+	canonicalTarget(&a)
 	d := e.Check(a)
 	if !d.Allowed {
+		if e.Observer != nil {
+			e.Observer.PolicyRefused(a, d)
+		}
 		return store.PolicyAction{}, d, nil
 	}
 	c := e.Config()
@@ -339,7 +377,7 @@ func (e *Engine) Submit(a Action) (store.PolicyAction, Decision, error) {
 
 	rec := store.PolicyAction{
 		CreatedAt: e.now(), Type: string(a.Type), Target: a.Target, TTLSeconds: int(a.TTL.Seconds()),
-		Reason: a.Reason, Evidence: a.Evidence, Source: a.Source, Confidence: a.Confidence,
+		Reason: a.Reason, Evidence: a.Evidence, Source: a.Source, Confidence: a.Confidence, EventID: a.EventID,
 	}
 	switch d.Mode {
 	case ModeShadow:
@@ -359,6 +397,8 @@ func (e *Engine) Submit(a Action) (store.PolicyAction, Decision, error) {
 
 	if d.Mode == ModeAuto {
 		rec = e.execute(rec, a.Source)
+	} else {
+		e.observe(rec)
 	}
 	return rec, d, nil
 }
@@ -385,6 +425,7 @@ func (e *Engine) execute(rec store.PolicyAction, actor string) store.PolicyActio
 	}
 	_ = e.Repo.UpdatePolicyAction(rec)
 	e.audit(actor, "policy."+rec.Status, rec.Type+" "+rec.Target, rec.Result)
+	e.observe(rec)
 	return rec
 }
 
@@ -427,6 +468,7 @@ func (e *Engine) Reject(id int64, actor string) error {
 		return err
 	}
 	e.audit(actor, "policy.rejected", rec.Type+" "+rec.Target, "")
+	e.observe(rec)
 	return nil
 }
 
@@ -449,6 +491,7 @@ func (e *Engine) Revert(id int64, actor string) error {
 		return err
 	}
 	e.audit(actor, "policy.reverted", rec.Type+" "+rec.Target, "")
+	e.observe(rec)
 	return nil
 }
 
@@ -485,6 +528,7 @@ func (e *Engine) ExpireDue() (int, error) {
 			firstErr = err
 		}
 		e.audit("policy-engine", "policy.expired", rec.Type+" "+rec.Target, "")
+		e.observe(rec)
 		n++
 	}
 	return n, firstErr

@@ -18,6 +18,18 @@
   {{end}}
 </div>
 
+{{with .GeoInfo}}{{if or .Country .ASN .Network}}
+<div class="panel" style="margin-bottom:16px">
+  <h3 style="margin-top:0">Lokasi &amp; Jaringan</h3>
+  <table>
+    <tr><th>Negara</th><td>{{if .Country}}{{.Country}}{{with .CountryName}} - {{.}}{{end}}{{else}}<span class="muted">tidak diketahui</span>{{end}}</td></tr>
+    <tr><th>ASN</th><td>{{if .ASN}}AS{{.ASN}}{{with .ASOrg}} - {{.}}{{end}}{{else}}<span class="muted">tidak diketahui</span>{{end}}</td></tr>
+    {{with .ISP}}<tr><th>ISP</th><td>{{.}}</td></tr>{{end}}
+  </table>
+  {{with $.GeoCredit}}<p class="hint" style="margin:8px 0 0">{{.}}</p>{{end}}
+</div>
+{{end}}{{end}}
+
 {{if .HasIntel}}
 <div class="panel" style="margin-bottom:16px">
   <h3 style="margin-top:0">Threat Intelligence</h3>

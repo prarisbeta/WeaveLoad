@@ -60,10 +60,11 @@
     <p class="muted">{{t .Language "sec_no_risk_profiles"}}</p>
     {{else}}
     <table>
-      <tr><th>IP</th><th>{{t .Language "sec_col_score"}}</th><th>{{t .Language "status"}}</th></tr>
+      <tr><th>IP</th><th>{{t .Language "sec_col_country"}}</th><th>{{t .Language "sec_col_score"}}</th><th>{{t .Language "status"}}</th></tr>
       {{range .TopRisk}}
       <tr>
         <td><a href="/security/ip/{{.IP}}">{{.IP}}</a></td>
+        <td class="muted">{{with index $.Geo .IP}}<span title="{{.CountryName}}{{with .Network}} - {{.}}{{end}}">{{or .Country "-"}}</span>{{else}}-{{end}}</td>
         <td>{{printf "%.0f" .Score}}</td>
         <td><span class="badge{{if eq .State "high_risk"}} badge-down{{end}}">{{.State}}</span></td>
       </tr>

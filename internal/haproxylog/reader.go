@@ -6,6 +6,7 @@ package haproxylog
 
 import (
 	"bufio"
+	"net/netip"
 	"os"
 	"regexp"
 	"strconv"
@@ -103,7 +104,7 @@ func parseLine(raw string) Line {
 		l.StatusCode, _ = strconv.Atoi(m[1])
 	}
 	if m := httplogRE.FindStringSubmatch(raw); m != nil {
-		l.ClientIP = m[1]
+		l.ClientIP = CanonicalIP(m[1])
 		l.Frontend = m[3]
 		l.Backend = m[4]
 		l.Server = m[5]
@@ -119,6 +120,18 @@ func parseLine(raw string) Line {
 		l.Path = normalizePath(m[15])
 	}
 	return l
+}
+
+// CanonicalIP writes an IPv4-mapped IPv6 address ("::ffff:18.141.238.237",
+// which HAProxy logs when it listens on a dual-stack socket) as plain IPv4
+// ("18.141.238.237"), so one client has one key in risk scores, events and
+// lookups. Anything that is not an IP address is returned unchanged.
+func CanonicalIP(s string) string {
+	a, err := netip.ParseAddr(s)
+	if err != nil {
+		return s
+	}
+	return a.Unmap().String()
 }
 
 // firstHeader returns the first "|"-separated value of a captured-header

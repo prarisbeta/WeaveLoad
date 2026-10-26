@@ -50,8 +50,13 @@ type Runner struct {
 	// Policy Engine's decision.
 	Policy Submitter
 
-	// Notifier, when set, hears about new detections.
+	// Notifier, when set, hears about new detections. Unused when Signals
+	// is set, which notifies on its own.
 	Notifier Notifier
+
+	// Signals, when set, is told about every persisted event (with its ID),
+	// so high and critical detections become linked alerts.
+	Signals Signaller
 
 	// Anomaly, when set, learns each backend's normal traffic per hour of the
 	// week and records deviations.
@@ -144,15 +149,13 @@ func (r *Runner) Tick() error {
 
 	detections := r.Engine.Ingest(lines, t)
 	touchedIPs := map[string]bool{}
+	eventIDs := map[string]int64{} // fingerprint -> event id, for policy links
 	for _, d := range detections {
-		_, created, err := r.Store.UpsertSecurityEvent(toStoreEvent(d))
-		if err != nil {
-			log.Printf("security: persist detection %s for %s: %v", d.Rule, d.Subject, err)
+		id, ok := r.persist(d)
+		if !ok {
 			continue
 		}
-		if created {
-			r.notifyDetection(d)
-		}
+		eventIDs[d.Fingerprint] = id
 		if d.SubjectType == SubjectIP {
 			touchedIPs[d.Subject] = true
 		}
@@ -168,8 +171,33 @@ func (r *Runner) Tick() error {
 			scores[ip] = r.updateRisk(ip, t)
 		}
 	}
-	r.proposeBlocks(detections, scores)
+	r.proposeBlocks(detections, scores, eventIDs)
 	return nil
+}
+
+// Signaller hears about every persisted security event.
+type Signaller interface {
+	SecurityEvent(store.SecurityEvent)
+}
+
+// persist stores d and passes the stored event on: to Signals when set,
+// otherwise to the Notifier for a new event. It reports the event id and
+// whether the write succeeded.
+func (r *Runner) persist(d Detection) (int64, bool) {
+	ev := toStoreEvent(d)
+	id, created, err := r.Store.UpsertSecurityEvent(ev)
+	if err != nil {
+		log.Printf("security: persist %s for %s: %v", d.Rule, d.Subject, err)
+		return 0, false
+	}
+	ev.ID = id
+	switch {
+	case r.Signals != nil:
+		r.Signals.SecurityEvent(ev)
+	case created:
+		r.notifyDetection(d)
+	}
+	return id, true
 }
 
 // runAnomaly feeds the seasonal-baseline tracker and records what it finds as
@@ -192,9 +220,7 @@ func (r *Runner) runAnomaly(lines []haproxylog.Line, now time.Time) {
 				"observed": a.Observed, "expected": a.Expected, "z_score": a.Z,
 			},
 		}
-		if _, _, err := r.Store.UpsertSecurityEvent(toStoreEvent(d)); err != nil {
-			log.Printf("security: persist traffic anomaly for %s: %v", a.Backend, err)
-		}
+		r.persist(d)
 	}
 }
 
@@ -263,11 +289,8 @@ func (r *Runner) checkIntel(ip string, now time.Time, live bool) bool {
 		FirstSeen: now, LastSeen: now, Count: 1, Evidence: evidence,
 		Fingerprint: fmt.Sprintf("%s|%s|%s", RuleKnownBadIP, ip, now.UTC().Format("20060102")),
 	}
-	if _, _, err := r.Store.UpsertSecurityEvent(toStoreEvent(d)); err != nil {
-		log.Printf("security: persist known_bad_ip for %s: %v", ip, err)
-		return false
-	}
-	return true
+	_, ok := r.persist(d)
+	return ok
 }
 
 // autoBlockScore is the risk score an IP must reach before a critical CTI
@@ -277,7 +300,7 @@ const autoBlockScore = 60
 // proposeBlocks hands critical threat-intel detections to the Policy Engine.
 // The engine, not this code, decides whether that means nothing (off),
 // a logged "would block" (shadow), a queued proposal or an automatic block.
-func (r *Runner) proposeBlocks(detections []Detection, scores map[string]float64) {
+func (r *Runner) proposeBlocks(detections []Detection, scores map[string]float64, eventIDs map[string]int64) {
 	if r.Policy == nil {
 		return
 	}
@@ -296,6 +319,7 @@ func (r *Runner) proposeBlocks(detections []Detection, scores map[string]float64
 			Evidence:   string(evidence),
 			Source:     "auto:threat_intel",
 			Confidence: 0.9,
+			EventID:    eventIDs[d.Fingerprint],
 		})
 		if err != nil {
 			log.Printf("security: submit block for %s: %v", d.Subject, err)

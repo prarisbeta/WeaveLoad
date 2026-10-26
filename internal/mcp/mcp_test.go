@@ -105,8 +105,8 @@ func TestToolsListMarksReadToolsReadOnlyAndNotPropose(t *testing.T) {
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Tools) != 14 {
-		t.Fatalf("got %d tools, want 14", len(out.Tools))
+	if len(out.Tools) != 16 {
+		t.Fatalf("got %d tools, want 16", len(out.Tools))
 	}
 	for _, tl := range out.Tools {
 		ro := tl.Annotations["readOnlyHint"] == true
@@ -130,11 +130,14 @@ func TestToolCall_ReadToolsHitTheRightPaths(t *testing.T) {
 		`{"name":"get_top_error_paths"}`: "/traffic/errors",
 		`{"name":"get_top_error_paths","arguments":{"class":"5xx","lines":500,"limit":5}}`: "/traffic/errors?class=5xx&limit=5&lines=500",
 		`{"name":"get_ip_profile","arguments":{"ip":"203.0.113.9"}}`:                       "/security/ip/203.0.113.9",
-		`{"name":"get_waiting_room","arguments":{"minutes":30}}`:                           "/waiting-room?minutes=30",
-		`{"name":"get_traffic_summary","arguments":{"lines":2500}}`:                        "/traffic?lines=2500",
-		`{"name":"list_nodes"}`:    "/nodes",
-		`{"name":"list_backends"}`: "/backends",
-		`{"name":"list_servers"}`:  "/servers",
+		`{"name":"list_security_events"}`:                                                  "/security/events",
+		`{"name":"list_security_events","arguments":{"rule":"brute_force","severity":"high","status":"open","ip":"203.0.113.9","since":"7d","limit":20,"page":2}}`: "/security/events?ip=203.0.113.9&limit=20&page=2&rule=brute_force&severity=high&since=7d&status=open",
+		`{"name":"get_security_event","arguments":{"id":42}}`:             "/security/events/42",
+		`{"name":"get_waiting_room","arguments":{"minutes":30}}`:          "/waiting-room?minutes=30",
+		`{"name":"get_traffic_summary","arguments":{"lines":2500}}`:       "/traffic?lines=2500",
+		`{"name":"list_nodes"}`:                                           "/nodes",
+		`{"name":"list_backends"}`:                                        "/backends",
+		`{"name":"list_servers"}`:                                         "/servers",
 		`{"name":"list_incidents","arguments":{"status":"open","q":"a"}}`: "/incidents?q=a&status=open",
 		`{"name":"get_incident","arguments":{"id":101}}`:                  "/incidents/101",
 		`{"name":"get_incident","arguments":{"id":"7"}}`:                  "/incidents/7",

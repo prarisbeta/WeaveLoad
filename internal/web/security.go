@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"html/template"
 	"net"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"haproxy-gui/internal/auth"
+	"haproxy-gui/internal/haproxylog"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/threatintel"
 )
@@ -40,6 +42,10 @@ var validSecurityStatuses = map[string]bool{"": true, "open": true, "acknowledge
 type SecurityHandler struct {
 	Store     SecurityStore
 	Templates *template.Template
+	// Intel and Geo, when set, add each IP's country, ASN and ISP. Neither
+	// makes a network call from here.
+	Intel IntelPeeker
+	Geo   GeoLocator
 }
 
 func (h *SecurityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -49,7 +55,7 @@ func (h *SecurityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid filter value", http.StatusBadRequest)
 		return
 	}
-	subject := q.Get("ip")
+	subject := haproxylog.CanonicalIP(q.Get("ip"))
 	if subject != "" && net.ParseIP(subject) == nil {
 		http.Error(w, "invalid ip filter", http.StatusBadRequest)
 		return
@@ -85,10 +91,13 @@ func (h *SecurityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		PageSize          int
 		Rule, Severity    string
 		Status, IP, Since string
+		Geo               map[string]IPGeo
+		GeoCredit         string
 	}{
 		Chrome: NewChrome(r, "security"), Events: events, TopRisk: topRisk,
 		Total: total, Page: page, PageSize: securityEventsPageSize,
 		Rule: rule, Severity: severity, Status: status, IP: subject, Since: q.Get("since"),
+		Geo: ipGeoFor(h.Geo, h.Intel, events, topRisk), GeoCredit: geoCredit(h.Geo),
 	}
 
 	name := "security.html"
@@ -151,9 +160,10 @@ func (h *SecurityEventDetail) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 type SecurityIPHandler struct {
 	Store     SecurityStore
 	Templates *template.Template
-	// Intel, when set, adds feed and reputation data to the page. It never
-	// makes a network call from here.
+	// Intel, when set, adds feed and reputation data to the page; Geo adds
+	// country and ASN. Neither makes a network call from here.
 	Intel IntelPeeker
+	Geo   GeoLocator
 }
 
 // IntelPeeker looks an IP up in already-loaded threat intelligence.
@@ -162,7 +172,7 @@ type IntelPeeker interface {
 }
 
 func (h *SecurityIPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	ip := r.PathValue("ip")
+	ip := haproxylog.CanonicalIP(r.PathValue("ip"))
 	if net.ParseIP(ip) == nil {
 		http.Error(w, "invalid ip", http.StatusBadRequest)
 		return
@@ -184,13 +194,62 @@ func (h *SecurityIPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	renderTemplate(w, h.Templates, "security_ip.html", struct {
 		Chrome
-		IP       string
-		Risk     store.IPRisk
-		Events   []store.SecurityEvent
-		Total    int
-		Intel    threatintel.Result
-		HasIntel bool
-	}{Chrome: NewChrome(r, "security"), IP: ip, Risk: risk, Events: events, Total: total, Intel: intel, HasIntel: h.Intel != nil})
+		IP        string
+		Risk      store.IPRisk
+		Events    []store.SecurityEvent
+		Total     int
+		Intel     threatintel.Result
+		HasIntel  bool
+		GeoInfo   IPGeo
+		GeoCredit string
+	}{Chrome: NewChrome(r, "security"), IP: ip, Risk: risk, Events: events, Total: total, Intel: intel, HasIntel: h.Intel != nil,
+		GeoInfo: lookupGeo(h.Geo, h.Intel, ip), GeoCredit: geoCredit(h.Geo)})
+}
+
+// escalationStore is what escalating an event into an incident needs;
+// *store.Store satisfies it. A store without it escalates the status only.
+type escalationStore interface {
+	FindOpenIncidentForSubject(subject string) (int64, error)
+	CreateIncident(inc store.Incident, eventIDs []int64) (int64, error)
+	LinkEventsToIncident(incidentID int64, eventIDs []int64) error
+}
+
+// escalateToIncident puts event id into an incident: the one it is already
+// in, the open incident for the same subject, or a new one. It reports the
+// incident id and whether there is one.
+func (h *SecurityEventStatusAction) escalateToIncident(id int64, actor string) (int64, bool) {
+	es, ok := h.Store.(escalationStore)
+	if !ok {
+		return 0, false
+	}
+	ev, err := h.Store.GetSecurityEvent(id)
+	if err != nil {
+		return 0, false
+	}
+	if ev.IncidentID != nil {
+		return *ev.IncidentID, true
+	}
+	if incID, err := es.FindOpenIncidentForSubject(ev.Subject); err == nil {
+		if err := es.LinkEventsToIncident(incID, []int64{id}); err != nil {
+			return 0, false
+		}
+		return incID, true
+	}
+	now := time.Now()
+	incID, err := es.CreateIncident(store.Incident{
+		Title:    fmt.Sprintf("%s dari %s", ev.Rule, haproxylog.CanonicalIP(ev.Subject)),
+		Severity: ev.Severity, Status: "open", Owner: actor,
+		Summary:   fmt.Sprintf("Dieskalasi dari kejadian keamanan #%d (%s, %d kejadian).", ev.ID, ev.Rule, ev.Count),
+		CreatedAt: now, UpdatedAt: now,
+	}, []int64{id})
+	if err != nil {
+		return 0, false
+	}
+	_ = h.Audit.Record(store.AuditEntry{
+		UserEmail: actor, Action: "incident.create_from_event",
+		Target: fmt.Sprintf("incident:%d", incID), Detail: fmt.Sprintf("escalated security event #%d", id),
+	})
+	return incID, true
 }
 
 // securityStatusActions are the only transitions the API accepts.
@@ -231,6 +290,14 @@ func (h *SecurityEventStatusAction) ServeHTTP(w http.ResponseWriter, r *http.Req
 	}); err != nil {
 		http.Error(w, "status updated but could not be audit-logged: "+err.Error(), http.StatusInternalServerError)
 		return
+	}
+	if status == "escalated" {
+		if incID, ok := h.escalateToIncident(id, u.Email); ok {
+			// Take the operator to the incident the event now belongs to.
+			w.Header().Set("HX-Redirect", fmt.Sprintf("/incidents/%d", incID))
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 	}
 	// The button that triggered this has no hx-target, so htmx's default
 	// behavior would swap its own innerHTML with this response body,

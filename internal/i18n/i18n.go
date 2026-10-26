@@ -398,6 +398,7 @@ var idCatalog = map[string]string{
 	"sec_filter_period":    "Periode",
 	"sec_high_risk_ips":    "IP Berisiko Tinggi",
 	"sec_no_risk_profiles": "Belum ada profil risiko.",
+	"sec_col_country": "Negara",
 	"sec_col_score":        "Skor",
 
 	// Settings Page
@@ -865,6 +866,7 @@ var enCatalog = map[string]string{
 	"sec_filter_period":    "Period",
 	"sec_high_risk_ips":    "High-Risk IP Profiles",
 	"sec_no_risk_profiles": "No risk profiles documented yet.",
+	"sec_col_country": "Country",
 	"sec_col_score":        "Risk Score",
 
 	// Settings Page
@@ -1332,6 +1334,7 @@ var zhCatalog = map[string]string{
 	"sec_filter_period":    "时间范围",
 	"sec_high_risk_ips":    "高风险 IP 列表",
 	"sec_no_risk_profiles": "暂无风险分析画像。",
+	"sec_col_country": "国家",
 	"sec_col_score":        "风险评分",
 
 	// Settings Page
@@ -1799,6 +1802,7 @@ var jaCatalog = map[string]string{
 	"sec_filter_period":    "期間",
 	"sec_high_risk_ips":    "高リスク IP プロファイル",
 	"sec_no_risk_profiles": "リスクプロファイルはまだありません。",
+	"sec_col_country": "国",
 	"sec_col_score":        "リスクスコア",
 
 	// Settings Page

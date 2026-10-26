@@ -135,12 +135,18 @@ echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | KONSOLGW_API_TOKEN=kgw_.
 | `get_traffic_summary` | baca | Analisis trafik dari access log: total request, 5xx dan rasionya, latensi rata-rata, IP, path, host teratas, backend terlambat | `lines` 100-5000 (opsional, default 1000) |
 | `get_traffic_timeseries` | baca | Deret waktu request, 4xx, 5xx, dan latensi per irisan waktu (irisan kosong tetap ditampilkan) untuk menentukan kapan lonjakan atau gangguan terjadi | `minutes` 1-360 (default 60), `step_minutes`, `backend` (opsional) |
 | `get_top_error_paths` | baca | Path dan IP penyebab 4xx/5xx terbanyak, dengan status, backend, dan IP teratas per path | `class` 4xx/5xx/all, `lines` 100-5000, `limit` 1-25 (opsional) |
-| `get_ip_profile` | baca | Profil satu IP: skor risiko, deteksi keamanan, threat intel (bila aktif), dan pola request terbarunya | `ip` (wajib) |
+| `get_ip_profile` | baca | Profil satu IP: skor risiko, negara dan ASN (`geo`), deteksi keamanan, threat intel (bila aktif), dan pola request terbarunya | `ip` (wajib) |
+| `list_security_events` | baca | Deteksi keamanan (halaman Security): brute force, path scan, sensitive probe, anomali rate, threat intel, dsb., terbaru dulu, dengan total, 10 IP berisiko tertinggi, dan `ip_info` per IP: `country`, `country_name`, `asn`, `as_org` (GeoIP) dan `isp` (AbuseIPDB) | `rule`, `severity`, `status`, `ip`, `since` 1h/24h/7d (default 24h), `limit` 1-200, `page` (opsional) |
+| `get_security_event` | baca | Detail satu deteksi beserta evidence, profil risiko, serta negara/ASN/ISP IP subjeknya (`ip_info`) | `id` (wajib) |
 | `get_waiting_room` | baca | Jumlah pengunjung di ruang tunggu (HTTP 429): sedang menunggu, sudah diloloskan, menyerah, per pool. Perkiraan dari log; dihitung per IP klien | `minutes` 1-60 (opsional, default 10) |
 | `get_active_sessions` | baca | Sesi aktif langsung per node (host backend), dengan rincian pool/server, node tersibuk lebih dulu | — |
 | `list_incidents` | baca | Daftar insiden | `status`, `severity`, `q` (opsional) |
 | `get_incident` | baca | Detail insiden + catatan + event terkait | `id` (wajib) |
 | `propose_action` | usulan | Mencatat usulan untuk operator (tidak mengeksekusi) | `reason`, `evidence` (wajib, maks 2000 karakter) |
+
+Alamat IPv4-mapped (`::ffff:18.141.238.237`) selalu ditulis sebagai IPv4 biasa (`18.141.238.237`), di output maupun sebagai argumen.
+
+Negara dan ASN berasal dari database GeoIP offline (`KONSOLGW_GEOIP=dbip` untuk DB-IP Lite yang diunduh otomatis tiap bulan, atau `KONSOLGW_GEOIP_COUNTRY_DB` / `KONSOLGW_GEOIP_ASN_DB` untuk file MaxMind GeoLite2). Tanpa database itu, negara hanya muncul untuk IP yang pernah dicek AbuseIPDB. Data DB-IP Lite berlisensi CC BY 4.0 (kredit tampil di halaman Security).
 
 Tool baca ditandai `readOnlyHint`, sehingga klien dapat melewati konfirmasi untuknya. Jika API menjawab error (mis. token salah, HTTP 401/403), tool mengembalikan `isError: true` dengan statusnya, bukan seolah-olah sukses.
 
