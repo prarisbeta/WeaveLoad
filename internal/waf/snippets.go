@@ -84,7 +84,7 @@ func (c Config) HAProxySnippet() string {
 		"\n# 2. Inside each frontend that should be inspected\n" + c.FrontendLines() +
 		"\n# 3. Blocking. Leave commented while the agent runs with\n" +
 		"#    SecRuleEngine DetectionOnly. Never deny on txn.waf.error (fail-open).\n" +
-		"#http-request deny deny_status 403 if { var(txn.waf.action) -m str deny }\n"
+		"#http-request deny deny_status 403 if { var(txn.waf.action) -m str deny } !{ src -f /etc/haproxy/maps/allowlist_ip.lst }\n"
 }
 
 // InstallState reports which parts of the snippet are already in haproxy.cfg.

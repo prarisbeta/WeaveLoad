@@ -253,3 +253,25 @@ func TestNothingUsesNoOptionForms(t *testing.T) {
 		}
 	}
 }
+
+// The mode switch writes the same deny condition the page documents, and the
+// page's own check recognises it as blocking.
+func TestModeScriptDenyLineMatchesThePage(t *testing.T) {
+	raw, err := os.ReadFile("../../deploy/waf-mode.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const cond = "{ var(txn.waf.action) -m str deny } !{ src -f /etc/haproxy/maps/allowlist_ip.lst }"
+	if !strings.Contains(string(raw), cond) {
+		t.Errorf("waf-mode.sh does not use the deny condition %q", cond)
+	}
+	if !strings.Contains(DefaultConfig().HAProxySnippet(), "#http-request deny deny_status 403 if "+cond) {
+		t.Error("the page snippet shows a different deny line than waf-mode.sh writes")
+	}
+	if st := Installed("frontend f\n        http-request deny deny_status 403 if " + cond + " # haproxy-gui:waf deny\n"); !st.Blocking || st.DenyOnError {
+		t.Errorf("the deny line is not read back as blocking: %+v", st)
+	}
+	if strings.Contains(string(raw), "txn.waf.error") && strings.Contains(string(raw), "deny_status 500") {
+		t.Error("waf-mode.sh must never deny on the agent's error (fail-open)")
+	}
+}
