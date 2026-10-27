@@ -178,7 +178,7 @@ func TestCollector_BurstOfVerdictsIsCritical(t *testing.T) {
 
 func TestSnippetsNameNothingAfterTheAgent(t *testing.T) {
 	c := DefaultConfig()
-	for name, text := range map[string]string{"haproxy": c.HAProxySnippet(), "spoe": SPOEConfig(), "log": c.LogPath, "spoe file": c.SPOEFile} {
+	for name, text := range map[string]string{"haproxy": c.HAProxySnippet(), "log": c.LogPath, "spoe file": c.SPOEFile} {
 		if strings.Contains(strings.ToLower(text), "coraza") {
 			t.Errorf("%s shown in the GUI still names the agent: %q", name, text)
 		}
@@ -273,5 +273,25 @@ func TestModeScriptDenyLineMatchesThePage(t *testing.T) {
 	}
 	if strings.Contains(string(raw), "txn.waf.error") && strings.Contains(string(raw), "deny_status 500") {
 		t.Error("waf-mode.sh must never deny on the agent's error (fail-open)")
+	}
+}
+
+// The agent evaluates a request only when the SPOE message is named
+// "coraza-req"; any other name is counted as unknown and silently skipped.
+// That cost a whole deployment once, so it is pinned here, along with the
+// page not displaying the file that has to carry the name.
+func TestSPOEMessageNameTheAgentRequires(t *testing.T) {
+	spoe := SPOEConfig()
+	for _, want := range []string{"spoe-message coraza-req", "messages coraza-req", "option      var-prefix      waf"} {
+		if !strings.Contains(spoe, want) {
+			t.Errorf("the SPOE file lacks %q", want)
+		}
+	}
+	page, err := os.ReadFile("../../cmd/haproxy-gui/templates/waf.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(page), ".SPOE}}") || strings.Contains(strings.ToLower(string(page)), "coraza") {
+		t.Error("the WAF page must not display the SPOE file or name the agent")
 	}
 }

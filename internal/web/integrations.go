@@ -57,13 +57,12 @@ func (h *IntegrationsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		Warnings    []string
 		Install     waf.InstallState
 		InstallKnow bool
-		SPOE        string
 		HAProxy     string
 		Events      []store.SecurityEvent
 		HitRate     string
 	}{
 		Chrome: NewChrome(r, "waf"), Enabled: h.WAF != nil, Config: h.Config,
-		SPOE: waf.SPOEConfig(), HAProxy: h.Config.HAProxySnippet(),
+		HAProxy: h.Config.HAProxySnippet(),
 	}
 	if h.WAF != nil {
 		data.Status = h.WAF.Status(r.Context())

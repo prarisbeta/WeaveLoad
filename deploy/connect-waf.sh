@@ -42,7 +42,7 @@ curl -fsS --max-time 3 "$METRICS/healthz" >/dev/null || {
   echo "the agent does not answer at $METRICS/healthz. Run install-waf-agent.sh first." >&2
   exit 1
 }
-grep -qF "$BEGIN" "$ACTIVE" && { echo "already connected (run with --remove to undo)"; exit 0; }
+ALREADY=0; grep -qF "$BEGIN" "$ACTIVE" && ALREADY=1
 grep -q "^frontend $FRONTEND\b" "$ACTIVE" || { echo "no 'frontend $FRONTEND' in $ACTIVE" >&2; exit 1; }
 
 echo "==> writing the SPOE file $SPOE"
@@ -59,13 +59,25 @@ spoe-agent waf-agent
     use-backend waf_agent
     log         global
 
-spoe-message waf-req
+spoe-message coraza-req
     args app=var(txn.waf.app) src-ip=src src-port=src_port dst-ip=dst dst-port=dst_port method=method path=path query=query version=req.ver headers=req.hdrs body=req.body exportRuleIDs=bool(false)
 
 spoe-group waf-req
-    messages waf-req
+    messages coraza-req
 EOF
 install -o root -g haproxy -m 640 "$tmp/waf.cfg" "$SPOE"
+
+if [ "$ALREADY" -eq 1 ]; then
+  # Connected before: only the SPOE file may have changed. Check and reload.
+  echo "==> already connected; refreshing the SPOE file and reloading HAProxy"
+  /usr/sbin/haproxy -c -q -f "$ACTIVE" || { echo "haproxy -c failed; restoring the previous SPOE file" >&2;     cp -p "$(ls -t "$SPOE".bak-* | head -1)" "$SPOE"; exit 1; }
+  systemctl reload haproxy
+  sleep 3
+  curl -sk -o /dev/null -m 10 -H 'Host: oms.cni.net.id' 'https://127.0.0.1/?waf_probe=3' || true
+  sleep 2
+  echo "requests counted by the agent: $(curl -fsS --max-time 3 "$METRICS/metrics" | awk '/^coraza_requests_total/{s+=$NF} END{print s+0}')"
+  exit 0
+fi
 
 # Lines for the frontend, placed right after its "capture request header Host"
 # line so they run before use_backend.

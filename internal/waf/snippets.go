@@ -27,6 +27,12 @@ func DefaultConfig() Config {
 	}
 }
 
+// SPOEConfig is the HAProxy-side SPOE file. The agent recognises requests only
+// by the message name "coraza-req" (and "coraza-res"); any other name is
+// counted as an unknown message and never evaluated, so that name must stay.
+// The group and the variable prefix are ours to choose.
+//
+// It is not shown in the GUI, which does not name the agent.
 // SPOEConfig is the HAProxy-side SPOE file. It sends request metadata only
 // (URI, headers). The request body is empty unless the frontend also sets
 // "option http-buffer-request", which delays every request until its body
@@ -43,11 +49,11 @@ spoe-agent waf-agent
     use-backend waf_agent
     log         global
 
-spoe-message waf-req
+spoe-message coraza-req
     args app=var(txn.waf.app) src-ip=src src-port=src_port dst-ip=dst dst-port=dst_port method=method path=path query=query version=req.ver headers=req.hdrs body=req.body exportRuleIDs=bool(false)
 
 spoe-group waf-req
-    messages waf-req
+    messages coraza-req
 `
 }
 

@@ -51,7 +51,7 @@
   {{end}}
   <p class="hint">Konsol tidak mengubah konfigurasi HAProxy untuk WAF. Salin potongan di bawah, uji dengan editor /config (<code>haproxy -c</code>), lalu terapkan. Mulai dengan agen dalam mode <code>SecRuleEngine DetectionOnly</code> dan baris <code>deny</code> tetap dikomentari.</p>
   <details><summary>Konfigurasi HAProxy</summary><pre>{{.HAProxy}}</pre></details>
-  <details><summary>{{.Config.SPOEFile}}</summary><pre>{{.SPOE}}</pre></details>
+  <p class="hint">Berkas <code>{{.Config.SPOEFile}}</code> ditulis oleh skrip penyambung di server, jadi tidak perlu ditempel.</p>
 </div>
 
 <div class="panel">
