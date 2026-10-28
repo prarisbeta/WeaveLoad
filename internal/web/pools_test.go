@@ -574,3 +574,43 @@ func TestRateLimitRemove_ErrorsWhenNoneConfigured(t *testing.T) {
 		t.Errorf("body=%q applied=%q", rec.Body.String(), cs.appliedPath)
 	}
 }
+
+func TestServerStateRepairAction_AddsDirectivesThroughTheNormalPipeline(t *testing.T) {
+	cs := &fakeConfigStore{active: poolCfg + "\ndefaults\n    mode http\n", validateRes: cfgfile.ValidateResult{OK: true}, applyRes: cfgfile.ApplyResult{OK: true}}
+	audit := &fakeAudit{}
+	svc := newPoolService(t, cs, audit)
+	rec := serve(&ServerStateRepairAction{svc}, "POST /api/server-state/repair", adminReq(http.MethodPost, "/api/server-state/repair", url.Values{}))
+	if !strings.Contains(rec.Body.String(), "ok=true") {
+		t.Fatalf("body = %s", rec.Body.String())
+	}
+	if len(cs.savedDrafts) != 1 {
+		t.Fatalf("drafts = %d, want one applied change", len(cs.savedDrafts))
+	}
+	d := cs.savedDrafts[0]
+	if !strings.Contains(d, "server-state-file "+haproxycfg.ServerStateFile) || !strings.Contains(d, "load-server-state-from-file global") {
+		t.Errorf("the applied config lacks the directives:\n%s", d)
+	}
+	if cs.appliedPath == "" {
+		t.Error("the change was never handed to the apply helper")
+	}
+
+	// Already fine: nothing is applied a second time.
+	cs2 := &fakeConfigStore{active: d, validateRes: cfgfile.ValidateResult{OK: true}, applyRes: cfgfile.ApplyResult{OK: true}}
+	svc2 := newPoolService(t, cs2, &fakeAudit{})
+	rec = serve(&ServerStateRepairAction{svc2}, "POST /api/server-state/repair", adminReq(http.MethodPost, "/api/server-state/repair", url.Values{}))
+	if len(cs2.savedDrafts) != 0 || !strings.Contains(rec.Body.String(), "ok=true") {
+		t.Errorf("repair of a healthy config must be a no-op: drafts=%d body=%s", len(cs2.savedDrafts), rec.Body.String())
+	}
+}
+
+func TestEveryGUIChangeAlsoKeepsServerState(t *testing.T) {
+	cs := &fakeConfigStore{active: poolCfg + "\ndefaults\n    mode http\n", validateRes: cfgfile.ValidateResult{OK: true}, applyRes: cfgfile.ApplyResult{OK: true}}
+	svc := newPoolService(t, cs, &fakeAudit{})
+	serve(&PoolToggleStateAction{svc}, "POST /api/pools/{name}/toggle-state", adminReq(http.MethodPost, "/api/pools/api/toggle-state", url.Values{"disabled": {"true"}}))
+	if len(cs.savedDrafts) != 1 || !strings.Contains(cs.savedDrafts[0], "server-state-file") {
+		t.Errorf("disabling a pool must also leave a config that keeps server state; drafts=%v", cs.savedDrafts)
+	}
+	if !strings.Contains(cs.savedDrafts[0], "    disabled") {
+		t.Errorf("the requested change itself is missing:\n%s", cs.savedDrafts[0])
+	}
+}

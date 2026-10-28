@@ -94,6 +94,17 @@ func joinPool(p haproxycfg.Pool, snap stats.Snapshot) poolView {
 	return v
 }
 
+// stateWarning is true when the active config would lose servers switched off
+// at runtime on the next reload. An unreadable config raises no warning; the
+// page already reports that failure.
+func (s *PoolService) stateWarning() bool {
+	content, err := s.Config.Active()
+	if err != nil {
+		return false
+	}
+	return !haproxycfg.HasServerStatePersistence(content)
+}
+
 // PoolsHandler lists every pool with member counts and live health.
 type PoolsHandler struct{ *PoolService }
 
@@ -112,10 +123,11 @@ func (h *PoolsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	renderTemplate(w, h.Templates, "pools.html", struct {
 		Chrome
-		Pools    []poolView
-		StatsErr string
-		CanAdmin bool
-	}{NewChrome(r, "pools"), pools, statsErr, userIsAdmin(r)})
+		Pools        []poolView
+		StatsErr     string
+		CanAdmin     bool
+		StateWarning bool
+	}{NewChrome(r, "pools"), pools, statsErr, userIsAdmin(r), h.stateWarning()})
 }
 
 type poolDetailData struct {
@@ -218,12 +230,13 @@ func (h *NodesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	renderTemplate(w, h.Templates, "nodes.html", struct {
 		Chrome
-		Nodes      []nodeView
-		Pools      []string
-		StatsErr   string
-		CanAdmin   bool
-		CanRuntime bool
-	}{NewChrome(r, "nodes"), nodes, poolNames, statsErr, userIsAdmin(r), userCanRuntime(r)})
+		Nodes        []nodeView
+		Pools        []string
+		StatsErr     string
+		CanAdmin     bool
+		CanRuntime   bool
+		StateWarning bool
+	}{NewChrome(r, "nodes"), nodes, poolNames, statsErr, userIsAdmin(r), userCanRuntime(r), h.stateWarning()})
 }
 
 func userIsAdmin(r *http.Request) bool {

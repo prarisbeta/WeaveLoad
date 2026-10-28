@@ -391,6 +391,12 @@ func (h *RateLimitRemove) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // recording the outcome either way, and renders the result fragment.
 func (s *PoolService) applyChange(w http.ResponseWriter, r *http.Request, action, target, line, updated, okMsg string) {
 	u, _ := auth.UserFromContext(r.Context())
+	// Every change made through the GUI also repairs a config that would lose
+	// servers switched off at runtime on this very reload.
+	updated, healed := haproxycfg.EnsureServerStatePersistence(updated)
+	if healed {
+		line += " (+ server state kept across reloads)"
+	}
 	record := func(detail string) error {
 		return s.Audit.Record(store.AuditEntry{
 			UserEmail: u.Email, RemoteIP: clientIP(r),
@@ -501,4 +507,27 @@ func (h *PoolDeleteAction) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	actionDesc := fmt.Sprintf("Kelompok %s berhasil dihapus dari konfigurasi.", pool)
 	h.applyChange(w, r, "pool.delete", pool, "deleted pool "+pool, updated, actionDesc)
+}
+
+// ServerStateRepairAction adds the two directives that keep servers disabled
+// from the GUI disabled across reloads and restarts, through the normal
+// validate, backup, apply and roll-back pipeline.
+type ServerStateRepairAction struct{ *PoolService }
+
+func (h *ServerStateRepairAction) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	content, err := h.Config.Active()
+	if err != nil {
+		http.Error(w, "Konfigurasi tidak bisa dibaca: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if haproxycfg.HasServerStatePersistence(content) {
+		renderTemplate(w, h.Templates, "pool_result.html", poolResult{OK: true, Message: "Status server sudah tersimpan saat HAProxy dimuat ulang. Tidak ada yang perlu diperbaiki."})
+		return
+	}
+	// applyChange adds the directives itself; hand it the unchanged text.
+	h.applyChange(w, r, "config.server_state", "haproxy.cfg", "server-state-file and load-server-state-from-file", content,
+		"Selesai. Mulai sekarang server yang dinonaktifkan tetap nonaktif saat HAProxy dimuat ulang. Server yang sudah telanjur aktif perlu dinonaktifkan sekali lagi.")
 }

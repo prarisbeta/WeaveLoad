@@ -3,6 +3,7 @@
 {{define "nodes_content"}}
 <h1>{{t .Language "nav_nodes"}}</h1>
 <p class="hint">{{t .Language "nodes_desc"}}</p>
+{{template "state_banner" .}}
 {{if .StatsErr}}<div class="panel notice-warn">{{.StatsErr}}</div>{{end}}
 <div class="panel">
   {{if not .Nodes}}

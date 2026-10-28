@@ -232,6 +232,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("POST /api/pools/{name}/rate-limit/apply", chain(&web.RateLimitApply{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/pools/{name}/rate-limit/remove", chain(&web.RateLimitRemove{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/pools/{name}/toggle-state", chain(&web.PoolToggleStateAction{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("POST /api/server-state/repair", chain(&web.ServerStateRepairAction{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/pools/{name}/delete", chain(&web.PoolDeleteAction{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 
 	mux.Handle("POST /api/certs/upload", chain(&web.CertUploadHandler{

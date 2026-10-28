@@ -8,6 +8,7 @@
   </div>
   {{if .CanAdmin}}<a class="btn primary" href="/pools/new" style="white-space:nowrap;">{{t .Language "pools_btn_new"}}</a>{{end}}
 </div>
+{{template "state_banner" .}}
 {{if .StatsErr}}<div class="panel notice-warn">{{.StatsErr}}</div>{{end}}
 <div class="panel">
   {{if not .Pools}}
@@ -63,6 +64,15 @@
   {{end}}
 </div>
 {{end}}
+
+{{define "state_banner"}}{{if .StateWarning}}<div id="state-banner" class="panel notice-warn" role="alert">
+  <strong>Status server tidak tersimpan.</strong>
+  Server yang Anda nonaktifkan dari halaman ini akan aktif kembali setiap kali HAProxy dimuat ulang atau di-restart, termasuk saat ada pembaruan.
+  {{if .CanAdmin}}<form hx-post="/api/server-state/repair" hx-target="#state-banner" hx-swap="outerHTML" style="margin-top:8px">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <button type="submit" class="primary">Perbaiki sekarang</button>
+  </form>{{else}}<span class="muted">Minta administrator menekan "Perbaiki sekarang".</span>{{end}}
+</div>{{end}}{{end}}
 
 {{define "pool_status_badge"}}{{if eq . "UP"}}<span class="badge badge-up">Sehat</span>{{else if eq . "DOWN"}}<span class="badge badge-down">Bermasalah</span>{{else if .}}<span class="badge badge-maint">{{.}}</span>{{else}}<span class="badge badge-nocheck">Tidak diketahui</span>{{end}}{{end}}
 
