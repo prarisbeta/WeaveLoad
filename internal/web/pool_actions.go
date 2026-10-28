@@ -390,42 +390,61 @@ func (h *RateLimitRemove) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // applyChange validates, stages and applies updated as the new haproxy.cfg,
 // recording the outcome either way, and renders the result fragment.
 func (s *PoolService) applyChange(w http.ResponseWriter, r *http.Request, action, target, line, updated, okMsg string) {
-	u, _ := auth.UserFromContext(r.Context())
-	// Every change made through the GUI also repairs a config that would lose
-	// servers switched off at runtime on this very reload.
-	updated, healed := haproxycfg.EnsureServerStatePersistence(updated)
-	if healed {
-		line += " (+ server state kept across reloads)"
+	res, ok, fail := s.applyConfig(r, action, target, line, updated)
+	if fail != nil {
+		http.Error(w, fail.msg, fail.code)
+		return
 	}
+	if !ok {
+		renderTemplate(w, s.Templates, "pool_result.html", res)
+		return
+	}
+	w.Header().Set("HX-Trigger", memberChangedEvent)
+	res.Message = okMsg
+	renderTemplate(w, s.Templates, "pool_result.html", res)
+}
+
+// applyFailure is a failure to even run the change (as opposed to a change
+// that was refused or rolled back), answered with a plain HTTP error.
+type applyFailure struct {
+	code int
+	msg  string
+}
+
+// applyConfig is the shared validate, stage, apply and audit pipeline. A
+// refusal (invalid config, failed apply with roll-back) comes back as a
+// result with ok=false; an inability to run it comes back as a failure.
+func (s *PoolService) applyConfig(r *http.Request, action, target, line, updated string) (poolResult, bool, *applyFailure) {
+	u, _ := auth.UserFromContext(r.Context())
 	record := func(detail string) error {
 		return s.Audit.Record(store.AuditEntry{
 			UserEmail: u.Email, RemoteIP: clientIP(r),
 			Action: action, Target: target, Detail: detail,
 		})
 	}
+	// Every change made through the GUI also repairs a config that would lose
+	// servers switched off at runtime on this very reload.
+	updated, healed := haproxycfg.EnsureServerStatePersistence(updated)
+	if healed {
+		line += " (+ server state kept across reloads)"
+	}
 
 	v, err := s.Config.Validate(updated)
 	if err != nil {
-		http.Error(w, "Validator tidak bisa dijalankan: "+err.Error(), http.StatusInternalServerError)
-		return
+		return poolResult{}, false, &applyFailure{http.StatusInternalServerError, "Validator tidak bisa dijalankan: " + err.Error()}
 	}
 	if !v.OK {
 		_ = record("rejected: failed haproxy -c: " + line)
-		renderTemplate(w, s.Templates, "pool_result.html", poolResult{
-			Message: "Konfigurasi hasil perubahan tidak valid, tidak diterapkan.", Output: v.Output,
-		})
-		return
+		return poolResult{Message: "Konfigurasi hasil perubahan tidak valid, tidak diterapkan.", Output: v.Output}, false, nil
 	}
 
 	draft, err := s.Config.SaveDraft(u.Email, updated)
 	if err != nil {
-		http.Error(w, "Draf tidak bisa disimpan: "+err.Error(), http.StatusInternalServerError)
-		return
+		return poolResult{}, false, &applyFailure{http.StatusInternalServerError, "Draf tidak bisa disimpan: " + err.Error()}
 	}
 	res, err := s.Config.Apply(draft)
 	if err != nil {
-		http.Error(w, "Helper penerapan tidak bisa dijalankan: "+err.Error(), http.StatusInternalServerError)
-		return
+		return poolResult{}, false, &applyFailure{http.StatusInternalServerError, "Helper penerapan tidak bisa dijalankan: " + err.Error()}
 	}
 
 	detail := "applied: " + line
@@ -433,18 +452,13 @@ func (s *PoolService) applyChange(w http.ResponseWriter, r *http.Request, action
 		detail = "apply helper failed (auto rollback expected): " + line
 	}
 	if err := record(detail); err != nil {
-		http.Error(w, "Perubahan mungkin sudah diterapkan tetapi gagal dicatat di riwayat: "+err.Error(), http.StatusInternalServerError)
-		return
+		return poolResult{}, false, &applyFailure{http.StatusInternalServerError, "Perubahan mungkin sudah diterapkan tetapi gagal dicatat di riwayat: " + err.Error()}
 	}
 
 	if !res.OK {
-		renderTemplate(w, s.Templates, "pool_result.html", poolResult{
-			Message: "Penerapan gagal, konfigurasi dikembalikan otomatis ke versi sebelumnya.", Output: res.Output,
-		})
-		return
+		return poolResult{Message: "Penerapan gagal, konfigurasi dikembalikan otomatis ke versi sebelumnya.", Output: res.Output}, false, nil
 	}
-	w.Header().Set("HX-Trigger", memberChangedEvent)
-	renderTemplate(w, s.Templates, "pool_result.html", poolResult{OK: true, Message: okMsg, Output: res.Output})
+	return poolResult{OK: true, Output: res.Output}, true, nil
 }
 
 // PoolToggleStateAction enables or disables an entire pool.

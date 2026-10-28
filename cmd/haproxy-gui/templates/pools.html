@@ -18,6 +18,7 @@
   <table>
     <tr>
       <th>{{t .Language "pools_col_pool"}}</th>
+      <th>Domain</th>
       <th>{{t .Language "pools_col_live_status"}}</th>
       <th>{{t .Language "pools_col_cfg_status"}}</th>
       <th>{{t .Language "pools_col_active_members"}}</th>
@@ -28,6 +29,7 @@
     {{range .Pools}}
     <tr>
       <td><a href="/pools/{{.Name}}" style="font-weight:600;">{{.Name}}</a></td>
+      <td>{{range .Domains}}<div>{{.}}</div>{{else}}<span class="muted">-</span>{{end}}</td>
       <td>{{template "pool_status_badge" .LiveStatus}}</td>
       <td>
         {{if .Disabled}}
@@ -130,6 +132,13 @@
   {{template "pool_members.html" .}}
   </div>
   <div id="pool-edit-panel"></div>
+</div>
+
+<div class="panel">
+  <h3>Domain</h3>
+  <p class="hint">Nama situs yang dibuka pengunjung dan diarahkan ke kelompok ini. Anda bisa menambah, mengganti nama, atau menghapusnya di sini. Tidak perlu menyunting berkas konfigurasi apa pun: HAProxy dimuat ulang otomatis dan dikembalikan sendiri bila gagal.</p>
+  <div id="pool-domains" hx-get="/pools/{{.Pool.Name}}/domains" hx-trigger="load, domainChanged from:body" hx-swap="innerHTML"></div>
+  <div id="domain-result"></div>
 </div>
 
 {{if .CanAdmin}}
@@ -572,3 +581,79 @@
 </div>
 {{end}}
 
+
+{{define "pool_domains.html"}}
+{{if .Error}}<p class="notice-warn">{{.Error}}</p>{{end}}
+{{if not .Domains}}
+<p class="muted">Belum ada domain yang diarahkan ke kelompok ini.</p>
+{{else}}
+<div class="table-scroll"><table>
+  <tr><th>Domain</th>{{if .CanAdmin}}<th>Ganti nama atau hapus</th>{{end}}</tr>
+  {{range .Domains}}
+  <tr>
+    <td><strong>{{.}}</strong></td>
+    {{if $.CanAdmin}}
+    <td>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <form hx-post="/api/pools/{{$.Pool}}/domains/preview" hx-target="#domain-result" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' style="display:flex; gap:6px; align-items:center;">
+          <input type="hidden" name="op" value="rename">
+          <input type="hidden" name="old" value="{{.}}">
+          <input type="text" name="new" placeholder="nama-baru.contoh.id" aria-label="Nama domain baru untuk {{.}}" required style="min-width:220px;">
+          <button type="submit">Ganti nama</button>
+        </form>
+        <form hx-post="/api/pools/{{$.Pool}}/domains/preview" hx-target="#domain-result" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}'>
+          <input type="hidden" name="op" value="remove">
+          <input type="hidden" name="old" value="{{.}}">
+          <button type="submit" class="danger">Hapus</button>
+        </form>
+      </div>
+    </td>
+    {{end}}
+  </tr>
+  {{end}}
+</table></div>
+{{end}}
+{{if .CanAdmin}}
+<form hx-post="/api/pools/{{.Pool}}/domains/preview" hx-target="#domain-result" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:12px;">
+  <input type="hidden" name="op" value="add">
+  <input type="text" name="new" placeholder="domain-tambahan.contoh.id" aria-label="Domain tambahan" required style="min-width:260px;">
+  <button type="submit">Tambah domain</button>
+  <span class="hint" style="margin:0">Menambah tidak menghapus yang lama, jadi Anda bisa memindahkan DNS bertahap.</span>
+</form>
+{{end}}
+{{end}}
+
+{{define "pool_domain_preview.html"}}
+<div class="panel preview-box">
+  {{if .Plan.Err}}
+  <p style="color:var(--bad)"><strong>{{.Plan.Err}}</strong></p>
+  {{else}}
+  <p><strong>Yang akan dilakukan:</strong> {{.Plan.Summary}}</p>
+  {{if .Plan.MapOps}}<ul>{{range .Plan.MapOps}}<li>{{.}}</li>{{end}}</ul>{{end}}
+  {{if .Plan.Changes}}
+  <p><strong>Baris konfigurasi yang ikut berubah</strong> (pemeriksaan kesehatan dan koneksi SSL ke server):</p>
+  <pre>{{range .Plan.Changes}}[{{.Pool}}]
+- {{.Before}}
++ {{.After}}
+{{end}}</pre>
+  {{end}}
+  {{if .Plan.Warnings}}
+  <div class="notice-warn" role="alert"><strong>Sebelum menerapkan, pastikan:</strong>
+    <ul>{{range .Plan.Warnings}}<li>{{.}}</li>{{end}}</ul>
+  </div>
+  {{end}}
+  {{if .Validation.OK}}
+  {{if .Plan.Changes}}<p style="color:var(--ok)"><strong>Konfigurasi valid.</strong></p>{{end}}
+  <form hx-post="/api/pools/{{.Plan.Pool}}/domains/apply" hx-target="#domain-result" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="{{.Plan.Summary}}? HAProxy akan dimuat ulang sekarang.">
+    <input type="hidden" name="op" value="{{.Plan.Op}}">
+    <input type="hidden" name="old" value="{{.Plan.Old}}">
+    <input type="hidden" name="new" value="{{.Plan.New}}">
+    <button type="submit" class="primary">Terapkan</button>
+  </form>
+  {{else}}
+  <p style="color:var(--bad)"><strong>Konfigurasi hasil perubahan tidak valid, tidak bisa diterapkan.</strong></p>
+  <pre>{{.Validation.Output}}</pre>
+  {{end}}
+  {{end}}
+</div>
+{{end}}

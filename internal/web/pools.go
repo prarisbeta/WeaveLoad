@@ -29,6 +29,16 @@ type PoolService struct {
 	Audit     AuditRecorder
 	Templates *template.Template
 
+	// Maps, HTTPMap and HTTPSMap let the Domain panel keep the host routing
+	// maps in step with the config (empty paths mean the usual files under
+	// /etc/haproxy/maps). Certs, when set, lets the panel warn about a domain
+	// no installed certificate covers. All optional; without Maps the panel
+	// reports that domain changes are unavailable.
+	Maps     MapRuntime
+	HTTPMap  string
+	HTTPSMap string
+	Certs    CertLister
+
 	mu sync.Mutex
 }
 
@@ -47,6 +57,7 @@ type poolView struct {
 	Up         int
 	Down       int
 	Sessions   int
+	Domains    []string // host names routed to this pool (see pool_domains.go)
 }
 
 // load reads the active config and live stats and joins them. A stats
@@ -115,11 +126,14 @@ func (h *PoolsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pools := make([]poolView, 0, len(cfg.Pools))
+	domains := h.domainsByBase()
 	for _, p := range cfg.Pools {
 		if len(p.Members) == 0 && p.Kind == "listen" {
 			continue // e.g. the stats page: a listen section with no servers isn't a pool
 		}
-		pools = append(pools, joinPool(p, snap))
+		pv := joinPool(p, snap)
+		pv.Domains = domains[poolBase(p.Name)]
+		pools = append(pools, pv)
 	}
 	renderTemplate(w, h.Templates, "pools.html", struct {
 		Chrome

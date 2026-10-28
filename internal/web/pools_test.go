@@ -45,6 +45,8 @@ func poolTemplates(t *testing.T) *template.Template {
 {{define "pool_result.html"}}RESULT ok={{.OK}} msg={{.Message}}{{end}}
 {{define "pool_edit_form.html"}}EDITFORM name={{.Member.Name}} host={{.Member.Host}} port={{.Member.Port}} weight={{.Member.Weight}}{{end}}
 {{define "pool_new.html"}}NEWPOOLFORM{{end}}
+{{define "pool_domains.html"}}DOMAINS {{.Pool}}{{range .Domains}} [{{.}}]{{end}} admin={{.CanAdmin}} err={{.Error}}{{end}}
+{{define "pool_domain_preview.html"}}PLAN op={{.Plan.Op}} err={{.Plan.Err}} ops={{len .Plan.MapOps}} changes={{len .Plan.Changes}} ok={{.Validation.OK}}{{range .Plan.MapOps}} ({{.}}){{end}}{{range .Plan.Warnings}} W:{{.}}{{end}}{{end}}
 {{define "pool_new_preview.html"}}NEWPOOL block={{.Block}} OK={{.Validation.OK}}{{end}}
 {{define "rate_limit_preview.html"}}RATELIMIT block={{.Block}} OK={{.Validation.OK}} rps={{.Spec.RPS}} action={{.Spec.Action}}{{end}}
 `)

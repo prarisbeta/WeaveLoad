@@ -121,7 +121,10 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("GET /{$}", chain(dashboard, requireAuth))
 	mux.Handle("GET /api/dashboard", chain(dashboard, requireAuth))
 
-	pools := &web.PoolService{Config: d.cfgfile, Stats: d.runtime, Runtime: d.runtime, Audit: d.store, Templates: d.templates}
+	pools := &web.PoolService{Config: d.cfgfile, Stats: d.runtime, Runtime: d.runtime, Maps: d.runtime, Audit: d.store, Templates: d.templates}
+	if d.certs != nil { // a nil *certs.Store in the interface would not compare equal to nil
+		pools.Certs = d.certs
+	}
 	mux.Handle("GET /pools", chain(&web.PoolsHandler{PoolService: pools}, requireAuth))
 	mux.Handle("GET /pools/new", chain(&web.PoolNewFormHandler{PoolService: pools}, requireAuth, requireManageConfig))
 	mux.Handle("GET /pools/{name}", chain(&web.PoolDetailHandler{PoolService: pools}, requireAuth))
@@ -232,6 +235,9 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("POST /api/pools/{name}/rate-limit/apply", chain(&web.RateLimitApply{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/pools/{name}/rate-limit/remove", chain(&web.RateLimitRemove{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/pools/{name}/toggle-state", chain(&web.PoolToggleStateAction{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("GET /pools/{name}/domains", chain(&web.PoolDomainsFragment{PoolService: pools}, requireAuth))
+	mux.Handle("POST /api/pools/{name}/domains/preview", chain(&web.PoolDomainPreview{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("POST /api/pools/{name}/domains/apply", chain(&web.PoolDomainApply{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/server-state/repair", chain(&web.ServerStateRepairAction{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/pools/{name}/delete", chain(&web.PoolDeleteAction{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 
