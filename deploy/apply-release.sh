@@ -45,10 +45,15 @@ step "3/6 install binaries, root helpers, sudoers, unit"
 visudo -cf "$HERE/sudoers.haproxy-gui" || fail "sudoers file failed validation"
 install -o root -g root -m 755 "$REL/bin/haproxy-gui" /usr/local/bin/haproxy-gui || fail "install haproxy-gui"
 install -o root -g root -m 755 "$REL/bin/konsolgw-mcp" /usr/local/bin/konsolgw-mcp || fail "install konsolgw-mcp"
-for h in apply restart install-cert remove-cert; do
+for h in apply restart install-cert remove-cert waf; do
   install -o root -g root -m 750 "$HERE/haproxy-gui-$h.sh" "/usr/local/sbin/haproxy-gui-$h" || fail "install helper $h"
 done
 install -o root -g root -m 440 "$HERE/sudoers.haproxy-gui" /etc/sudoers.d/haproxy-gui || fail "install sudoers"
+# A release that carries the WAF agent installs it once (detection only, not
+# connected to HAProxy until the WAF page does that).
+if [ -f "$REL/bin/waf-agent" ] && [ ! -x /usr/local/bin/waf-agent ]; then
+  bash "$HERE/install-waf-agent.sh" "$REL/bin/waf-agent" || fail "install the WAF agent"
+fi
 if ! cmp -s "$HERE/haproxy-gui.service" /etc/systemd/system/haproxy-gui.service; then
   install -o root -g root -m 644 "$HERE/haproxy-gui.service" /etc/systemd/system/haproxy-gui.service || fail "install unit"
 fi
@@ -79,6 +84,7 @@ for p in /traffic /alerts /certs; do
   { [ "$c" = 302 ] || [ "$c" = 303 ] || [ "$c" = 401 ]; } && echo "PASS  GET $p -> $c (requires login)" || fail "GET $p returned $c, expected a login redirect"
 done
 sudo -u haproxy-gui sudo -n -l 2>/dev/null | grep -q haproxy-gui-install-cert && echo "PASS  sudoers lets the service run the cert helper" || fail "sudoers rule for install-cert not effective"
+sudo -u haproxy-gui sudo -n -l 2>/dev/null | grep -q haproxy-gui-waf && echo "PASS  sudoers lets the service run the WAF helper" || fail "sudoers rule for the WAF helper not effective"
 /usr/sbin/haproxy -c -q -f /etc/haproxy/haproxy.cfg && echo "PASS  haproxy -c" || fail "haproxy config check failed"
 if journalctl -u haproxy-gui --since "-2min" --no-pager 2>/dev/null | grep -qiE 'panic|fatal'; then
   journalctl -u haproxy-gui --since "-2min" --no-pager | grep -iE 'panic|fatal' | head -5 >&2

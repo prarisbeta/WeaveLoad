@@ -26,6 +26,9 @@ var idCatalog = map[string]string{
 	"nav_incidents": "Insiden",
 	"nav_users":     "Pengguna",
 	"nav_settings":  "Pengaturan",
+	"nav_sec_manage": "Kelola",
+	"nav_sec_monitor": "Pantau & keamanan",
+	"nav_sec_more": "Lainnya",
 
 	// Brand & Header
 	"brand_name":       "Konsol Gateway",
@@ -495,6 +498,9 @@ var enCatalog = map[string]string{
 	"nav_incidents": "Incidents",
 	"nav_users":     "Users",
 	"nav_settings":  "Settings",
+	"nav_sec_manage": "Manage",
+	"nav_sec_monitor": "Monitor & security",
+	"nav_sec_more": "More",
 
 	// Brand & Header
 	"brand_name":       "Gateway Console",
@@ -964,6 +970,9 @@ var zhCatalog = map[string]string{
 	"nav_incidents": "安全事件",
 	"nav_users":     "用户管理",
 	"nav_settings":  "系统设置",
+	"nav_sec_manage": "管理",
+	"nav_sec_monitor": "监控与安全",
+	"nav_sec_more": "更多",
 
 	// Brand & Header
 	"brand_name":       "网关控制台",
@@ -1433,6 +1442,9 @@ var jaCatalog = map[string]string{
 	"nav_incidents": "インシデント",
 	"nav_users":     "ユーザー管理",
 	"nav_settings":  "システム設定",
+	"nav_sec_manage": "管理",
+	"nav_sec_monitor": "監視とセキュリティ",
+	"nav_sec_more": "その他",
 
 	// Brand & Header
 	"brand_name":       "ゲートウェイコンソール",

@@ -108,7 +108,7 @@ func startGeoIP(ctx context.Context) *geoip.Locator {
 // wafSetup reads the WAF integration from the environment, or returns a
 // disabled config so a default install reads nothing and calls nothing.
 //
-//	KONSOLGW_WAF=1                       turn the integration on (Pro edition)
+//	KONSOLGW_WAF=0                       turn the integration off (on by default where licensed)
 //	KONSOLGW_WAF_METRICS_URL=http://127.0.0.1:9101   coraza-spoa --metrics-addr
 //	KONSOLGW_WAF_LOG=/var/log/coraza-spoa/coraza.log  its JSON log
 //	KONSOLGW_WAF_APP=main                application name used in HAProxy
@@ -119,12 +119,12 @@ func wafSetup(allowed bool) waf.Config {
 	c.LogPath = getenv("KONSOLGW_WAF_LOG", c.LogPath)
 	c.App = getenv("KONSOLGW_WAF_APP", c.App)
 	c.Bind = getenv("KONSOLGW_WAF_BIND", c.Bind)
+	// On whenever the licence allows it: the page shows what is missing and
+	// connects everything from the GUI. Only an explicit off turns it off.
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("KONSOLGW_WAF"))) {
-	case "1", "true", "on", "yes":
+	case "0", "false", "off", "no":
+	default:
 		c.Enabled = allowed
-		if !allowed {
-			log.Printf("waf: KONSOLGW_WAF is set but the licence does not include the waf feature")
-		}
 	}
 	return c
 }
@@ -193,6 +193,8 @@ func getenv(key, def string) string {
 //
 //	KONSOLGW_NOTIFY_WEBHOOK_URL                      generic JSON webhook, {"text": "..."}
 //	KONSOLGW_NOTIFY_TELEGRAM_TOKEN / _CHAT_ID        Telegram bot
+//	KONSOLGW_NOTIFY_NOTIFGW_URL / _APIKEY / _RECIPIENTS / _CREATED_BY
+//	                                                 notifgw.cni.net.id; recipients comma-separated
 //	KONSOLGW_NOTIFY_MIN_SEVERITY=high                low|medium|high|critical
 //	KONSOLGW_NOTIFY_WINDOW_SECONDS=300               digest window
 func newNotifier() *notify.Notifier {
@@ -202,6 +204,13 @@ func newNotifier() *notify.Notifier {
 	}
 	if tok, chat := os.Getenv("KONSOLGW_NOTIFY_TELEGRAM_TOKEN"), os.Getenv("KONSOLGW_NOTIFY_TELEGRAM_CHAT_ID"); tok != "" && chat != "" {
 		chans = append(chans, &notify.Telegram{Token: tok, ChatID: chat})
+	}
+	if key, rcpt := os.Getenv("KONSOLGW_NOTIFY_NOTIFGW_APIKEY"), os.Getenv("KONSOLGW_NOTIFY_NOTIFGW_RECIPIENTS"); key != "" && rcpt != "" {
+		base := getenv("KONSOLGW_NOTIFY_NOTIFGW_URL", "http://notifgw.cni.net.id")
+		chans = append(chans, &notify.NotifGW{
+			BaseURL: base, APIKey: key, Recipients: strings.Split(rcpt, ","),
+			CreatedBy: getenv("KONSOLGW_NOTIFY_NOTIFGW_CREATED_BY", "haproxy-gui"),
+		})
 	}
 	if len(chans) == 0 {
 		return nil
@@ -384,13 +393,20 @@ func run() error {
 		log.Printf("waf enabled: metrics %s, log %s", wafConfig.MetricsURL, wafConfig.LogPath)
 	}
 
+	whitelist := security.NewWhitelist(s)
+	if err := whitelist.Load(); err != nil {
+		log.Printf("security whitelist: %v", err)
+	}
+
 	mux := buildRoutes(routeDeps{
+		whitelist: whitelist,
 		gate:      gate,
 		fleetHub:  fleetHub,
 		intel:     intel,
 		geo:       geo,
 		wafClient: wafClient,
 		wafConfig: wafConfig,
+		wafControl: &waf.Control{Script: "/usr/local/sbin/haproxy-gui-waf", SudoBin: cfg.SudoBin},
 		policy:    policyEngine,
 		canary:    canaryWatcher,
 		templates: tpl,
@@ -414,7 +430,7 @@ func run() error {
 	go sweeper.Run(retentionCtx, time.Hour)
 	go expirePolicyPeriodically(retentionCtx, policyEngine)
 	go pushRateLimitEventsPeriodically(s, cf, cfg.LogPath)
-	if err := runSecurityEnginePeriodically(s, cfg.LogPath, policyEngine, intel, notifier, hub, gate.Allows("anomaly"), wafConfig); err != nil {
+	if err := runSecurityEnginePeriodically(s, cfg.LogPath, policyEngine, intel, notifier, hub, gate.Allows("anomaly"), wafConfig, whitelist); err != nil {
 		log.Printf("security engine disabled: %v", err)
 	}
 
@@ -532,7 +548,7 @@ func (l *lazyTail) ReadNewRaw() ([]string, error) {
 	return l.t.ReadNewRaw()
 }
 
-func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.Engine, intel *threatintel.Service, nf *notify.Notifier, hub *signals.Hub, withAnomaly bool, wafConfig waf.Config) error {
+func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.Engine, intel *threatintel.Service, nf *notify.Notifier, hub *signals.Hub, withAnomaly bool, wafConfig waf.Config, whitelist *security.Whitelist) error {
 	tailer, err := haproxylog.NewTailerAtEnd(logPath)
 	if err != nil {
 		return err
@@ -550,6 +566,7 @@ func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.En
 		Notifier: notifierOrNil(nf),
 		Signals:  hub,
 		Anomaly:  tracker,
+		Whitelist: whitelist,
 		Sources:  wafSources(wafConfig),
 		RedisOpts: func() (redisping.Options, bool) {
 			rs, err := s.GetRedisSettings()

@@ -2,7 +2,6 @@
 
 {{define "dashboard_content"}}
 <h1>{{t .Language "dash_title"}}</h1>
-<p class="hint">{{t .Language "dash_hint"}}</p>
 <div id="dashboard-root" hx-get="/api/dashboard" hx-trigger="every 5s" hx-swap="innerHTML">
 {{template "dashboard_table.html" .}}
 </div>
@@ -26,50 +25,6 @@
   <div class="stat-tile">
     <div class="stat-value">{{$sum.Sessions}}</div>
     <div class="stat-label">{{t $.Language "dash_active_conns"}}</div>
-  </div>
-</div>
-
-{{$sys := .Sys}}
-<div class="two-col">
-  <div class="panel">
-    <h3>{{t $.Language "dash_sys_resources"}}</h3>
-    <p class="hint">{{t $.Language "dash_sys_hint"}}</p>
-    <div class="chart-row">
-      <div class="chart-label"><span>CPU</span><span class="muted">{{printf "%.0f" $sys.CPU.UsedPercent}}%</span></div>
-      <div class="chart-track"><div class="chart-fill" style="width:{{printf "%.0f" $sys.CPU.UsedPercent}}%"></div></div>
-    </div>
-    <div class="chart-row">
-      <div class="chart-label"><span>RAM</span><span class="muted">{{bytes $sys.Mem.UsedBytes}} / {{bytes $sys.Mem.TotalBytes}}</span></div>
-      <div class="chart-track"><div class="chart-fill" style="width:{{printf "%.0f" $sys.Mem.UsedPercent}}%"></div></div>
-    </div>
-    {{range $sys.Disks}}
-    <div class="chart-row">
-      <div class="chart-label"><span>Disk {{.Path}}</span><span class="muted">{{bytes .UsedBytes}} / {{bytes .TotalBytes}}</span></div>
-      <div class="chart-track"><div class="chart-fill" style="width:{{printf "%.0f" .UsedPercent}}%"></div></div>
-    </div>
-    {{end}}
-  </div>
-
-  <div class="panel">
-    <h3>{{t $.Language "dash_net_interfaces"}}</h3>
-    <p class="hint">{{t $.Language "dash_net_hint"}}</p>
-    {{if not $sys.Nets}}
-    <div class="empty-state"><p>{{t $.Language "dash_no_net"}}</p></div>
-    {{else}}
-    <div class="table-scroll">
-    <table>
-      <tr><th>{{t $.Language "dash_col_interface"}}</th><th>{{t $.Language "status"}}</th><th>{{t $.Language "dash_col_address"}}</th><th>{{t $.Language "dash_col_tx_rx"}}</th></tr>
-      {{range $sys.Nets}}
-      <tr>
-        <td>{{.Name}}</td>
-        <td><span class="badge {{if .Up}}badge-up{{else}}badge-down{{end}}">{{if .Up}}{{t $.Language "active"}}{{else}}{{t $.Language "inactive"}}{{end}}</span></td>
-        <td class="muted">{{range .Addrs}}{{.}} {{end}}</td>
-        <td class="muted">{{bytes .TxBytes}} / {{bytes .RxBytes}}</td>
-      </tr>
-      {{end}}
-    </table>
-    </div>
-    {{end}}
   </div>
 </div>
 
@@ -201,4 +156,47 @@
   {{end}}
 </div>
 {{end}}
+{{$sys := .Sys}}
+<div class="two-col">
+  <div class="panel">
+    <h3>{{t $.Language "dash_sys_resources"}}</h3>
+    <div class="chart-row">
+      <div class="chart-label"><span>CPU</span><span class="muted">{{printf "%.0f" $sys.CPU.UsedPercent}}%</span></div>
+      <div class="chart-track"><div class="chart-fill" style="width:{{printf "%.0f" $sys.CPU.UsedPercent}}%"></div></div>
+    </div>
+    <div class="chart-row">
+      <div class="chart-label"><span>RAM</span><span class="muted">{{bytes $sys.Mem.UsedBytes}} / {{bytes $sys.Mem.TotalBytes}}</span></div>
+      <div class="chart-track"><div class="chart-fill" style="width:{{printf "%.0f" $sys.Mem.UsedPercent}}%"></div></div>
+    </div>
+    {{range $sys.Disks}}
+    <div class="chart-row">
+      <div class="chart-label"><span>Disk {{.Path}}</span><span class="muted">{{bytes .UsedBytes}} / {{bytes .TotalBytes}}</span></div>
+      <div class="chart-track"><div class="chart-fill" style="width:{{printf "%.0f" .UsedPercent}}%"></div></div>
+    </div>
+    {{end}}
+  </div>
+
+  <div class="panel">
+    <h3>{{t $.Language "dash_net_interfaces"}}</h3>
+    {{if not $sys.Nets}}
+    <div class="empty-state"><p>{{t $.Language "dash_no_net"}}</p></div>
+    {{else}}
+    <div class="table-scroll">
+    <table>
+      <tr><th>{{t $.Language "dash_col_interface"}}</th><th>{{t $.Language "status"}}</th><th>{{t $.Language "dash_col_address"}}</th><th>{{t $.Language "dash_col_tx_rx"}}</th></tr>
+      {{range $sys.Nets}}
+      <tr>
+        <td>{{.Name}}</td>
+        <td><span class="badge {{if .Up}}badge-up{{else}}badge-down{{end}}">{{if .Up}}{{t $.Language "active"}}{{else}}{{t $.Language "inactive"}}{{end}}</span></td>
+        <td class="muted">{{range .Addrs}}{{.}} {{end}}</td>
+        <td class="muted">{{bytes .TxBytes}} / {{bytes .RxBytes}}</td>
+      </tr>
+      {{end}}
+    </table>
+    </div>
+    {{end}}
+  </div>
+</div>
+
 {{end}}
+

@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"strings"
 	"html/template"
 	"net"
 	"net/http"
@@ -46,6 +47,8 @@ type SecurityHandler struct {
 	// makes a network call from here.
 	Intel IntelPeeker
 	Geo   GeoLocator
+	// Whitelist, when set, shows and edits the IPs detectors ignore.
+	Whitelist WhitelistManager
 }
 
 func (h *SecurityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -93,11 +96,16 @@ func (h *SecurityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Status, IP, Since string
 		Geo               map[string]IPGeo
 		GeoCredit         string
+		Whitelist         []string
+		CanManageWL       bool
+		WLNotice          string
 	}{
 		Chrome: NewChrome(r, "security"), Events: events, TopRisk: topRisk,
 		Total: total, Page: page, PageSize: securityEventsPageSize,
 		Rule: rule, Severity: severity, Status: status, IP: subject, Since: q.Get("since"),
 		Geo: ipGeoFor(h.Geo, h.Intel, events, topRisk), GeoCredit: geoCredit(h.Geo),
+		Whitelist: wlEntries(h.Whitelist), CanManageWL: h.Whitelist != nil && canManageSettings(r),
+		WLNotice: whitelistNotice(q.Get("wl")),
 	}
 
 	name := "security.html"
@@ -105,6 +113,64 @@ func (h *SecurityHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		name = "security_table.html"
 	}
 	renderTemplate(w, h.Templates, name, data)
+}
+
+// WhitelistManager is the slice of *security.Whitelist the web layer uses.
+type WhitelistManager interface {
+	Entries() []string
+	Save(entries []string) error
+}
+
+func wlEntries(m WhitelistManager) []string {
+	if m == nil {
+		return nil
+	}
+	return m.Entries()
+}
+
+func canManageSettings(r *http.Request) bool {
+	u, ok := auth.UserFromContext(r.Context())
+	return ok && u.Role.Can(store.CapManageSettings)
+}
+
+func whitelistNotice(code string) string {
+	switch code {
+	case "saved":
+		return "Daftar pengecualian disimpan. Berlaku untuk deteksi berikutnya."
+	case "invalid":
+		return "Gagal: ada entri yang bukan IP atau CIDR yang valid. Tidak ada yang diubah."
+	}
+	return ""
+}
+
+// SecurityWhitelistAction handles POST /api/security/whitelist.
+type SecurityWhitelistAction struct {
+	Whitelist WhitelistManager
+	Audit     AuditRecorder
+}
+
+func (h *SecurityWhitelistAction) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h.Whitelist == nil {
+		http.Error(w, "whitelist not available", http.StatusServiceUnavailable)
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid form body", http.StatusBadRequest)
+		return
+	}
+	entries := strings.FieldsFunc(r.FormValue("entries"), func(c rune) bool { return c == '
+' || c == '' || c == ',' || c == ' ' || c == '	' })
+	code := "saved"
+	if err := h.Whitelist.Save(entries); err != nil {
+		code = "invalid"
+	} else {
+		u, _ := auth.UserFromContext(r.Context())
+		_ = h.Audit.Record(store.AuditEntry{
+			UserEmail: u.Email, RemoteIP: clientIP(r), Action: "security.whitelist",
+			Detail: fmt.Sprintf("Whitelist deteksi diperbarui: %d entri", len(entries)),
+		})
+	}
+	http.Redirect(w, r, "/security?wl="+code, http.StatusSeeOther)
 }
 
 func sinceFromQuery(v string) time.Time {

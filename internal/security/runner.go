@@ -70,6 +70,9 @@ type Runner struct {
 	// and reputation data; a listed IP also gets a known_bad_ip detection.
 	Intel IntelLookup
 
+	// Whitelist, when set, lists IPs and ranges the detectors ignore.
+	Whitelist *Whitelist
+
 	// Now defaults to time.Now; overridable for tests.
 	Now func() time.Time
 
@@ -155,7 +158,7 @@ func (r *Runner) Tick() error {
 		return nil
 	}
 
-	detections := r.Engine.Ingest(lines, t)
+	detections := r.dropWhitelisted(r.Engine.Ingest(lines, t))
 	touchedIPs := map[string]bool{}
 	eventIDs := map[string]int64{} // fingerprint -> event id, for policy links
 	for _, d := range detections {
@@ -200,6 +203,7 @@ func (r *Runner) pollSources(now time.Time) []Detection {
 // finishSources persists detections from external sources, rescoring each
 // IP once, and offers WAF verdicts to the Policy Engine.
 func (r *Runner) finishSources(dets []Detection, now time.Time) {
+	dets = r.dropWhitelisted(dets)
 	if len(dets) == 0 {
 		return
 	}
@@ -353,10 +357,15 @@ func (r *Runner) proposeBlocks(detections []Detection, scores map[string]float64
 	for _, d := range detections {
 		isCTI := d.Rule == RuleThreatIntel && d.Severity == SeverityCritical
 		isWAF := d.Rule == RuleWAFBlock && (d.Severity == SeverityHigh || d.Severity == SeverityCritical)
-		if !(isCTI || isWAF) || d.SubjectType != SubjectIP {
+		isHigh := (d.Severity == SeverityHigh || d.Severity == SeverityCritical) && d.Rule != RuleWAFBlock && d.Rule != RuleWAFAnomaly
+		if d.SubjectType != SubjectIP || !(isCTI || isWAF || isHigh) {
 			continue
 		}
-		if scores[d.Subject] < autoBlockScore {
+		// Threat-intel and WAF verdicts also need a risk score. Any other
+		// high-severity IP detection is offered to the Policy Engine too, but
+		// only ever as a proposal for a human: local heuristics can misjudge
+		// legitimate traffic. WAF events keep their own rules above.
+		if (isCTI || isWAF) && scores[d.Subject] < autoBlockScore {
 			continue
 		}
 		evidence, _ := json.Marshal(d.Evidence)
@@ -368,6 +377,10 @@ func (r *Runner) proposeBlocks(detections []Detection, scores map[string]float64
 			Source:     "auto:threat_intel",
 			Confidence: 0.9,
 			EventID:    eventIDs[d.Fingerprint],
+		}
+		if !isCTI && !isWAF {
+			action.Reason = fmt.Sprintf("%s severity %s (%d hits)", d.Rule, d.Severity, d.Count)
+			action.Source, action.Confidence, action.MaxMode = "auto:high_severity", 0.8, policy.ModePropose
 		}
 		if isWAF {
 			// The WAF is new and may misjudge legitimate traffic, so its

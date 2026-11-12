@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"haproxy-gui/internal/haproxycfg"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/waf"
 )
@@ -45,6 +46,7 @@ type IntegrationsHandler struct {
 	Config    waf.Config
 	Haproxy   interface{ Active() (string, error) } // optional
 	Store     SecurityStore
+	Sites     func() []string // domains served over HTTPS, to pick where to block; optional
 	Templates *template.Template
 }
 
@@ -60,9 +62,17 @@ func (h *IntegrationsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		HAProxy     string
 		Events      []store.SecurityEvent
 		HitRate     string
+		CanAdmin    bool
+		Connected   bool
+		Blocking    bool
+		BlockHosts  []string
+		Sites       []string
 	}{
 		Chrome: NewChrome(r, "waf"), Enabled: h.WAF != nil, Config: h.Config,
-		HAProxy: h.Config.HAProxySnippet(),
+		HAProxy: h.Config.HAProxySnippet(), CanAdmin: userIsAdmin(r),
+	}
+	if h.Sites != nil {
+		data.Sites = h.Sites()
 	}
 	if h.WAF != nil {
 		data.Status = h.WAF.Status(r.Context())
@@ -78,6 +88,8 @@ func (h *IntegrationsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	if h.Haproxy != nil {
 		if cfg, err := h.Haproxy.Active(); err == nil {
 			data.Install, data.InstallKnow = waf.Installed(cfg), true
+			data.Connected, data.Blocking = haproxycfg.WAFConnected(cfg) || data.Install.Filter, data.Install.Blocking
+			data.BlockHosts = haproxycfg.WAFBlockHosts(cfg)
 			if data.Install.DenyOnError {
 				data.Warnings = append(data.Warnings, "Konfigurasi HAProxy menolak request saat txn.waf.error: agen yang mati akan membuat semua situs 500. Hapus aturan itu (fail-open).")
 			}

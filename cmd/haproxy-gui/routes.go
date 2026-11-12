@@ -21,6 +21,7 @@ import (
 	"haproxy-gui/internal/license"
 	"haproxy-gui/internal/omsdir"
 	"haproxy-gui/internal/policy"
+	"haproxy-gui/internal/security"
 	"haproxy-gui/internal/runtime"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/sysinfo"
@@ -65,11 +66,13 @@ type routeDeps struct {
 	sys       *sysinfo.Sampler
 	cfg       appconfig.Config
 	policy    *policy.Engine
+	whitelist *security.Whitelist
 	canary    *canary.Watcher
 	intel     *threatintel.Service // nil unless feeds or an AbuseIPDB key are configured
 	geo       *geoip.Locator       // nil unless a GeoIP database is configured
 	wafClient *waf.Client          // nil unless the WAF integration is on
 	wafConfig waf.Config
+	wafControl *waf.Control // runs the root helper behind the WAF page's buttons
 	fleetHub  *fleet.Hub
 	gate      *license.Gate // nil allows everything (tests, development)
 }
@@ -159,6 +162,9 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("GET /queue/waiting-room", &web.QueueWaitingRoomHandler{Manager: errPagesMgr})
 
 	securityHandler := &web.SecurityHandler{Store: d.store, Templates: d.templates}
+	if d.whitelist != nil { // same nil-interface caveat as intel
+		securityHandler.Whitelist = d.whitelist
+	}
 	ipHandler := &web.SecurityIPHandler{Store: d.store, Templates: d.templates}
 	apiSecEvents := &web.APIV1SecurityEventsHandler{Store: d.store}
 	apiSecEvent := &web.APIV1SecurityEventHandler{Store: d.store}
@@ -171,6 +177,7 @@ func buildRoutes(d routeDeps) http.Handler {
 		apiSecEvents.Geo, apiSecEvent.Geo = d.geo, d.geo
 	}
 	mux.Handle("GET /security", chain(securityHandler, requireAuth, requireViewSecurity))
+	mux.Handle("POST /api/security/whitelist", chain(&web.SecurityWhitelistAction{Whitelist: securityHandler.Whitelist, Audit: d.store}, requireAuth, requireManageSettings, auth.RequireCSRF))
 	mux.Handle("GET /security/events/{id}", chain(&web.SecurityEventDetail{Store: d.store, Templates: d.templates}, requireAuth, requireViewSecurity))
 	mux.Handle("GET /security/ip/{ip}", chain(ipHandler, requireAuth, requireViewSecurity))
 	mux.Handle("POST /api/security/events/{id}/status", chain(&web.SecurityEventStatusAction{Store: d.store, Audit: d.store}, requireAuth, requireManageIncidents, auth.RequireCSRF))
@@ -287,7 +294,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("POST /api/ai/ask", chain(&web.CopilotAskHandler{Provider: aiProvider, Toolbox: toolbox, Engine: d.policy, Audit: d.store, Templates: d.templates}, requireAuth, requireViewSecurity, auth.RequireCSRF))
 
 	// --- Integrations: the coraza-spoa WAF (read-only) ---
-	integrations := &web.IntegrationsHandler{Config: d.wafConfig, Haproxy: d.cfgfile, Store: d.store, Templates: d.templates}
+	integrations := &web.IntegrationsHandler{Config: d.wafConfig, Haproxy: d.cfgfile, Store: d.store, Sites: pools.WAFSites, Templates: d.templates}
 	apiWAFStatus := &web.APIV1WAFStatusHandler{Config: d.wafConfig, Haproxy: d.cfgfile}
 	if d.wafClient != nil { // a nil *Client in the interface would not compare equal to nil
 		integrations.WAF, apiWAFStatus.WAF = d.wafClient, d.wafClient
@@ -295,6 +302,14 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("GET /waf", chain(integrations, requireAuth, requireViewSecurity))
 	mux.Handle("GET /integrations", http.RedirectHandler("/waf", http.StatusMovedPermanently)) // the page's first name
 	mux.Handle("GET /api/v1/waf/status", chain(apiWAFStatus, requireAPI, requireViewSecurity))
+	wafActions := &web.WAFActions{PoolService: pools, Control: d.wafControl, WAFConfig: d.wafConfig}
+	if d.wafClient != nil {
+		wafActions.WAF = d.wafClient
+	}
+	mux.Handle("POST /api/waf/connect", chain(&web.WAFConnect{WAFActions: wafActions}, requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("POST /api/waf/disconnect", chain(&web.WAFDisconnect{WAFActions: wafActions}, requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("POST /api/waf/mode", chain(&web.WAFMode{WAFActions: wafActions}, requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("POST /api/waf/restart", chain(&web.WAFRestart{WAFActions: wafActions}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("GET /api/v1/waf/events", chain(&web.APIV1WAFEventsHandler{Store: d.store}, requireAPI, requireViewSecurity))
 
 	// --- Policy Engine: the single gate for automated and proposed changes ---

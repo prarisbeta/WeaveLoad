@@ -1,6 +1,7 @@
 {{define "alerts.html"}}{{template "chrome_header" .}}{{template "alerts_content" .}}{{template "chrome_footer" .}}{{end}}
 
 {{define "alerts_content"}}
+{{template "flow_strip" .}}
 <h1>Peringatan Sistem</h1>
 <p class="hint">Deteksi keamanan tingkat high/critical, setiap keputusan Policy Engine (menunggu persetujuan, dijalankan, gagal, ditolak sistem), rollback canary konfigurasi, dan usulan AI. Kolom Terkait membuka kejadian, aksi policy, atau insiden asalnya.</p>
 

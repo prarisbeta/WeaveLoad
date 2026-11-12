@@ -1,6 +1,7 @@
 {{define "audit.html"}}{{template "chrome_header" .}}{{template "audit_content" .}}{{template "chrome_footer" .}}{{end}}
 
 {{define "audit_content"}}
+{{template "flow_strip" .}}
 <h1>{{t .Language "nav_audit"}}</h1>
 <p class="hint">{{t .Language "audit_desc"}}</p>
 

@@ -31,4 +31,17 @@ if [ -S "$ADMIN_SOCKET" ]; then
   fi
 fi
 
-exec systemctl restart haproxy
+# The WAF agent goes first. HAProxy lets traffic through when the agent is
+# away (fail-open), so this order never leaves a site down, and the restarted
+# HAProxy finds the agent ready. An agent that fails to restart is reported
+# but does not stop HAProxy's own restart.
+if systemctl list-unit-files waf-agent.service --no-legend 2>/dev/null | grep -q '^waf-agent'; then
+  if systemctl restart waf-agent; then
+    echo "restarted waf-agent"
+  else
+    echo "warning: waf-agent did not restart" >&2
+  fi
+fi
+
+systemctl restart haproxy
+echo "restarted haproxy"

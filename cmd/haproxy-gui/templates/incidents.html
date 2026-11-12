@@ -1,6 +1,7 @@
 {{define "incidents.html"}}{{template "chrome_header" .}}{{template "incidents_page" .}}{{template "chrome_footer" .}}{{end}}
 
 {{define "incidents_page"}}
+{{template "flow_strip" .}}
 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
   <div>
     <h1 style="margin:0">{{t .Language "nav_incidents"}}</h1>

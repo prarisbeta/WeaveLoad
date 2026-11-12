@@ -1,15 +1,16 @@
 {{define "waf.html"}}{{template "chrome_header" .}}{{template "waf_content" .}}{{template "chrome_footer" .}}{{end}}
 
 {{define "waf_content"}}
+{{template "flow_strip" .}}
 <h1>WAF</h1>
-<p class="hint">WAF berbasis OWASP CRS berjalan sebagai agen SPOE untuk HAProxy. HAProxy mengirim setiap request ke agen, agen menjawab, dan HAProxy yang memutuskan blokir. Halaman ini hanya membaca: status agen, kejadian WAF, dan apakah haproxy.cfg sudah terhubung.</p>
+<p class="hint">Firewall web memeriksa setiap pengunjung sebelum masuk ke situs Anda dan mencatat yang mencurigakan (injeksi SQL, XSS, dan sejenisnya). Semua pengaturan ada di halaman ini: tidak ada berkas yang perlu disunting dan layanan dijalankan ulang otomatis bila perlu.</p>
 
 {{range .Warnings}}<div class="panel" style="border:1px solid var(--danger, #dc2626);"><strong>Perhatian:</strong> {{.}}</div>{{end}}
 
 {{if not .Enabled}}
 <div class="panel">
-  <h3 style="margin-top:0">Integrasi WAF belum diaktifkan</h3>
-  <p class="muted">Setel <code>KONSOLGW_WAF=1</code> di <code>/etc/haproxy-gui/env</code>, lalu restart layanan. Tanpa itu Konsol tidak membaca agen maupun lognya.</p>
+  <h3 style="margin-top:0">Firewall web dimatikan di server ini</h3>
+  <p class="muted">Fitur ini dimatikan lewat pengaturan layanan atau belum termasuk dalam lisensi Anda. Hubungi administrator server untuk mengaktifkannya.</p>
 </div>
 {{else}}
 <div class="panel">
@@ -39,19 +40,47 @@
 </div>
 
 <div class="panel">
-  <h3 style="margin-top:0">Keterhubungan HAProxy</h3>
+  <h3 style="margin-top:0">Perlindungan
+    {{if not .InstallKnow}}<span class="badge badge-warn">tidak diketahui</span>
+    {{else if not .Connected}}<span class="badge badge-warn">belum tersambung</span>
+    {{else if .Blocking}}<span class="badge badge-down">memblokir{{if .BlockHosts}} ({{len .BlockHosts}} domain){{else}} (semua domain){{end}}</span>
+    {{else}}<span class="badge badge-maint">hanya mendeteksi</span>{{end}}
+  </h3>
   {{if not .InstallKnow}}
-  <p class="muted">Konfigurasi HAProxy tidak bisa dibaca.</p>
+  <p class="muted">Pengaturan HAProxy tidak bisa dibaca, jadi status perlindungan tidak diketahui.</p>
+  {{else if not .Connected}}
+  <p>Firewall web belum menerima pengunjung. Setelah disambungkan, ia hanya <strong>mendeteksi</strong>: tidak ada yang diblokir, dan bila agennya mati situs tetap berjalan seperti biasa.</p>
+  {{if .CanAdmin}}
+  <button class="primary" hx-post="/api/waf/connect" hx-target="#waf-result" hx-swap="innerHTML" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Sambungkan firewall web ke situs HTTPS? HAProxy dimuat ulang otomatis dan dikembalikan sendiri bila gagal.">Sambungkan firewall web</button>
+  {{else}}<p class="muted">Hanya admin yang dapat menyambungkan.</p>{{end}}
   {{else}}
-  <table>
-    <tr><th>Backend agen</th><td>{{if .Install.Backend}}<span class="badge badge-up">ada</span>{{else}}<span class="badge badge-warn">belum</span>{{end}}</td></tr>
-    <tr><th>filter spoe</th><td>{{if .Install.Filter}}<span class="badge badge-up">ada</span>{{else}}<span class="badge badge-warn">belum</span>{{end}}</td></tr>
-    <tr><th>Mode</th><td>{{if .Install.Blocking}}<span class="badge badge-down">memblokir</span>{{else}}<span class="badge badge-maint">hanya deteksi</span>{{end}}</td></tr>
-  </table>
+  <p>{{if .Blocking}}Serangan yang dikenali <strong>ditolak</strong> dengan kode 403. Alamat di daftar putih tidak pernah diblokir.{{else}}Serangan <strong>dicatat tetapi tidak diblokir</strong>. Tinjau kejadian di bawah dulu, lalu aktifkan pemblokiran bila yakin tidak ada pengunjung sah yang ikut tercatat.{{end}}</p>
+  {{if .CanAdmin}}
+  <form hx-post="/api/waf/mode" hx-target="#waf-result" hx-swap="innerHTML" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Terapkan pengaturan ini? HAProxy dan agen dijalankan ulang otomatis.">
+    <fieldset style="border:0;padding:0;margin:0 0 12px">
+      <legend><strong>Apa yang dilakukan terhadap serangan?</strong></legend>
+      <label><input type="radio" name="mode" value="detect"{{if not .Blocking}} checked{{end}}> Hanya catat (aman untuk memulai)</label><br>
+      <label><input type="radio" name="mode" value="block"{{if .Blocking}} checked{{end}}> Blokir</label>
+    </fieldset>
+    <fieldset style="border:0;padding:0;margin:0 0 12px">
+      <legend><strong>Blokir untuk situs mana?</strong> <span class="muted">(hanya bila memilih Blokir)</span></legend>
+      <label><input type="radio" name="scope" value="all"{{if not .BlockHosts}} checked{{end}}> Semua domain</label><br>
+      <label><input type="radio" name="scope" value="selected"{{if .BlockHosts}} checked{{end}}> Hanya domain yang saya centang</label>
+      {{if .Sites}}<div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0 22px">
+        {{range $s := .Sites}}<label><input type="checkbox" name="host" value="{{$s}}"{{range $.BlockHosts}}{{if eq . $s}} checked{{end}}{{end}}> {{$s}}</label>{{end}}
+      </div>{{end}}
+    </fieldset>
+    <label class="muted"><input type="checkbox" name="force" value="1"> Tetap blokir walau agen belum memeriksa satu pun request</label><br>
+    <button type="submit" class="primary" style="margin-top:8px">Terapkan</button>
+  </form>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+    <button hx-post="/api/waf/restart" hx-target="#waf-result" hx-swap="innerHTML" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}'>Jalankan ulang agen</button>
+    <button class="danger" hx-post="/api/waf/disconnect" hx-target="#waf-result" hx-swap="innerHTML" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Lepas firewall web? Pengunjung tidak lagi diperiksa.">Lepas firewall web</button>
+  </div>
+  {{else}}<p class="muted">Hanya admin yang dapat mengubah pengaturan ini.</p>{{end}}
   {{end}}
-  <p class="hint">Konsol tidak mengubah konfigurasi HAProxy untuk WAF. Salin potongan di bawah, uji dengan editor /config (<code>haproxy -c</code>), lalu terapkan. Mulai dengan agen dalam mode <code>SecRuleEngine DetectionOnly</code> dan baris <code>deny</code> tetap dikomentari.</p>
-  <details><summary>Konfigurasi HAProxy</summary><pre>{{.HAProxy}}</pre></details>
-  <p class="hint">Berkas <code>{{.Config.SPOEFile}}</code> ditulis oleh skrip penyambung di server, jadi tidak perlu ditempel.</p>
+  <div id="waf-result" style="margin-top:12px"></div>
+  <details style="margin-top:12px"><summary>Lihat pengaturan teknis</summary><pre>{{.HAProxy}}</pre></details>
 </div>
 
 <div class="panel">

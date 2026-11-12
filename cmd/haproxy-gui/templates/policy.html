@@ -1,31 +1,11 @@
 {{define "policy.html"}}{{template "chrome_header" .}}{{template "policy_content" .}}{{template "chrome_footer" .}}{{end}}
 
 {{define "policy_content"}}
+{{template "flow_strip" .}}
 <h1>Policy Engine</h1>
-<p class="hint">Satu-satunya gerbang antara deteksi/AI dan perubahan nyata pada HAProxy. Setiap aksi dicatat di audit log, dibatasi per jam, berbatas waktu (TTL), dan otomatis dibatalkan saat TTL habis.</p>
-
-{{if .Edition}}<p class="hint">Edisi: {{.Edition}}</p>{{end}}
+<p class="hint">Gerbang tunggal untuk aksi ke HAProxy. Setiap aksi tercatat, dibatasi per jam, dan berbatas waktu (TTL).</p>
 
 {{if .Notice}}<div class="panel notice-ok"><strong>{{.Notice}}</strong></div>{{end}}
-
-<div class="panel" style="{{if .Config.KillSwitch}}border:1px solid var(--danger, #dc2626);{{end}}">
-  <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-    <div>
-      <h3 style="margin:0;">Kill switch</h3>
-      <p class="hint" style="margin:4px 0 0 0;">
-        {{if .Config.KillSwitch}}<span class="badge badge-down">AKTIF</span> Semua aksi ditolak, termasuk usulan baru.
-        {{else}}<span class="badge badge-up">MATI</span> Policy Engine berjalan sesuai mode di bawah.{{end}}
-      </p>
-    </div>
-    {{if .CanDecide}}
-    <form method="POST" action="/api/policy/kill-switch">
-      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <input type="hidden" name="on" value="{{if .Config.KillSwitch}}0{{else}}1{{end}}">
-      <button type="submit" class="{{if .Config.KillSwitch}}primary{{else}}danger{{end}}">{{if .Config.KillSwitch}}Matikan kill switch{{else}}Aktifkan kill switch{{end}}</button>
-    </form>
-    {{end}}
-  </div>
-</div>
 
 <div class="panel">
   <h3>Menunggu persetujuan</h3>
@@ -57,27 +37,23 @@
   {{end}}
 </div>
 
-<div class="panel">
-  <h3>Mode &amp; batas</h3>
-  <p class="hint"><code>off</code> = ditolak &middot; <code>shadow</code> = hanya dicatat "akan dilakukan" &middot; <code>propose</code> = menunggu persetujuan manusia &middot; <code>auto</code> = langsung dijalankan. Token API dan AI tidak pernah lebih dari <code>propose</code>.</p>
-  <form method="POST" action="/api/policy/config" class="member-form">
-    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-    {{range $t := .Types}}
-    <label>Mode <code>{{$t}}</code>
-      <select name="mode_{{$t}}" {{if not $.CanConfigure}}disabled{{end}}>
-        {{range $m := list "off" "shadow" "propose" "auto"}}<option value="{{$m}}" {{if eq (index $.Config.Modes $t) $m}}selected{{end}}>{{$m}}</option>{{end}}
-      </select>
-    </label>
-    <label>Batas per jam <code>{{$t}}</code><input type="number" min="0" name="max_{{$t}}" value="{{index $.Config.MaxPerHour $t}}" {{if not $.CanConfigure}}disabled{{end}}></label>
+<div class="panel" style="{{if .Config.KillSwitch}}border:1px solid var(--danger, #dc2626);{{end}}">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+    <div>
+      <h3 style="margin:0;">Kill switch</h3>
+      <p class="hint" style="margin:4px 0 0 0;">
+        {{if .Config.KillSwitch}}<span class="badge badge-down">AKTIF</span> Semua aksi ditolak, termasuk usulan baru.
+        {{else}}<span class="badge badge-up">MATI</span> Policy Engine berjalan sesuai mode di bawah.{{end}}
+      </p>
+    </div>
+    {{if .CanDecide}}
+    <form method="POST" action="/api/policy/kill-switch">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <input type="hidden" name="on" value="{{if .Config.KillSwitch}}0{{else}}1{{end}}">
+      <button type="submit" class="{{if .Config.KillSwitch}}primary{{else}}danger{{end}}">{{if .Config.KillSwitch}}Matikan kill switch{{else}}Aktifkan kill switch{{end}}</button>
+    </form>
     {{end}}
-    <label>TTL bawaan (menit)<input type="number" min="1" name="default_ttl_min" value="{{.DefaultMin}}" {{if not .CanConfigure}}disabled{{end}}></label>
-    <label>TTL maksimum (menit)<input type="number" min="1" name="max_ttl_min" value="{{.MaxMin}}" {{if not .CanConfigure}}disabled{{end}}></label>
-    <label>Canary konfigurasi (menit; 0 = mati)<input type="number" min="0" max="60" name="canary_min" value="{{.Config.CanaryMinutes}}" {{if not .CanConfigure}}disabled{{end}}></label>
-    <p class="hint">Setelah "Simpan &amp; Terapkan", gateway memantau log selama menit ini; bila lebih dari 25% permintaan menjadi 5xx (minimal 20 permintaan), konfigurasi sebelumnya dipulihkan otomatis dan alert dibuat.</p>
-    <label>Rentang IP terlindungi (CIDR, satu per baris; tidak pernah diblokir)<textarea name="protected_cidrs" rows="3" {{if not .CanConfigure}}disabled{{end}}>{{.Protected}}</textarea></label>
-    {{if .CanConfigure}}<div class="row-actions"><button type="submit" class="primary" onclick="return confirm('Simpan konfigurasi policy? Mode auto menjalankan aksi tanpa persetujuan manusia.')">Simpan</button></div>
-    {{else}}<p class="muted">Mengubah konfigurasi butuh hak manage_settings.</p>{{end}}
-  </form>
+  </div>
 </div>
 
 <div class="panel">
@@ -110,6 +86,29 @@
   </table></div>
   {{end}}
 </div>
+<details class="panel">
+  <summary style="cursor:pointer"><strong>Mode &amp; batas</strong> <span class="muted">{{range $t := .Types}} &middot; {{$t}}: {{index $.Config.Modes $t}}{{end}}</span></summary>
+  <p class="hint" style="margin-top:12px"><code>off</code> ditolak &middot; <code>shadow</code> hanya dicatat &middot; <code>propose</code> menunggu persetujuan &middot; <code>auto</code> langsung jalan. Token API dan AI maksimal <code>propose</code>.</p>
+  <form method="POST" action="/api/policy/config" class="member-form">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    {{range $t := .Types}}
+    <label>Mode <code>{{$t}}</code>
+      <select name="mode_{{$t}}" {{if not $.CanConfigure}}disabled{{end}}>
+        {{range $m := list "off" "shadow" "propose" "auto"}}<option value="{{$m}}" {{if eq (index $.Config.Modes $t) $m}}selected{{end}}>{{$m}}</option>{{end}}
+      </select>
+    </label>
+    <label>Batas per jam <code>{{$t}}</code><input type="number" min="0" name="max_{{$t}}" value="{{index $.Config.MaxPerHour $t}}" {{if not $.CanConfigure}}disabled{{end}}></label>
+    {{end}}
+    <label>TTL bawaan (menit)<input type="number" min="1" name="default_ttl_min" value="{{.DefaultMin}}" {{if not .CanConfigure}}disabled{{end}}></label>
+    <label>TTL maksimum (menit)<input type="number" min="1" name="max_ttl_min" value="{{.MaxMin}}" {{if not .CanConfigure}}disabled{{end}}></label>
+    <label>Canary konfigurasi (menit; 0 = mati)<input type="number" min="0" max="60" name="canary_min" value="{{.Config.CanaryMinutes}}" {{if not .CanConfigure}}disabled{{end}}></label>
+    <p class="hint">Setelah "Simpan &amp; Terapkan", gateway memantau log selama menit ini; bila lebih dari 25% permintaan menjadi 5xx (minimal 20 permintaan), konfigurasi sebelumnya dipulihkan otomatis dan alert dibuat.</p>
+    <label>Rentang IP terlindungi (CIDR, satu per baris; tidak pernah diblokir)<textarea name="protected_cidrs" rows="3" {{if not .CanConfigure}}disabled{{end}}>{{.Protected}}</textarea></label>
+    {{if .CanConfigure}}<div class="row-actions"><button type="submit" class="primary" onclick="return confirm('Simpan konfigurasi policy? Mode auto menjalankan aksi tanpa persetujuan manusia.')">Simpan</button></div>
+    {{else}}<p class="muted">Mengubah konfigurasi butuh hak manage_settings.</p>{{end}}
+  </form>
+</details>
+
 {{end}}
 
 {{define "policy_links"}}{{if .EventID}}<a href="/security/events/{{.EventID}}">Kejadian #{{.EventID}}</a><br>{{end}}{{if .IncidentID}}<a href="/incidents/{{.IncidentID}}">Insiden #{{.IncidentID}}</a>{{end}}{{if not (or .EventID .IncidentID)}}<span class="muted">-</span>{{end}}{{end}}
