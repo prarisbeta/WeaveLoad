@@ -158,8 +158,9 @@ func (h *SecurityWhitelistAction) ServeHTTP(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "invalid form body", http.StatusBadRequest)
 		return
 	}
-	entries := strings.FieldsFunc(r.FormValue("entries"), func(c rune) bool { return c == '
-' || c == '' || c == ',' || c == ' ' || c == '	' })
+	entries := strings.FieldsFunc(r.FormValue("entries"), func(c rune) bool {
+		return c == 10 || c == 13 || c == 9 || c == ',' || c == ' '
+	})
 	code := "saved"
 	if err := h.Whitelist.Save(entries); err != nil {
 		code = "invalid"
