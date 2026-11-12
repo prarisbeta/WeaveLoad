@@ -121,20 +121,20 @@
       <td>
         <div class="row-actions">
         {{if not .IsReady}}
-        <button hx-post="/api/servers/action" hx-vals='{"backend":"{{$backend}}","server":"{{.Name}}","action":"ready"}' hx-target="#dashboard-root" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' title="{{t $.Language "btn_activate_title"}}">{{t $.Language "btn_activate"}}</button>
+        <button hx-post="/api/servers/action" hx-vals='{"backend":"{{$backend}}","server":"{{.Name}}","action":"ready"}' hx-target="#dashboard-root" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' class="icon-btn" title="{{t $.Language "btn_activate"}}: {{t $.Language "btn_activate_title"}}" aria-label="{{t $.Language "btn_activate"}} {{.Name}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg></button>
         {{end}}
         {{if .IsReady}}
-        <button hx-post="/api/servers/action" hx-vals='{"backend":"{{$backend}}","server":"{{.Name}}","action":"drain"}' hx-target="#dashboard-root" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' title="{{t $.Language "btn_drain_title"}}">{{t $.Language "btn_drain"}}</button>
+        <button hx-post="/api/servers/action" hx-vals='{"backend":"{{$backend}}","server":"{{.Name}}","action":"drain"}' hx-target="#dashboard-root" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' class="icon-btn" title="{{t $.Language "btn_drain"}}: {{t $.Language "btn_drain_title"}}" aria-label="{{t $.Language "btn_drain"}} {{.Name}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z"/></svg></button>
         {{end}}
         {{if not .IsMaint}}
-        <button class="danger" hx-post="/api/servers/action" hx-vals='{"backend":"{{$backend}}","server":"{{.Name}}","action":"maint"}' hx-target="#dashboard-root" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' hx-confirm="{{t $.Language "btn_disable"}} {{.Name}}?" title="{{t $.Language "btn_disable_title"}}">{{t $.Language "btn_disable"}}</button>
+        <button class="danger icon-btn" hx-post="/api/servers/action" hx-vals='{"backend":"{{$backend}}","server":"{{.Name}}","action":"maint"}' hx-target="#dashboard-root" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' hx-confirm="{{t $.Language "btn_disable"}} {{.Name}}?" title="{{t $.Language "btn_disable"}}: {{t $.Language "btn_disable_title"}}" aria-label="{{t $.Language "btn_disable"}} {{.Name}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9M6.4 6.4a8 8 0 1011.2 0"/></svg></button>
         {{end}}
         <form class="field-inline" hx-post="/api/servers/action" hx-target="#dashboard-root" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}'>
           <input type="hidden" name="backend" value="{{$backend}}">
           <input type="hidden" name="server" value="{{.Name}}">
           <input type="hidden" name="action" value="weight">
           <input type="text" name="weight" value="{{.Weight}}" size="3" aria-label="{{t $.Language "col_weight"}} {{.Name}}" title="{{t $.Language "weight_hint"}}">
-          <button type="submit" title="{{t $.Language "btn_set_weight"}}">{{t $.Language "btn_set_weight"}}</button>
+          <button type="submit" class="icon-btn" title="{{t $.Language "btn_set_weight"}}: {{t $.Language "weight_hint"}}" aria-label="{{t $.Language "btn_set_weight"}} {{.Name}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button>
         </form>
         </div>
       </td>
