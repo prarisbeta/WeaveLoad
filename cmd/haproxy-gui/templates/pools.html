@@ -33,9 +33,9 @@
       <td>{{template "pool_status_badge" .LiveStatus}}</td>
       <td>
         {{if .Disabled}}
-          <span class="badge badge-down" style="background:rgba(239, 68, 68, 0.15); color:#ef4444; border:1px solid rgba(239, 68, 68, 0.3);">{{t $.Language "pools_status_disabled"}}</span>
+          <span class="badge badge-down">{{t $.Language "pools_status_disabled"}}</span>
         {{else}}
-          <span class="badge badge-up" style="background:rgba(34, 197, 94, 0.15); color:#15803d; border:1px solid rgba(34, 197, 94, 0.3);">{{t $.Language "pools_status_active"}}</span>
+          <span class="badge badge-up">{{t $.Language "pools_status_active"}}</span>
         {{end}}
       </td>
       <td>{{.Up}}/{{len .Members}}{{if .Down}} <span class="badge badge-down">{{.Down}} {{t $.Language "unhealthy"}}</span>{{end}}</td>
@@ -45,15 +45,15 @@
       <td style="text-align:right; white-space:nowrap;">
         <div style="display:inline-flex; gap:6px;">
           {{if .Disabled}}
-          <button type="button" class="btn btn-pool-toggle" data-pool="{{.Name}}" data-disabled="false" style="font-size:11px; padding:4px 8px; color:var(--ok);" title="{{t $.Language "pools_btn_enable_title"}}">
+          <button type="button" class="btn btn-pool-toggle" data-pool="{{.Name}}" data-disabled="false" title="{{t $.Language "pools_btn_enable_title"}}">
             {{t $.Language "pools_btn_enable"}}
           </button>
           {{else}}
-          <button type="button" class="btn btn-pool-toggle" data-pool="{{.Name}}" data-disabled="true" style="font-size:11px; padding:4px 8px; color:var(--warn);" title="{{t $.Language "pools_btn_disable_title"}}">
+          <button type="button" class="btn btn-pool-toggle" data-pool="{{.Name}}" data-disabled="true" title="{{t $.Language "pools_btn_disable_title"}}">
             {{t $.Language "pools_btn_disable"}}
           </button>
           {{end}}
-          <button type="button" class="btn danger btn-pool-delete" data-pool="{{.Name}}" style="font-size:11px; padding:4px 8px;" title="{{t $.Language "pools_btn_delete_title"}}">
+          <button type="button" class="btn danger btn-pool-delete" data-pool="{{.Name}}" title="{{t $.Language "pools_btn_delete_title"}}">
             {{t $.Language "pools_btn_delete"}}
           </button>
         </div>
@@ -495,7 +495,7 @@
         <div class="member-row panel" style="margin-bottom:0; background:rgba(255,255,255,0.02); border:1px solid var(--border); padding:14px; border-radius:6px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
             <strong style="font-size:13px;" class="member-row-title">Node #1</strong>
-            <button type="button" class="btn danger btn-remove-member-row" style="font-size:11px; padding:2px 6px; display:none;">✕ Hapus</button>
+            <button type="button" class="btn danger btn-remove-member-row" style="display:none;">Hapus</button>
           </div>
           <div class="member-form">
             <label>Nama Server<input type="text" name="member_name" required maxlength="64" placeholder="node1" value="node1"></label>

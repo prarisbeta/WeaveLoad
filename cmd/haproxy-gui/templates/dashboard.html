@@ -2,7 +2,7 @@
 
 {{define "dashboard_content"}}
 <h1>{{t .Language "dash_title"}}</h1>
-<div id="dashboard-root" hx-get="/api/dashboard" hx-trigger="every 5s" hx-swap="innerHTML">
+<div id="dashboard-root" hx-get="/api/dashboard" hx-trigger="every 5s [!(document.activeElement && document.activeElement.matches('input, select, textarea'))]" hx-swap="innerHTML">
 {{template "dashboard_table.html" .}}
 </div>
 {{end}}
