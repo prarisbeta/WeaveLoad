@@ -219,7 +219,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("POST /api/acl/delete", chain(&web.AclDeleteHandler{AclHandler: aclHandler}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
 
 	// --- manage config (config editor, pools/members, rate limits, certs) ---
-	configHandler := &web.ConfigHandler{Config: d.cfgfile, Audit: d.store, Templates: d.templates, Settings: d.store, Tokens: d.store}
+	configHandler := &web.ConfigHandler{Config: d.cfgfile, Audit: d.store, Templates: d.templates}
 	mux.Handle("GET /config", chain(configHandler, requireAuth, requireManageConfig))
 	mux.Handle("POST /api/config/validate", chain(&web.ValidateAction{Config: d.cfgfile, Templates: d.templates}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/config/apply", chain(&web.SaveApplyAction{Config: d.cfgfile, Audit: d.store, Templates: d.templates, Canary: d.canary}, requireAuth, requireManageConfig, auth.RequireCSRF))
@@ -276,8 +276,10 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("GET /alerts", http.RedirectHandler("/secops", http.StatusMovedPermanently))
 	mux.Handle("POST /api/alerts/{id}/ack", chain(&web.AlertAckHandler{Store: d.store, Audit: d.store}, requireAuth, requireManageIncidents, auth.RequireCSRF))
 
-	// Settings moved into the /config page; old links and bookmarks still work.
-	mux.Handle("GET /settings", chain(http.RedirectHandler("/config#settings", http.StatusFound), requireAuth))
+	// The old config page is split in three: /config (editor, service,
+	// backups), /settings (Redis queue) and /integrations (MCP, API tokens).
+	mux.Handle("GET /settings", chain(&web.SettingsPageHandler{Settings: d.store, Tokens: d.store, Templates: d.templates, Page: "settings"}, requireAuth, requireManageSettings))
+	mux.Handle("GET /integrations", chain(&web.SettingsPageHandler{Settings: d.store, Tokens: d.store, Templates: d.templates, Page: "integrations"}, requireAuth, requireManageSettings))
 	mux.Handle("POST /api/settings/api-tokens", chain(&web.APITokenCreateAction{Store: d.store, Audit: d.store, Templates: d.templates}, requireAuth, requireManageSettings, auth.RequireCSRF))
 	mux.Handle("POST /api/settings/api-tokens/revoke", chain(&web.APITokenRevokeAction{Store: d.store, Audit: d.store}, requireAuth, requireManageSettings, auth.RequireCSRF))
 	mux.Handle("POST /api/settings/redis/test", chain(&web.RedisTestAction{Templates: d.templates}, requireAuth, requireManageSettings, auth.RequireCSRF))

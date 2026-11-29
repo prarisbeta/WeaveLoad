@@ -316,6 +316,10 @@ textarea { width: 100%; min-height: 58vh; height: auto; font: 13px/1.5 ui-monosp
 .sec-tab { padding: 9px 14px; color: var(--ink-muted); text-decoration: none; font-size: 14px; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; }
 .sec-tab:hover { color: var(--ink); }
 .sec-tab.current { color: var(--accent); border-bottom-color: var(--accent); }
+.sub-tabs { display: flex; gap: 6px; margin: 0 0 14px; flex-wrap: wrap; }
+.sub-tab { padding: 7px 14px; border: 1px solid var(--border); border-radius: 999px; color: var(--ink); background: var(--surface); text-decoration: none; font-size: 14px; display: inline-flex; gap: 8px; align-items: center; }
+.sub-tab:hover { border-color: var(--accent); }
+.sub-tab.current { background: var(--accent); border-color: var(--accent); color: #fff; }
 .attn-title { margin: 0 0 12px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
 .icon-btn { width: 35px; padding: 0; flex: none; }
 .two-col-wide { grid-template-columns: 2fr 1fr; }
@@ -438,6 +442,16 @@ code { font: 12.5px ui-monospace, "SFMono-Regular", Menlo, monospace; background
       <a class="nav-link{{if eq .Active "config"}} active{{end}}" href="/config">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v6H4zM4 14h10v6H4z"/></svg>
         {{t .Language "nav_config"}}
+      </a>
+      {{end}}
+      {{if .User.Role.Can "manage_settings"}}
+      <a class="nav-link{{if eq .Active "settings"}} active{{end}}" href="/settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
+        {{t .Language "nav_settings"}}
+      </a>
+      <a class="nav-link{{if eq .Active "integrations"}} active{{end}}" href="/integrations">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/></svg>
+        MCP / AI
       </a>
       {{end}}
       <a class="nav-link{{if eq .Active "certs"}} active{{end}}" href="/certs">

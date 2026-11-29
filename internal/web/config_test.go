@@ -380,61 +380,42 @@ func TestRestartServiceAction_Failure_502AndAudited(t *testing.T) {
 	}
 }
 
-// settingsConfigTemplates exposes what the merged /config page hands to the
-// settings sections.
-func settingsConfigTemplates(t *testing.T) *template.Template {
+func settingsPageTemplates(t *testing.T) *template.Template {
 	t.Helper()
-	return mustParse(t, `{{define "config.html"}}SHOW={{.ShowSettings}} host={{.Redis.Host}} tokens={{.ShowAPITokens}}/{{len .APITokens}} url={{.MCPURL}} cfg={{.Active}}{{end}}`)
+	return mustParse(t, `{{define "settings.html"}}SHOW={{.ShowSettings}} host={{.Redis.Host}} active={{.Active}}{{end}}{{define "integrations.html"}}INTG tokens={{.ShowAPITokens}}/{{len .APITokens}} url={{.MCPURL}}{{end}}`)
 }
 
-func configPage(h *ConfigHandler, role store.Role) string {
-	req := httptest.NewRequest(http.MethodGet, "/config", nil)
+func settingsPage(h *SettingsPageHandler, role store.Role) (int, string) {
+	req := httptest.NewRequest(http.MethodGet, "/settings", nil)
 	req.Host = "gw.example:9443"
 	req = withUser(req, store.User{Email: "u@x.id", Role: role})
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	return rec.Body.String()
+	return rec.Code, rec.Body.String()
 }
 
-func TestConfigHandler_MergesSettingsForUsersWhoMayManageThem(t *testing.T) {
-	h := &ConfigHandler{
-		Config:    &fakeConfigStore{active: "global\n"},
-		Templates: settingsConfigTemplates(t),
+func TestSettingsPageHandler_ShowsSettingsOnlyToUsersWhoMayManageThem(t *testing.T) {
+	h := &SettingsPageHandler{
+		Templates: settingsPageTemplates(t),
 		Settings:  &fakeSettingsStore{redis: store.RedisSettings{Host: "10.0.0.5", Port: "6380"}},
 		Tokens:    &fakeTokenStore{list: []store.APIToken{{ID: 1, Name: "a"}}},
+		Page:      "settings",
 	}
-
-	got := configPage(h, store.RolePlatformAdmin)
-	for _, want := range []string{"SHOW=true", "host=10.0.0.5", "tokens=true/1", "url=http://gw.example:9443/mcp", "cfg=global"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("admin page missing %q: %s", want, got)
-		}
+	if _, got := settingsPage(h, store.RolePlatformAdmin); !strings.Contains(got, "SHOW=true") || !strings.Contains(got, "host=10.0.0.5") {
+		t.Errorf("admin page = %s", got)
 	}
-
-	// SRE may edit the config but holds no manage_settings.
-	got = configPage(h, store.RoleSRE)
-	if !strings.Contains(got, "SHOW=false") || strings.Contains(got, "host=10.0.0.5") || !strings.Contains(got, "cfg=global") {
-		t.Errorf("sre page = %s, want the editor without any settings data", got)
+	if _, got := settingsPage(h, store.RoleSRE); !strings.Contains(got, "SHOW=false") || strings.Contains(got, "10.0.0.5") {
+		t.Errorf("sre page = %s, want no settings data", got)
+	}
+	h.Page = "integrations"
+	if _, got := settingsPage(h, store.RolePlatformAdmin); !strings.Contains(got, "tokens=true/1") || !strings.Contains(got, "url=http://gw.example:9443/mcp") {
+		t.Errorf("integrations page = %s", got)
 	}
 }
 
-func TestConfigHandler_WithoutSettingsWiredStillRenders(t *testing.T) {
-	h := &ConfigHandler{Config: &fakeConfigStore{active: "global\n"}, Templates: settingsConfigTemplates(t)}
-	if got := configPage(h, store.RolePlatformAdmin); !strings.Contains(got, "SHOW=false") || !strings.Contains(got, "cfg=global") {
-		t.Errorf("page = %s", got)
-	}
-}
-
-func TestConfigHandler_SettingsFailureIs500(t *testing.T) {
-	h := &ConfigHandler{
-		Config:    &fakeConfigStore{active: "global\n"},
-		Templates: settingsConfigTemplates(t),
-		Settings:  &fakeSettingsStore{getErr: errors.New("db locked")},
-	}
-	req := withUser(httptest.NewRequest(http.MethodGet, "/config", nil), store.User{Role: store.RolePlatformAdmin})
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusInternalServerError {
-		t.Errorf("status = %d, want 500", rec.Code)
+func TestSettingsPageHandler_FailureIs500(t *testing.T) {
+	h := &SettingsPageHandler{Templates: settingsPageTemplates(t), Settings: &fakeSettingsStore{getErr: errors.New("db locked")}, Page: "settings"}
+	if code, _ := settingsPage(h, store.RolePlatformAdmin); code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", code)
 	}
 }

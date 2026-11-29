@@ -156,3 +156,25 @@ func (h *RedisSaveAction) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		OK: true, Message: "Pengaturan Redis disimpan.",
 	})
 }
+
+// SettingsPageHandler serves the two pages split out of the old config page:
+// "settings" (Redis queue, queue token) and "integrations" (MCP and API
+// tokens). Both render only for users holding manage_settings.
+type SettingsPageHandler struct {
+	Settings  SettingsStore
+	Tokens    APITokenStore
+	Templates *template.Template
+	Page      string // "settings" or "integrations"; also the template name stem and nav key
+}
+
+func (h *SettingsPageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	data, err := loadSettingsData(r, h.Settings, h.Tokens)
+	if err != nil {
+		http.Error(w, "failed to load settings: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	renderTemplate(w, h.Templates, h.Page+".html", struct {
+		Chrome
+		SettingsData
+	}{Chrome: NewChrome(r, h.Page), SettingsData: data})
+}

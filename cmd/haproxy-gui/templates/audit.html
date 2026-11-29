@@ -31,9 +31,9 @@
     <tr>
       <td>{{.Timestamp.Format "2 Jan 2006 15:04"}}</td>
       <td>{{.UserEmail}}</td>
-      <td>{{.RemoteIP}}</td>
+      <td>{{ip .RemoteIP}}</td>
       <td>{{.Action}}</td>
-      <td>{{.Target}}</td>
+      <td>{{ip .Target}}</td>
       <td class="muted">{{.Detail}}</td>
     </tr>
     {{end}}
