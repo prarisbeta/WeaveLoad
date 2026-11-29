@@ -4,6 +4,7 @@
 {{template "flow_strip" .}}
 <h1>Pusat Keamanan</h1>
 <p class="hint">Semua yang menunggu keputusan, paling mendesak di atas.</p>
+{{if .Notice}}<div class="panel notice-ok" role="status"><strong>{{.Notice}}</strong></div>{{end}}
 
 <nav class="sub-tabs" aria-label="Perhatian" role="tablist">
   <a role="tab" class="sub-tab{{if eq .Tab "pending"}} current{{end}}" aria-selected="{{if eq .Tab "pending"}}true{{else}}false{{end}}" href="/secops?tab=pending">Aksi menunggu persetujuan <span class="badge badge-warn">{{len .Attention.Pending}}</span></a>
@@ -34,7 +35,15 @@
         <td><strong>{{.Type}}</strong></td>
         <td>{{ip .Target}}</td>
         <td>{{.Reason}}</td>
-        <td><a class="btn" href="/policy#pa-{{.ID}}">{{if $.CanDecide}}Tinjau{{else}}Lihat{{end}}</a>{{if not $.CanDecide}} <span class="muted">perlu Admin Keamanan untuk menyetujui</span>{{end}}</td>
+        <td>
+          {{if $.CanDecide}}
+          <form method="POST" action="/api/policy/{{.ID}}/approve" style="display:inline" onsubmit="return confirm('Jalankan {{.Type}} pada {{ip .Target}} sekarang?')">
+            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="return" value="/secops?tab=pending"><button type="submit" class="primary">Setujui</button></form>
+          <form method="POST" action="/api/policy/{{.ID}}/reject" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="return" value="/secops?tab=pending"><button type="submit">Tolak</button></form>
+          {{else}}<span class="muted">perlu Admin Keamanan untuk menyetujui</span>{{end}}
+          <a href="/policy#pa-{{.ID}}">Detail</a>
+        </td>
       </tr>
       {{end}}
       </tbody>

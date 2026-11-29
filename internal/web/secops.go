@@ -180,6 +180,7 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Tab       string
 		Blocked   []blockedRow
 		LogOK     bool
+		Notice    string
 	}{
 		Chrome:    NewChrome(r, "secops"),
 		Attention: a,
@@ -189,5 +190,6 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Tab:       tab,
 		Blocked:   blocked,
 		LogOK:     logOK,
+		Notice:    takeFlash(w, r),
 	})
 }

@@ -198,10 +198,23 @@ func (h *PolicyConfigAction) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func redirectPolicy(w http.ResponseWriter, r *http.Request, notice string) {
 	http.SetCookie(w, &http.Cookie{
-		Name: "policy_notice", Value: url.QueryEscape(notice), Path: "/policy",
+		Name: "policy_notice", Value: url.QueryEscape(notice), Path: "/",
 		MaxAge: 60, HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode,
 	})
-	http.Redirect(w, r, "/policy", http.StatusSeeOther)
+	http.Redirect(w, r, policyReturnTarget(r.FormValue("return")), http.StatusSeeOther)
+}
+
+// policyReturnTarget is where to send the user after a policy action: the
+// Pusat Keamanan page they came from when the form says so, otherwise /policy.
+// Only /secops paths on this site are accepted, so the form field cannot be
+// used as an open redirect.
+func policyReturnTarget(ret string) string {
+	if ret == "/secops" || strings.HasPrefix(ret, "/secops?") {
+		if !strings.ContainsAny(ret, "\\\r\n") {
+			return ret
+		}
+	}
+	return "/policy"
 }
 
 // takeFlash returns the one-shot message set by the last action and clears
@@ -212,7 +225,7 @@ func takeFlash(w http.ResponseWriter, r *http.Request) string {
 	if err != nil {
 		return ""
 	}
-	http.SetCookie(w, &http.Cookie{Name: "policy_notice", Path: "/policy", MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: "policy_notice", Path: "/", MaxAge: -1})
 	v, err := url.QueryUnescape(c.Value)
 	if err != nil {
 		return ""
