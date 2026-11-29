@@ -277,9 +277,9 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("POST /api/alerts/{id}/ack", chain(&web.AlertAckHandler{Store: d.store, Audit: d.store}, requireAuth, requireManageIncidents, auth.RequireCSRF))
 
 	// The old config page is split in three: /config (editor, service,
-	// backups), /settings (Redis queue) and /integrations (MCP, API tokens).
+	// backups), /settings (Redis queue) and /ai-integrations (MCP, API tokens).
 	mux.Handle("GET /settings", chain(&web.SettingsPageHandler{Settings: d.store, Tokens: d.store, Templates: d.templates, Page: "settings"}, requireAuth, requireManageSettings))
-	mux.Handle("GET /integrations", chain(&web.SettingsPageHandler{Settings: d.store, Tokens: d.store, Templates: d.templates, Page: "integrations"}, requireAuth, requireManageSettings))
+	mux.Handle("GET /ai-integrations", chain(&web.SettingsPageHandler{Settings: d.store, Tokens: d.store, Templates: d.templates, Page: "integrations"}, requireAuth, requireManageSettings))
 	mux.Handle("POST /api/settings/api-tokens", chain(&web.APITokenCreateAction{Store: d.store, Audit: d.store, Templates: d.templates}, requireAuth, requireManageSettings, auth.RequireCSRF))
 	mux.Handle("POST /api/settings/api-tokens/revoke", chain(&web.APITokenRevokeAction{Store: d.store, Audit: d.store}, requireAuth, requireManageSettings, auth.RequireCSRF))
 	mux.Handle("POST /api/settings/redis/test", chain(&web.RedisTestAction{Templates: d.templates}, requireAuth, requireManageSettings, auth.RequireCSRF))

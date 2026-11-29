@@ -222,7 +222,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		return &web.SettingsPageHandler{Templates: realTemplates(t), Settings: fixedSettings{redis: store.RedisSettings{Host: "10.0.0.5", Port: "6379"}}, Tokens: fixedTokens{}, Page: page}
 	}
 	mux.Handle("GET /settings", sp("settings"))
-	mux.Handle("GET /integrations", sp("integrations"))
+	mux.Handle("GET /ai-integrations", sp("integrations"))
 	mux.Handle("POST /api/settings/api-tokens", &web.APITokenCreateAction{Store: fixedTokens{}, Audit: noopAudit{}, Templates: realTemplates(t)})
 	mux.Handle("GET /login", &auth.LoginHandler{Templates: realTemplates(t)})
 	mux.Handle("GET /certs", &web.CertsHandler{Certs: fixedCerts{}, Templates: realTemplates(t)})
@@ -258,13 +258,13 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 			"weight 50"},
 		{"config.html", http.MethodGet, "/config", nil, "Restart layanan HAProxy"},
 		{"config_settings_redis", http.MethodGet, "/settings", nil, "10.0.0.5"},
-		{"config_settings_tokens", http.MethodGet, "/integrations", nil, "n8n-prod"},
+		{"config_settings_tokens", http.MethodGet, "/ai-integrations", nil, "n8n-prod"},
 		{"settings_has_redis_form", http.MethodGet, "/settings", nil, `id="redis-form"`},
 		{"config_still_has_editor", http.MethodGet, "/config", nil, "Restart layanan HAProxy"},
 		{"config_lists_backups", http.MethodGet, "/config", nil, "haproxy.cfg.bak-1792045394840025288"},
 		{"config_backup_size", http.MethodGet, "/config", nil, "26.3 KiB"},
-		{"config_settings_mcp_url", http.MethodGet, "/integrations", nil, "/mcp"},
-		{"config_api_tokens_in_mcp_panel", http.MethodGet, "/integrations", nil, `id="api-tokens"`},
+		{"config_settings_mcp_url", http.MethodGet, "/ai-integrations", nil, "/mcp"},
+		{"config_api_tokens_in_mcp_panel", http.MethodGet, "/ai-integrations", nil, `id="api-tokens"`},
 		{"report_weekly.html", http.MethodGet, "/reports/weekly", nil, "Laporan Keamanan Mingguan"},
 		{"ask.html", http.MethodGet, "/ask", nil, "Tanya Gateway"},
 		{"ask_result.html", http.MethodPost, "/api/ai/ask", url.Values{"question": {"kenapa lambat?"}}, "Linimasa korelasi"},
