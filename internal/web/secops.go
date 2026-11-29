@@ -27,6 +27,42 @@ type SecopsStore interface {
 type SecopsHandler struct {
 	Store     SecopsStore
 	Templates *template.Template
+	// LogPath is the HAProxy access log. When set, the blocked-IP tab counts
+	// how often each blocked IP was refused in the last 24 hours.
+	LogPath string
+}
+
+// blockedRow is one line of the blocked-IP tab: the block plus the proof from
+// the log that HAProxy really refuses the address.
+type blockedRow struct {
+	store.PolicyAction
+	IP         string
+	Denied     int       // requests refused with 403 in the last 24 hours
+	LastDenied time.Time // zero when none
+}
+
+// blockedRows adds the 24-hour refusal count from the log to each block. The
+// second result is false when the log could not be read, so the page can say
+// "unknown" instead of a misleading zero.
+func blockedRows(blocks []store.PolicyAction, logPath string, now time.Time) ([]blockedRow, bool) {
+	rows := make([]blockedRow, len(blocks))
+	ips := make(map[string]bool, len(blocks))
+	for i, b := range blocks {
+		rows[i] = blockedRow{PolicyAction: b, IP: haproxylog.CanonicalIP(b.Target)}
+		ips[rows[i].IP] = true
+	}
+	if logPath == "" || len(rows) == 0 {
+		return rows, logPath != ""
+	}
+	counts, err := haproxylog.DeniedCounts(logPath, 403, now.Add(-24*time.Hour), ips)
+	if err != nil {
+		return rows, false
+	}
+	for i := range rows {
+		c := counts[rows[i].IP]
+		rows[i].Denied, rows[i].LastDenied = c.Count, c.Last
+	}
+	return rows, true
 }
 
 // attention is the data behind the Perhatian tab.
@@ -129,6 +165,12 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, _ := auth.UserFromContext(r.Context())
+	tab := pickTab(r.URL.Query().Get("tab"), a)
+	var blocked []blockedRow
+	logOK := false
+	if tab == "blocked" { // the log scan only runs when someone looks at this tab
+		blocked, logOK = blockedRows(a.Blocked, h.LogPath, time.Now())
+	}
 	renderTemplate(w, h.Templates, "secops.html", struct {
 		Chrome
 		Attention attention
@@ -136,12 +178,16 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		CanDecide bool
 		AttnTotal int
 		Tab       string
+		Blocked   []blockedRow
+		LogOK     bool
 	}{
 		Chrome:    NewChrome(r, "secops"),
 		Attention: a,
 		CanAck:    u.Role.Can(store.CapManageIncidents),
 		CanDecide: u.Role.Can(store.CapRuntimeControl),
 		AttnTotal: a.Total(),
-		Tab:       pickTab(r.URL.Query().Get("tab"), a),
+		Tab:       tab,
+		Blocked:   blocked,
+		LogOK:     logOK,
 	})
 }

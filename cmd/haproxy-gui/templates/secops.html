@@ -111,19 +111,20 @@
 {{if eq .Tab "blocked"}}
 <div class="panel">
   <h3 class="attn-title">IP yang sedang diblokir HAProxy</h3>
-  <p class="hint">Dari aksi block_ip Policy Engine yang sudah dijalankan dan belum berakhir. Daftar penuh ada di Blocklist IP (menu ACL).</p>
-  {{if .Attention.Blocked}}
+  <p class="hint">Dari aksi block_ip Policy Engine yang sudah dijalankan dan belum berakhir. "Ditolak 24 jam" dihitung dari log HAProxy: permintaan 403 dari IP itu yang tidak sampai ke server. Angka 0 berarti belum terbukti diblokir (IP mungkin tidak mengirim trafik, atau aturan deny belum terpasang di frontend-nya). Daftar penuh ada di Blocklist IP (menu ACL).</p>
+  {{if .Blocked}}
   <div class="table-scroll">
     <table>
-      <thead><tr><th>IP</th><th>Diblokir</th><th>Berakhir</th><th>Sumber</th><th>Alasan</th><th>Terkait</th></tr></thead>
+      <thead><tr><th>IP</th><th>Diblokir</th><th>Berakhir</th><th>Sumber</th><th>Alasan</th><th>Ditolak 24 jam</th><th>Terkait</th></tr></thead>
       <tbody>
-      {{range .Attention.Blocked}}
+      {{range .Blocked}}
       <tr>
-        <td><a href="/security/ip/{{ip .Target}}"><strong>{{ip .Target}}</strong></a></td>
+        <td><a href="/security/ip/{{.IP}}"><strong>{{.IP}}</strong></a></td>
         <td>{{if .ExecutedAt}}{{.ExecutedAt.Format "2006-01-02 15:04"}}{{else}}{{.CreatedAt.Format "2006-01-02 15:04"}}{{end}}</td>
         <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02 15:04"}}{{else}}<span class="muted">permanen</span>{{end}}</td>
         <td>{{.Source}}</td>
         <td>{{.Reason}}</td>
+        <td>{{if not $.LogOK}}<span class="muted">log tidak terbaca</span>{{else if .Denied}}<strong>{{.Denied}}</strong> <span class="muted">terakhir {{.LastDenied.Format "2006-01-02 15:04"}}</span>{{else}}<span class="badge badge-warn">0</span> <span class="muted">belum ada penolakan tercatat</span>{{end}}</td>
         <td><a href="/policy#pa-{{.ID}}">Policy #{{.ID}}</a>{{if .EventID}} <a href="/security/events/{{.EventID}}">Kejadian #{{.EventID}}</a>{{end}}</td>
       </tr>
       {{end}}

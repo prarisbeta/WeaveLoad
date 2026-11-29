@@ -272,7 +272,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("GET /traffic", chain(&web.TrafficHandler{LogPath: d.cfg.LogPath, Templates: d.templates}, requireAuth))
 	// Alerts live on the Perhatian tab of the Pusat Keamanan; the old page
 	// name keeps working for bookmarks and notification links.
-	mux.Handle("GET /secops", chain(&web.SecopsHandler{Store: d.store, Templates: d.templates}, requireAuth, requireViewSecurity))
+	mux.Handle("GET /secops", chain(&web.SecopsHandler{Store: d.store, Templates: d.templates, LogPath: d.cfg.LogPath}, requireAuth, requireViewSecurity))
 	mux.Handle("GET /alerts", http.RedirectHandler("/secops", http.StatusMovedPermanently))
 	mux.Handle("POST /api/alerts/{id}/ack", chain(&web.AlertAckHandler{Store: d.store, Audit: d.store}, requireAuth, requireManageIncidents, auth.RequireCSRF))
 
