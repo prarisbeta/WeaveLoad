@@ -326,3 +326,30 @@ func TestHAProxyExecutorKeepsBlocklistFileInStep(t *testing.T) {
 		t.Errorf("states = %v", srv.states)
 	}
 }
+
+func TestLapseStale(t *testing.T) {
+	h := newHarness(t, ModePropose)
+	old, _, err := h.e.Submit(Action{Type: BlockIP, Target: "9.9.9.1", Reason: "old", Source: "auto:test"})
+	if err != nil || old.Status != "pending" {
+		t.Fatalf("Submit old: %+v, %v", old, err)
+	}
+	*h.clock = h.clock.Add(8 * 24 * time.Hour)
+	fresh, _, _ := h.e.Submit(Action{Type: BlockIP, Target: "9.9.9.2", Reason: "new", Source: "auto:test"})
+	if n, err := h.e.LapseStale(); n != 1 || err != nil {
+		t.Fatalf("LapseStale = %d, %v; want 1", n, err)
+	}
+	got, _ := h.e.Repo.GetPolicyAction(old.ID)
+	if got.Status != "lapsed" || got.Result == "" {
+		t.Errorf("old = %s %q, want lapsed", got.Status, got.Result)
+	}
+	if f, _ := h.e.Repo.GetPolicyAction(fresh.ID); f.Status != "pending" {
+		t.Errorf("fresh proposal changed to %s", f.Status)
+	}
+	if n, _ := h.e.LapseStale(); n != 0 {
+		t.Errorf("second sweep lapsed %d, want 0", n)
+	}
+	n, _ := h.e.Repo.CountPolicyActionsSince("block_ip", []string{"executed", "expired"}, h.clock.Add(-30*24*time.Hour))
+	if n != 0 {
+		t.Errorf("lapsed proposals count %d toward the hourly cap, want 0", n)
+	}
+}

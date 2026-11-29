@@ -27,6 +27,7 @@ func TemplateFuncs() template.FuncMap {
 		// Human labels for stored codes; see labels.go.
 		"statusLabel": statusLabel, "sevLabel": severityLabel, "ruleLabel": ruleLabel,
 		"riskLabel": riskLabel, "actionLabel": actionLabel, "srvState": srvState, "sourceLabel": sourceLabel,
+		"modeLabel": modeLabel, "age": ageLabel, "ttlLabel": ttlLabel,
 	}
 }
 

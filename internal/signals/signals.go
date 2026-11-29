@@ -86,6 +86,7 @@ var policyAlert = map[string]struct {
 	"shadow":   {"medium", "mode shadow: dicatat, tidak dijalankan"},
 	"rejected": {"low", "ditolak operator"},
 	"expired":  {"low", "dicabut"},
+	"lapsed":   {"low", "tidak diputuskan sampai batas waktu"},
 }
 
 // PolicyAction reports one status an action reached. Leaving "pending"
@@ -104,6 +105,11 @@ func (h *Hub) PolicyAction(rec store.PolicyAction) {
 		if err := h.Store.AckAlertsForPolicyAction(rec.ID, actor); err != nil {
 			log.Printf("signals: %v", err)
 		}
+	}
+	// A proposal nobody decided only clears its alerts; a new alert about it
+	// would bring back the noise the expiry exists to remove.
+	if rec.Status == "lapsed" {
+		return
 	}
 	incidentID := rec.IncidentID
 	// DecidedBy is the source itself only when the engine ran the action on

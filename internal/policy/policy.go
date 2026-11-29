@@ -141,7 +141,12 @@ type Repo interface {
 	CountPolicyActionsSince(typ string, statuses []string, since time.Time) (int, error)
 	HasOpenPolicyAction(typ, target string) (bool, error)
 	ListExpiredPolicyActions(now time.Time) ([]store.PolicyAction, error)
+	ListStalePendingPolicyActions(olderThan time.Time) ([]store.PolicyAction, error)
 }
+
+// ProposalMaxAge is how long a proposal may wait for a decision. After that it
+// lapses: a queue without an age limit is a list nobody reads.
+const ProposalMaxAge = 7 * 24 * time.Hour
 
 // Executor performs and undoes the actual change.
 type Executor interface {
@@ -504,6 +509,32 @@ func (e *Engine) undo(rec store.PolicyAction) error {
 		return e.Exec.Undrain(be, sv)
 	}
 	return fmt.Errorf("unknown action type %q", rec.Type)
+}
+
+// LapseStale marks proposals that waited longer than ProposalMaxAge as
+// "lapsed" and returns how many. Nothing was run for them, so there is nothing
+// to undo. The status is not "expired" on purpose: the hourly cap counts
+// executed and expired actions, and old proposals must not use up that budget.
+func (e *Engine) LapseStale() (int, error) {
+	stale, err := e.Repo.ListStalePendingPolicyActions(e.now().Add(-ProposalMaxAge))
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	var firstErr error
+	for _, rec := range stale {
+		at := e.now()
+		rec.Status, rec.Result, rec.DecidedAt = "lapsed", "tidak diputuskan dalam 7 hari", &at
+		if err := e.Repo.UpdatePolicyAction(rec); err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
+		e.observe(rec)
+		n++
+	}
+	return n, firstErr
 }
 
 // ExpireDue undoes every executed action whose TTL has ended and returns how

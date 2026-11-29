@@ -7,6 +7,7 @@ import (
 
 	"haproxy-gui/internal/auth"
 	"haproxy-gui/internal/haproxylog"
+	"haproxy-gui/internal/policy"
 	"haproxy-gui/internal/store"
 )
 
@@ -33,6 +34,8 @@ type SecopsHandler struct {
 	// Config, when set, lets the blocked-IP tab warn that the blocklist rule is
 	// missing from a public frontend.
 	Config ConfigStore
+	// Policy, when set, tells the pending tab whether the kill switch is on.
+	Policy interface{ Config() policy.Config }
 }
 
 // blockedRow is one line of the blocked-IP tab: the block plus the proof from
@@ -178,27 +181,29 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	renderTemplate(w, h.Templates, "secops.html", struct {
 		Chrome
-		Attention attention
-		CanAck    bool
-		CanDecide bool
-		AttnTotal int
-		Tab       string
-		Blocked   []blockedRow
-		LogOK     bool
-		Notice    string
-		Gaps      []string
-		CanConfig bool
+		Attention  attention
+		CanAck     bool
+		CanDecide  bool
+		AttnTotal  int
+		Tab        string
+		Blocked    []blockedRow
+		LogOK      bool
+		Notice     string
+		Gaps       []string
+		CanConfig  bool
+		KillSwitch bool
 	}{
-		Chrome:    NewChrome(r, "secops"),
-		Attention: a,
-		CanAck:    u.Role.Can(store.CapManageIncidents),
-		CanDecide: u.Role.Can(store.CapRuntimeControl),
-		AttnTotal: a.Total(),
-		Tab:       tab,
-		Blocked:   blocked,
-		LogOK:     logOK,
-		Notice:    takeFlash(w, r),
-		Gaps:      gaps,
-		CanConfig: u.Role.Can(store.CapManageConfig),
+		Chrome:     NewChrome(r, "secops"),
+		Attention:  a,
+		CanAck:     u.Role.Can(store.CapManageIncidents),
+		CanDecide:  u.Role.Can(store.CapRuntimeControl),
+		AttnTotal:  a.Total(),
+		Tab:        tab,
+		Blocked:    blocked,
+		LogOK:      logOK,
+		Notice:     takeFlash(w, r),
+		Gaps:       gaps,
+		CanConfig:  u.Role.Can(store.CapManageConfig),
+		KillSwitch: h.Policy != nil && h.Policy.Config().KillSwitch,
 	})
 }

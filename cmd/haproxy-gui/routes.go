@@ -272,7 +272,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("GET /traffic", chain(&web.TrafficHandler{LogPath: d.cfg.LogPath, Templates: d.templates}, requireAuth))
 	// Alerts live on the Perhatian tab of the Pusat Keamanan; the old page
 	// name keeps working for bookmarks and notification links.
-	mux.Handle("GET /secops", chain(&web.SecopsHandler{Store: d.store, Templates: d.templates, LogPath: d.cfg.LogPath, Config: pools.Config}, requireAuth, requireViewSecurity))
+	mux.Handle("GET /secops", chain(&web.SecopsHandler{Store: d.store, Templates: d.templates, LogPath: d.cfg.LogPath, Config: pools.Config, Policy: d.policy}, requireAuth, requireViewSecurity))
 	mux.Handle("GET /alerts", http.RedirectHandler("/secops", http.StatusMovedPermanently))
 	mux.Handle("POST /api/alerts/{id}/ack", chain(&web.AlertAckHandler{Store: d.store, Audit: d.store}, requireAuth, requireManageIncidents, auth.RequireCSRF))
 
@@ -330,6 +330,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	for _, verb := range []string{"approve", "reject", "revert"} {
 		mux.Handle("POST /api/policy/{id}/"+verb, chain(&web.PolicyDecisionAction{Engine: d.policy, Verb: verb}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
 	}
+	mux.Handle("POST /api/policy/bulk", chain(&web.PolicyBulkAction{Engine: d.policy}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
 	mux.Handle("POST /api/policy/kill-switch", chain(&web.PolicyKillSwitchAction{Engine: d.policy}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
 	mux.Handle("POST /api/policy/config", chain(&web.PolicyConfigAction{Engine: d.policy}, requireAuth, requireManageSettings, auth.RequireCSRF))
 	mux.Handle("GET /api/policy/replay", chain(&web.PolicyReplayHandler{Engine: d.policy, LogPath: d.cfg.LogPath}, requireAuth, requireViewSecurity))

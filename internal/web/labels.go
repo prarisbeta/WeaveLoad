@@ -1,6 +1,10 @@
 package web
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+	"time"
+)
 
 // The labels below turn the codes the engines store ("executed", "high",
 // "brute_force", "MAINT") into words a person reads. An unknown code is
@@ -40,12 +44,46 @@ var serverStateLabels = map[string]string{
 
 var sourceLabels = map[string]string{"auto:threat_intel": "Otomatis: daftar ancaman"}
 
+// ageLabel says how long ago t was, in words ("3 hari lalu").
+func ageLabel(t time.Time) string {
+	d := time.Since(t)
+	switch {
+	case d < time.Minute:
+		return "baru saja"
+	case d < time.Hour:
+		return fmt.Sprintf("%d menit lalu", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%d jam lalu", int(d.Hours()))
+	}
+	return fmt.Sprintf("%d hari lalu", int(d.Hours()/24))
+}
+
+// ttlLabel renders a duration in seconds as "1 jam", "30 menit" or "2 hari".
+func ttlLabel(sec int) string {
+	switch {
+	case sec <= 0:
+		return "permanen"
+	case sec%86400 == 0:
+		return fmt.Sprintf("%d hari", sec/86400)
+	case sec%3600 == 0:
+		return fmt.Sprintf("%d jam", sec/3600)
+	case sec >= 60:
+		return fmt.Sprintf("%d menit", sec/60)
+	}
+	return fmt.Sprintf("%d detik", sec)
+}
+
 func label(m map[string]string, code string) string {
 	if v, ok := m[code]; ok {
 		return v
 	}
 	return code
 }
+
+var modeLabels = map[string]string{"off": "Mati", "shadow": "Catat saja", "propose": "Minta persetujuan", "auto": "Jalankan otomatis"}
+
+// modeLabel takes a policy.Mode or a plain string, whichever the template has.
+func modeLabel(m any) string { return label(modeLabels, fmt.Sprint(m)) }
 
 func statusLabel(s string) string   { return label(statusLabels, s) }
 func severityLabel(s string) string { return label(severityLabels, s) }

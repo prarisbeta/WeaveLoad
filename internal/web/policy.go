@@ -45,11 +45,12 @@ func (h *PolicyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to load policy actions: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	history, err := h.Store.ListPolicyActions("", 50)
+	all, err := h.Store.ListPolicyActions("", 200)
 	if err != nil {
 		http.Error(w, "failed to load policy actions: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	history := historyOnly(all, 50)
 	u, _ := auth.UserFromContext(r.Context())
 	cfg := h.Engine.Config()
 	renderTemplate(w, h.Templates, "policy.html", struct {
@@ -75,6 +76,22 @@ func (h *PolicyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Notice:    takeFlash(w, r),
 		Edition:   h.Edition,
 	})
+}
+
+// historyOnly keeps decided actions (anything but "pending", which belongs to
+// the Pusat Keamanan queue) and returns at most limit of them.
+func historyOnly(all []store.PolicyAction, limit int) []store.PolicyAction {
+	var out []store.PolicyAction
+	for _, a := range all {
+		if a.Status == "pending" {
+			continue
+		}
+		out = append(out, a)
+		if len(out) == limit {
+			break
+		}
+	}
+	return out
 }
 
 // PolicyDecisionAction handles POST /api/policy/{id}/{approve|reject|revert}.
@@ -116,6 +133,80 @@ func (h *PolicyDecisionAction) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	redirectPolicy(w, r, notice)
+}
+
+// PolicyBulkAction handles POST /api/policy/bulk: approve or reject every
+// proposal ticked in the Pusat Keamanan (verb=approve|reject, id repeated).
+// Each id goes through the same Engine call as a single decision, so the
+// kill switch, caps and protected ranges apply to every one.
+type PolicyBulkAction struct{ Engine PolicyEngine }
+
+func (h *PolicyBulkAction) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid form body", http.StatusBadRequest)
+		return
+	}
+	verb := r.PostFormValue("verb")
+	if verb != "approve" && verb != "reject" {
+		http.Error(w, "verb must be approve or reject", http.StatusBadRequest)
+		return
+	}
+	var ids []int64
+	for _, raw := range r.PostForm["id"] {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err != nil {
+			http.Error(w, "invalid action id", http.StatusBadRequest)
+			return
+		}
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		redirectPolicy(w, r, "Gagal: belum ada usulan yang dipilih.")
+		return
+	}
+	u, _ := auth.UserFromContext(r.Context())
+	done, failedN := 0, 0
+	firstErr := ""
+	for _, id := range ids {
+		var err error
+		if verb == "approve" {
+			var rec store.PolicyAction
+			rec, err = h.Engine.Approve(id, u.Email)
+			if err == nil && rec.Status == "failed" {
+				err = fmt.Errorf("%s", rec.Result)
+			}
+		} else {
+			err = h.Engine.Reject(id, u.Email)
+		}
+		if err != nil {
+			failedN++
+			if firstErr == "" {
+				firstErr = err.Error()
+			}
+			continue
+		}
+		done++
+	}
+	redirectPolicy(w, r, bulkSummary(verb, done, failedN, firstErr))
+}
+
+// bulkSummary words the result of a bulk decision. It starts with "Gagal"
+// only when nothing succeeded, so the page shows it as an error.
+func bulkSummary(verb string, done, failedN int, firstErr string) string {
+	word := "disetujui"
+	if verb == "reject" {
+		word = "ditolak"
+	}
+	if firstErr == "kill switch is on" {
+		firstErr = "kill switch sedang aktif"
+	}
+	switch {
+	case failedN == 0:
+		return fmt.Sprintf("%d usulan %s.", done, word)
+	case done == 0:
+		return fmt.Sprintf("Gagal: tidak ada usulan yang %s (%s).", word, firstErr)
+	}
+	return fmt.Sprintf("%d usulan %s, %d gagal (%s).", done, word, failedN, firstErr)
 }
 
 // PolicyKillSwitchAction handles POST /api/policy/kill-switch (on=1|0).

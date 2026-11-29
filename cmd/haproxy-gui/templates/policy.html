@@ -2,40 +2,14 @@
 
 {{define "policy_content"}}
 {{template "flow_strip" .}}
-<h1>Policy Engine</h1>
-<p class="hint">Gerbang tunggal untuk aksi ke HAProxy. Setiap aksi tercatat, dibatasi per jam, dan berbatas waktu (TTL).</p>
+<h1>Aturan &amp; riwayat</h1>
+<p class="hint">Di sini Anda mengatur seberapa jauh sistem boleh bertindak sendiri, dan melihat apa yang sudah dilakukan. Keputusan Setujui/Tolak ada di <a href="/secops?tab=pending">Pusat Keamanan</a>.</p>
 
 {{if .Notice}}<div class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="{{if failed .Notice}}alert{{else}}status{{end}}"><strong>{{.Notice}}</strong></div>{{end}}
 
-<div class="panel">
-  <h3>Menunggu persetujuan</h3>
-  {{if not .Pending}}
-  <p class="muted">Tidak ada usulan yang menunggu.</p>
-  {{else}}
-  <div class="table-scroll"><table>
-    <tr><th>Waktu</th><th>Aksi</th><th>Target</th><th>TTL</th><th>Sumber</th><th>Alasan</th><th>Terkait</th><th></th></tr>
-    {{range .Pending}}
-    <tr>
-      <td>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
-      <td><code>{{.Type}}</code></td>
-      <td><strong>{{ip .Target}}</strong></td>
-      <td>{{.TTLSeconds}} dtk</td>
-      <td>{{.Source}}</td>
-      <td>{{.Reason}}{{if .Evidence}}<details><summary class="muted">bukti</summary><pre>{{.Evidence}}</pre></details>{{end}}</td>
-      <td style="white-space:nowrap">{{template "policy_links" .}}</td>
-      <td>
-        {{if $.CanDecide}}
-        <form method="POST" action="/api/policy/{{.ID}}/approve" style="display:inline" onsubmit="return confirm('Jalankan {{.Type}} pada {{ip .Target}} sekarang?')">
-          <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="primary">Setujui</button></form>
-        <form method="POST" action="/api/policy/{{.ID}}/reject" style="display:inline">
-          <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit">Tolak</button></form>
-        {{end}}
-      </td>
-    </tr>
-    {{end}}
-  </table></div>
-  {{end}}
-</div>
+{{if .Pending}}
+<div class="panel notice-ok" role="status"><strong>{{len .Pending}} usulan menunggu keputusan.</strong> <a href="/secops?tab=pending">Buka Pusat Keamanan</a></div>
+{{end}}
 
 <div class="panel" style="{{if .Config.KillSwitch}}border:1px solid var(--danger, #dc2626);{{end}}">
   <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
@@ -65,8 +39,8 @@
     <tr><th>Waktu</th><th>Aksi</th><th>Target</th><th>Status</th><th>Berakhir</th><th>Oleh</th><th>Hasil</th><th>Terkait</th><th></th></tr>
     {{range .History}}
     <tr id="pa-{{.ID}}">
-      <td>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
-      <td title="{{.Type}}">{{actionLabel .Type}}</td>
+      <td title="{{.CreatedAt.Format "2006-01-02 15:04:05"}}">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+      <td title="{{.Type}}">{{actionLabel .Type}}{{if .TTLSeconds}} <span class="muted">· {{ttlLabel .TTLSeconds}}</span>{{end}}</td>
       <td>{{ip .Target}}</td>
       <td title="{{.Status}}">
         {{if eq .Status "executed"}}<span class="badge badge-up">{{statusLabel .Status}}</span>
@@ -79,33 +53,33 @@
       <td>{{.Result}}</td>
       <td style="white-space:nowrap">{{template "policy_links" .}}</td>
       <td>{{if and $.CanDecide (eq .Status "executed")}}
-        <form method="POST" action="/api/policy/{{.ID}}/revert" style="display:inline" onsubmit="return confirm('Batalkan aksi ini sekarang?')">
-          <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit">Batalkan</button></form>{{end}}</td>
+        <form method="POST" action="/api/policy/{{.ID}}/revert" style="display:inline" data-confirm="{{if eq .Type "block_ip"}}Cabut blokir {{ip .Target}} sekarang?{{else}}Kembalikan server {{.Target}} ke layanan sekarang?{{end}}">
+          <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit">{{if eq .Type "block_ip"}}Cabut blokir{{else}}Kembalikan server{{end}}</button></form>{{end}}</td>
     </tr>
     {{end}}
   </table></div>
   {{end}}
 </div>
 <details class="panel">
-  <summary style="cursor:pointer"><strong>Mode &amp; batas</strong> <span class="muted">{{range $t := .Types}} &middot; {{$t}}: {{index $.Config.Modes $t}}{{end}}</span></summary>
-  <p class="hint" style="margin-top:12px"><code>off</code> ditolak &middot; <code>shadow</code> hanya dicatat &middot; <code>propose</code> menunggu persetujuan &middot; <code>auto</code> langsung jalan. Token API dan AI maksimal <code>propose</code>.</p>
+  <summary style="cursor:pointer"><strong>Pengaturan otomatisasi</strong> <span class="muted">{{range $t := .Types}} &middot; {{actionLabel (printf "%s" $t)}}: {{modeLabel (index $.Config.Modes $t)}}{{end}}</span></summary>
+  <p class="hint" style="margin-top:12px">Untuk tiap jenis aksi pilih seberapa mandiri sistem: <strong>Mati</strong> (semua ditolak), <strong>Catat saja</strong> (dicatat, tidak dijalankan), <strong>Minta persetujuan</strong> (menunggu klik Setujui), atau <strong>Jalankan otomatis</strong>. Usulan dari token API dan AI paling jauh sampai "Minta persetujuan".</p>
   <form method="POST" action="/api/policy/config" class="member-form">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     {{range $t := .Types}}
-    <label>Mode <code>{{$t}}</code>
+    <label>{{actionLabel (printf "%s" $t)}}: mode
       <select name="mode_{{$t}}" {{if not $.CanConfigure}}disabled{{end}}>
-        {{range $m := list "off" "shadow" "propose" "auto"}}<option value="{{$m}}" {{if eq (index $.Config.Modes $t) $m}}selected{{end}}>{{$m}}</option>{{end}}
+        {{range $m := list "off" "shadow" "propose" "auto"}}<option value="{{$m}}" {{if eq (index $.Config.Modes $t) $m}}selected{{end}}>{{modeLabel $m}}</option>{{end}}
       </select>
     </label>
-    <label>Batas per jam <code>{{$t}}</code><input type="number" min="0" name="max_{{$t}}" value="{{index $.Config.MaxPerHour $t}}" {{if not $.CanConfigure}}disabled{{end}}></label>
+    <label>{{actionLabel (printf "%s" $t)}}: batas per jam<input type="number" min="0" name="max_{{$t}}" value="{{index $.Config.MaxPerHour $t}}" {{if not $.CanConfigure}}disabled{{end}}></label>
     {{end}}
-    <label>TTL bawaan (menit)<input type="number" min="1" name="default_ttl_min" value="{{.DefaultMin}}" {{if not .CanConfigure}}disabled{{end}}></label>
-    <label>TTL maksimum (menit)<input type="number" min="1" name="max_ttl_min" value="{{.MaxMin}}" {{if not .CanConfigure}}disabled{{end}}></label>
-    <label>Canary konfigurasi (menit; 0 = mati)<input type="number" min="0" max="60" name="canary_min" value="{{.Config.CanaryMinutes}}" {{if not .CanConfigure}}disabled{{end}}></label>
+    <label>Lama blokir bawaan (menit)<input type="number" min="1" name="default_ttl_min" value="{{.DefaultMin}}" {{if not .CanConfigure}}disabled{{end}}></label>
+    <label>Lama blokir maksimum (menit)<input type="number" min="1" name="max_ttl_min" value="{{.MaxMin}}" {{if not .CanConfigure}}disabled{{end}}></label>
+    <label>Pantau setelah perubahan konfigurasi (menit; 0 = mati)<input type="number" min="0" max="60" name="canary_min" value="{{.Config.CanaryMinutes}}" {{if not .CanConfigure}}disabled{{end}}></label>
     <p class="hint">Setelah "Simpan &amp; Terapkan", gateway memantau log selama menit ini; bila lebih dari 25% permintaan menjadi 5xx (minimal 20 permintaan), konfigurasi sebelumnya dipulihkan otomatis dan alert dibuat.</p>
-    <label>Rentang IP terlindungi (CIDR, satu per baris; tidak pernah diblokir)<textarea name="protected_cidrs" rows="3" {{if not .CanConfigure}}disabled{{end}}>{{.Protected}}</textarea></label>
+    <label>IP yang tidak boleh diblokir (satu per baris, boleh rentang seperti 10.0.0.0/8)<textarea name="protected_cidrs" rows="3" {{if not .CanConfigure}}disabled{{end}}>{{.Protected}}</textarea></label>
     {{if .CanConfigure}}<div class="row-actions"><button type="submit" class="primary" onclick="return confirm('Simpan konfigurasi policy? Mode auto menjalankan aksi tanpa persetujuan manusia.')">Simpan</button></div>
-    {{else}}<p class="muted">Mengubah konfigurasi butuh hak manage_settings.</p>{{end}}
+    {{else}}<p class="muted">Mengubah pengaturan ini butuh peran Admin.</p>{{end}}
   </form>
 </details>
 

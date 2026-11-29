@@ -254,6 +254,11 @@ func expirePolicyPeriodically(ctx context.Context, e *policy.Engine) {
 			} else if n > 0 {
 				log.Printf("policy: reverted %d expired action(s)", n)
 			}
+			if n, err := e.LapseStale(); err != nil {
+				log.Printf("policy lapse: %v", err)
+			} else if n > 0 {
+				log.Printf("policy: %d proposal(s) lapsed without a decision", n)
+			}
 		}
 	}
 }

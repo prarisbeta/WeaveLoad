@@ -163,6 +163,12 @@
       if (target.form) target.form.submit();
     }
 
+    // "Select all" box: ticks every checkbox of the same form and name
+    if (target.matches && target.matches("input[type='checkbox'][data-select-all]") && target.form) {
+      var boxes = target.form.querySelectorAll("input[type='checkbox'][name='" + target.getAttribute("data-select-all") + "']");
+      for (var b = 0; b < boxes.length; b++) boxes[b].checked = target.checked;
+    }
+
     // Pool Mode selector toggle
     if (target.id === "mode_select") {
       updateModeUI();
@@ -195,7 +201,8 @@
   document.addEventListener("submit", function (evt) {
     var form = evt.target;
     if (!form) return;
-    var confirmMsg = form.getAttribute("data-confirm");
+    // A submit button may carry its own question; it wins over the form's.
+    var confirmMsg = (evt.submitter && evt.submitter.getAttribute("data-confirm")) || form.getAttribute("data-confirm");
     if (confirmMsg) {
       if (!window.confirm(confirmMsg)) {
         evt.preventDefault();

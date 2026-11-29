@@ -20,7 +20,8 @@ type PolicyAction struct {
 	Evidence   string
 	Source     string // e.g. "auto:threat_intel", "api:<token name>", "ui:<email>"
 	Confidence float64
-	// Status: pending | shadow | executed | failed | rejected | expired
+	// Status: pending | shadow | executed | failed | rejected | expired | lapsed
+	// (lapsed: a proposal nobody decided in time; never counts toward caps)
 	Status     string
 	DecidedBy  string
 	DecidedAt  *time.Time
@@ -178,6 +179,25 @@ func (s *Store) ListExpiredPolicyActions(now time.Time) ([]PolicyAction, error) 
 		}
 	}
 	return out, nil
+}
+
+// ListStalePendingPolicyActions returns proposals still waiting for a decision
+// that were created before olderThan.
+func (s *Store) ListStalePendingPolicyActions(olderThan time.Time) ([]PolicyAction, error) {
+	rows, err := s.db.Query(`SELECT `+policyCols+` FROM policy_actions WHERE status = 'pending' AND created_at < ? ORDER BY id`, fmtT(olderThan))
+	if err != nil {
+		return nil, fmt.Errorf("list stale policy actions: %w", err)
+	}
+	defer rows.Close()
+	var out []PolicyAction
+	for rows.Next() {
+		a, err := scanPolicy(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan policy action: %w", err)
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
 
 // PrunePolicyActions deletes finished actions (anything but pending or
