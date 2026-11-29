@@ -32,7 +32,7 @@
       {{range .}}
       <tr>
         <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-        <td><strong>{{.Type}}</strong></td>
+        <td title="{{.Type}}"><strong>{{actionLabel .Type}}</strong></td>
         <td>{{ip .Target}}</td>
         <td>{{.Reason}}</td>
         <td>
@@ -108,7 +108,7 @@
           {{else}}<span class="badge badge-warn">Sedang</span>{{end}}
         </td>
         <td><a href="/incidents/{{.ID}}">{{.Title}}</a></td>
-        <td>{{.Status}}</td>
+        <td title="{{.Status}}">{{statusLabel .Status}}</td>
         <td>{{if .Owner}}{{.Owner}}{{else}}<span class="muted">belum ada</span>{{end}}</td>
       </tr>
       {{end}}
@@ -142,7 +142,7 @@
         <td><a href="/security/ip/{{.IP}}"><strong>{{.IP}}</strong></a></td>
         <td>{{if .ExecutedAt}}{{.ExecutedAt.Format "2006-01-02 15:04"}}{{else}}{{.CreatedAt.Format "2006-01-02 15:04"}}{{end}}</td>
         <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02 15:04"}}{{else}}<span class="muted">permanen</span>{{end}}</td>
-        <td>{{.Source}}</td>
+        <td title="{{.Source}}">{{sourceLabel .Source}}</td>
         <td>{{.Reason}}</td>
         <td>{{if not $.LogOK}}<span class="muted">log tidak terbaca</span>{{else if .Denied}}<strong>{{.Denied}}</strong> <span class="muted">terakhir {{.LastDenied.Format "2006-01-02 15:04"}}</span>{{else}}<span class="badge badge-warn">0</span> <span class="muted">belum ada penolakan tercatat</span>{{end}}</td>
         <td><a href="/policy#pa-{{.ID}}">Policy #{{.ID}}</a>{{if .EventID}} <a href="/security/events/{{.EventID}}">Kejadian #{{.EventID}}</a>{{end}}</td>

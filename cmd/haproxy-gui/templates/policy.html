@@ -66,16 +66,16 @@
     {{range .History}}
     <tr id="pa-{{.ID}}">
       <td>{{.CreatedAt.Format "2006-01-02 15:04:05"}}</td>
-      <td><code>{{.Type}}</code></td>
+      <td title="{{.Type}}">{{actionLabel .Type}}</td>
       <td>{{ip .Target}}</td>
-      <td>
-        {{if eq .Status "executed"}}<span class="badge badge-up">executed</span>
-        {{else if eq .Status "pending"}}<span class="badge badge-warn">pending</span>
-        {{else if eq .Status "failed"}}<span class="badge badge-down">failed</span>
-        {{else}}<span class="badge badge-nocheck">{{.Status}}</span>{{end}}
+      <td title="{{.Status}}">
+        {{if eq .Status "executed"}}<span class="badge badge-up">{{statusLabel .Status}}</span>
+        {{else if eq .Status "pending"}}<span class="badge badge-warn">{{statusLabel .Status}}</span>
+        {{else if eq .Status "failed"}}<span class="badge badge-down">{{statusLabel .Status}}</span>
+        {{else}}<span class="badge badge-nocheck">{{statusLabel .Status}}</span>{{end}}
       </td>
       <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02 15:04"}}{{else}}-{{end}}</td>
-      <td>{{if .DecidedBy}}{{.DecidedBy}}{{else}}{{.Source}}{{end}}</td>
+      <td>{{if .DecidedBy}}{{.DecidedBy}}{{else}}{{sourceLabel .Source}}{{end}}</td>
       <td>{{.Result}}</td>
       <td style="white-space:nowrap">{{template "policy_links" .}}</td>
       <td>{{if and $.CanDecide (eq .Status "executed")}}

@@ -10,8 +10,8 @@
     {{range .Events}}
     <tr>
       <td class="muted" style="white-space:nowrap">{{.LastSeen.Format "2006-01-02 15:04:05"}}</td>
-      <td>{{.Rule}}</td>
-      <td><span class="badge{{if or (eq .Severity "high") (eq .Severity "critical")}} badge-down{{end}}">{{.Severity}}</span></td>
+      <td title="{{.Rule}}">{{ruleLabel .Rule}}</td>
+      <td><span class="badge{{if or (eq .Severity "high") (eq .Severity "critical")}} badge-down{{end}}" title="{{.Severity}}">{{sevLabel .Severity}}</span></td>
       <td>
         {{if eq .SubjectType "ip"}}<a href="/security/ip/{{ip .Subject}}">{{ip .Subject}}</a>{{else}}{{.Subject}}{{end}}
       </td>

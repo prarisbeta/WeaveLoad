@@ -84,7 +84,7 @@
         <td><a href="/security/ip/{{ip .IP}}">{{ip .IP}}</a></td>
         <td class="muted">{{with index $.Geo .IP}}<span title="{{.CountryName}}{{with .Network}} - {{.}}{{end}}">{{or .Country "-"}}</span>{{else}}-{{end}}</td>
         <td>{{printf "%.0f" .Score}}</td>
-        <td><span class="badge{{if eq .State "high_risk"}} badge-down{{end}}">{{.State}}</span></td>
+        <td><span class="badge{{if eq .State "high_risk"}} badge-down{{end}}" title="{{.State}}">{{riskLabel .State}}</span></td>
       </tr>
       {{end}}
     </table>

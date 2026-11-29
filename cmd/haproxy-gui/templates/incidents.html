@@ -78,15 +78,15 @@
         </td>
         <td>
           <span class="badge{{if eq .Severity "critical"}} badge-down{{else if eq .Severity "high"}} badge-down{{else if eq .Severity "medium"}} badge-maint{{else}} badge-nocheck{{end}}">
-            {{.Severity}}
+            {{sevLabel .Severity}}
           </span>
         </td>
         <td>
-          {{if eq .Status "open"}}<span class="badge badge-maint">Open</span>
-          {{else if eq .Status "investigating"}}<span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a;">Investigating</span>
-          {{else if eq .Status "mitigated"}}<span class="badge" style="background:#e0e7ff; color:#3730a3; border:1px solid #c7d2fe;">Mitigated</span>
-          {{else if eq .Status "resolved"}}<span class="badge badge-up">Resolved</span>
-          {{else}}<span class="badge badge-nocheck">{{.Status}}</span>{{end}}
+          {{if eq .Status "open"}}<span class="badge badge-maint">{{statusLabel .Status}}</span>
+          {{else if eq .Status "investigating"}}<span class="badge badge-warn">{{statusLabel .Status}}</span>
+          {{else if eq .Status "mitigated"}}<span class="badge badge-nocheck">{{statusLabel .Status}}</span>
+          {{else if eq .Status "resolved"}}<span class="badge badge-up">{{statusLabel .Status}}</span>
+          {{else}}<span class="badge badge-nocheck">{{statusLabel .Status}}</span>{{end}}
         </td>
         <td><span style="font-size:12.5px">{{if .Owner}}{{.Owner}}{{else}}<span class="muted">-</span>{{end}}</span></td>
         <td style="text-align:center"><span class="badge badge-nocheck">{{.EventCount}}</span></td>

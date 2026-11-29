@@ -41,7 +41,7 @@
     {{range .Snapshot.Frontends}}
     <tr>
       <td>{{.Name}}</td>
-      <td><span class="badge {{if eq .Status "OPEN"}}badge-up{{else}}badge-down{{end}}">{{if eq .Status "OPEN"}}{{t $.Language "active"}}{{else}}{{.Status}}{{end}}</span></td>
+      <td><span class="badge {{if eq .Status "OPEN"}}badge-up{{else}}badge-down{{end}}">{{if eq .Status "OPEN"}}{{t $.Language "active"}}{{else}}{{srvState .Status}}{{end}}</span></td>
     </tr>
     {{end}}
   </table>
@@ -63,7 +63,7 @@
       {{range .Snapshot.Frontends}}
       <tr>
         <td>{{.Name}}</td>
-        <td><span class="badge {{if eq .Status "OPEN"}}badge-up{{else}}badge-down{{end}}">{{if eq .Status "OPEN"}}{{t $.Language "active"}}{{else}}{{.Status}}{{end}}</span></td>
+        <td><span class="badge {{if eq .Status "OPEN"}}badge-up{{else}}badge-down{{end}}">{{if eq .Status "OPEN"}}{{t $.Language "active"}}{{else}}{{srvState .Status}}{{end}}</span></td>
       </tr>
       {{end}}
     </table>
@@ -102,7 +102,7 @@
 {{$canAdmin := .CanAdmin}}
 {{range .Snapshot.Backends}}
 <div class="panel">
-  <h3>{{.Name}} <span class="badge {{if eq .Status "UP"}}badge-up{{else if eq .Status "DOWN"}}badge-down{{else}}badge-maint{{end}}">{{if eq .Status "UP"}}{{t $.Language "healthy"}}{{else if eq .Status "DOWN"}}{{t $.Language "unhealthy"}}{{else}}{{.Status}}{{end}}</span></h3>
+  <h3>{{.Name}} <span class="badge {{if eq .Status "UP"}}badge-up{{else if eq .Status "DOWN"}}badge-down{{else}}badge-maint{{end}}">{{if eq .Status "UP"}}{{t $.Language "healthy"}}{{else if eq .Status "DOWN"}}{{t $.Language "unhealthy"}}{{else}}{{srvState .Status}}{{end}}</span></h3>
   <p class="hint">{{t $.Language "dash_backend_servers_desc"}} "{{.Name}}".</p>
   <div class="table-scroll">
   <table>
@@ -112,7 +112,7 @@
     <tr>
       <td>{{.Name}}{{if $canAdmin}} <a href="/pools/{{$backend}}#member-{{.Name}}" title="{{t $.Language "edit"}}">{{t $.Language "edit"}}</a>{{end}}</td>
       <td>
-        <span class="badge {{if .Up}}badge-up{{else if .Down}}badge-down{{else}}badge-maint{{end}}">{{if .Up}}{{t $.Language "active"}}{{else if .Down}}{{t $.Language "unresponsive"}}{{else}}{{.Status}}{{end}}</span>
+        <span class="badge {{if .Up}}badge-up{{else if .Down}}badge-down{{else}}badge-maint{{end}}">{{if .Up}}{{t $.Language "active"}}{{else if .Down}}{{t $.Language "unresponsive"}}{{else}}{{srvState .Status}}{{end}}</span>
       </td>
       <td class="muted">{{.CheckStatus}} {{.LastCheck}}</td>
       <td>{{.Weight}}</td>

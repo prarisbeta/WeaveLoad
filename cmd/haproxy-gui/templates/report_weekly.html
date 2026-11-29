@@ -42,7 +42,7 @@
   {{if .Report.TopIPs}}
   <table>
     <tr><th>IP</th><th>Skor</th><th>Status</th><th>Terakhir terlihat</th></tr>
-    {{range .Report.TopIPs}}<tr><td><a href="/security/ip/{{.IP}}">{{.IP}}</a></td><td>{{printf "%.0f" .Score}}</td><td>{{.State}}</td><td>{{.LastSeen.Format "2006-01-02 15:04"}}</td></tr>{{end}}
+    {{range .Report.TopIPs}}<tr><td><a href="/security/ip/{{.IP}}">{{.IP}}</a></td><td>{{printf "%.0f" .Score}}</td><td title="{{.State}}">{{riskLabel .State}}</td><td>{{.LastSeen.Format "2006-01-02 15:04"}}</td></tr>{{end}}
   </table>
   {{else}}<p class="muted">Belum ada profil risiko.</p>{{end}}
 </div>

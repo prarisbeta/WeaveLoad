@@ -24,6 +24,9 @@ func TemplateFuncs() template.FuncMap {
 		// failed tells a one-shot notice that reports an error ("Gagal: ...")
 		// from a success message, so the page can colour it red, not green.
 		"failed": func(s string) bool { return strings.HasPrefix(s, "Gagal") },
+		// Human labels for stored codes; see labels.go.
+		"statusLabel": statusLabel, "sevLabel": severityLabel, "ruleLabel": ruleLabel,
+		"riskLabel": riskLabel, "actionLabel": actionLabel, "srvState": srvState, "sourceLabel": sourceLabel,
 	}
 }
 

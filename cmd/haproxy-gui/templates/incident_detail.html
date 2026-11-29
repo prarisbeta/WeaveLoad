@@ -62,8 +62,8 @@
           {{range .Events}}
           <tr>
             <td><a href="/security/events/{{.ID}}">#{{.ID}}</a></td>
-            <td><strong>{{.Rule}}</strong></td>
-            <td><span class="badge{{if or (eq .Severity "high") (eq .Severity "critical")}} badge-down{{end}}">{{.Severity}}</span></td>
+            <td title="{{.Rule}}"><strong>{{ruleLabel .Rule}}</strong></td>
+            <td><span class="badge{{if or (eq .Severity "high") (eq .Severity "critical")}} badge-down{{end}}" title="{{.Severity}}">{{sevLabel .Severity}}</span></td>
             <td>{{if eq .SubjectType "ip"}}<a href="/security/ip/{{ip .Subject}}">{{ip .Subject}}</a>{{else}}{{.Subject}}{{end}}</td>
             <td>{{.Count}}</td>
             <td><span style="font-size:12px; color:var(--ink-muted);">{{.LastSeen.Format "02 Jan 15:04"}}</span></td>
@@ -93,10 +93,10 @@
           {{range .PolicyActions}}
           <tr>
             <td><a href="/policy#pa-{{.ID}}">#{{.ID}}</a></td>
-            <td><code>{{.Type}}</code></td>
+            <td title="{{.Type}}">{{actionLabel .Type}}</td>
             <td><strong>{{ip .Target}}</strong></td>
-            <td><span class="badge{{if eq .Status "executed"}} badge-up{{else if eq .Status "pending"}} badge-maint{{else if eq .Status "failed"}} badge-down{{end}}">{{.Status}}</span></td>
-            <td class="muted">{{.Source}}</td>
+            <td><span class="badge{{if eq .Status "executed"}} badge-up{{else if eq .Status "pending"}} badge-maint{{else if eq .Status "failed"}} badge-down{{end}}" title="{{.Status}}">{{statusLabel .Status}}</span></td>
+            <td class="muted">{{sourceLabel .Source}}</td>
             <td><span style="font-size:12px; color:var(--ink-muted);">{{.CreatedAt.Format "02 Jan 15:04"}}</span></td>
           </tr>
           {{end}}
@@ -114,10 +114,10 @@
           {{range .Alerts}}
           <tr>
             <td><span style="font-size:12px; color:var(--ink-muted);">{{.CreatedAt.Format "02 Jan 15:04"}}</span></td>
-            <td><code>{{.Rule}}</code></td>
-            <td><span class="badge{{if or (eq .Severity "high") (eq .Severity "critical")}} badge-down{{end}}">{{.Severity}}</span></td>
+            <td title="{{.Rule}}">{{ruleLabel .Rule}}</td>
+            <td><span class="badge{{if or (eq .Severity "high") (eq .Severity "critical")}} badge-down{{end}}" title="{{.Severity}}">{{sevLabel .Severity}}</span></td>
             <td>{{.Message}}</td>
-            <td>{{.Status}}</td>
+            <td title="{{.Status}}">{{statusLabel .Status}}</td>
           </tr>
           {{end}}
         </tbody>
@@ -145,7 +145,7 @@
           {{range .Candidates}}
           <tr>
             <td><a href="/security/events/{{.ID}}">#{{.ID}}</a></td>
-            <td>{{.Rule}}</td>
+            <td title="{{.Rule}}">{{ruleLabel .Rule}}</td>
             <td>{{ip .Subject}}</td>
             <td>{{.Count}}</td>
             <td><span style="font-size:12px; color:var(--ink-muted);">{{.LastSeen.Format "15:04:05"}}</span></td>
