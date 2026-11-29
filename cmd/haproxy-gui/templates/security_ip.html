@@ -1,6 +1,7 @@
 {{define "security_ip.html"}}{{template "chrome_header" .}}{{template "security_ip_content" .}}{{template "chrome_footer" .}}{{end}}
 
 {{define "security_ip_content"}}
+{{template "flow_strip" .}}
 <h1>Profil Risiko: {{.IP}}</h1>
 <p class="hint"><a href="/security">&larr; Kembali ke daftar</a></p>
 

@@ -1,6 +1,7 @@
 {{define "incident_detail.html"}}{{template "chrome_header" .}}{{template "incident_detail_page" .}}{{template "chrome_footer" .}}{{end}}
 
 {{define "incident_detail_page"}}
+{{template "flow_strip" .}}
 <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
   <div>
     <p class="hint" style="margin:0 0 6px 0"><a href="/incidents">&larr; Kembali ke daftar insiden</a></p>

@@ -224,6 +224,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 	mux.Handle("POST /api/certs/remove", &web.CertRemoveHandler{Remover: fixedCerts{}, Audit: noopAudit{}, Templates: realTemplates(t)})
 	mux.Handle("POST /api/certs/install", &web.CertInstallHandler{Installer: fixedCerts{}, Audit: noopAudit{}, Templates: realTemplates(t)})
 	mux.Handle("GET /queue", &web.QueueHandler{Store: fixedSettings{}, Templates: realTemplates(t)})
+	mux.Handle("GET /secops", &web.SecopsHandler{Store: ps, Templates: realTemplates(t)})
 	mux.Handle("GET /security", &web.SecurityHandler{Store: fixedSecurity{}, Templates: realTemplates(t)})
 	mux.Handle("GET /security/events/{id}", &web.SecurityEventDetail{Store: fixedSecurity{}, Templates: realTemplates(t)})
 	mux.Handle("GET /security/ip/{ip}", &web.SecurityIPHandler{Store: fixedSecurity{}, Templates: realTemplates(t)})
@@ -278,6 +279,11 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"cert_remove_staged_result.html", http.MethodPost, "/api/certs/remove", url.Values{"filename": {"palapacloud.id.pem"}, "scope": {"staged"}}, "Berhasil diterapkan."},
 		{"cert_install_result.html", http.MethodPost, "/api/certs/install", url.Values{"filename": {"palapacloud.id.pem"}}, "Berhasil diterapkan."},
 		{"queue.html", http.MethodGet, "/queue", nil, "belum dikonfigurasi"},
+		{"secops.html", http.MethodGet, "/secops", nil, "Aksi menunggu persetujuan"},
+		{"secops_pending_target", http.MethodGet, "/secops", nil, "9.9.9.9"},
+		{"secops_tabs_on_security", http.MethodGet, "/security", nil, `href="/secops"`},
+		{"secops_tabs_on_event", http.MethodGet, "/security/events/1", nil, `class="sec-tabs"`},
+		{"secops_tabs_on_incident", http.MethodGet, "/incidents/1", nil, `class="sec-tabs"`},
 		{"security.html", http.MethodGet, "/security", nil, "10.0.0.9"},
 		{"security_event.html", http.MethodGet, "/security/events/1", nil, "brute_force"},
 		{"security_ip.html", http.MethodGet, "/security/ip/10.0.0.9", nil, "10.0.0.9"},

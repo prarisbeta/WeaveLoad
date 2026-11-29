@@ -1,7 +1,6 @@
 package web
 
 import (
-	"html/template"
 	"net/http"
 	"strconv"
 
@@ -15,28 +14,6 @@ type AlertLister interface {
 	AckAlert(id int64, userEmail string) error
 }
 
-// AlertsHandler renders the /alerts page.
-type AlertsHandler struct {
-	Store     AlertLister
-	Templates *template.Template
-}
-
-func (h *AlertsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	alerts, err := h.Store.ListAlerts()
-	if err != nil {
-		http.Error(w, "failed to list alerts: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
-	renderTemplate(w, h.Templates, "alerts.html", struct {
-		Chrome
-		Alerts []store.Alert
-	}{
-		Chrome: NewChrome(r, "alerts"),
-		Alerts: alerts,
-	})
-}
-
 // AlertAckHandler acknowledges an alert (POST /api/alerts/{id}/ack).
 type AlertAckHandler struct {
 	Store AlertLister
@@ -45,7 +22,7 @@ type AlertAckHandler struct {
 
 func (h *AlertAckHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/alerts", http.StatusSeeOther)
+		http.Redirect(w, r, "/secops", http.StatusSeeOther)
 		return
 	}
 	idStr := r.PathValue("id")
@@ -69,5 +46,5 @@ func (h *AlertAckHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	http.Redirect(w, r, "/alerts", http.StatusSeeOther)
+	http.Redirect(w, r, "/secops", http.StatusSeeOther)
 }

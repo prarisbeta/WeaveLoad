@@ -1,6 +1,7 @@
 {{define "security_event.html"}}{{template "chrome_header" .}}{{template "security_event_content" .}}{{template "chrome_footer" .}}{{end}}
 
 {{define "security_event_content"}}
+{{template "flow_strip" .}}
 <h1>Kejadian Keamanan #{{.Event.ID}}</h1>
 <p class="hint"><a href="/security">&larr; Kembali ke daftar</a></p>
 
@@ -79,6 +80,7 @@
   {{end}}
   {{end}}
 
+  {{if .User.Role.Can "manage_incidents"}}
   <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border)">
     <div style="font-size:12.5px; font-weight:600; color:var(--ink-muted); margin-bottom:10px">Tindakan / Action:</div>
     <div style="display:flex; gap:8px; flex-wrap:wrap">
@@ -97,5 +99,6 @@
       </a>
     </div>
   </div>
+  {{end}}
 </div>
 {{end}}

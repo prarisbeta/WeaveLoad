@@ -1,0 +1,104 @@
+{{define "secops.html"}}{{template "chrome_header" .}}{{template "secops_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "secops_content"}}
+{{template "flow_strip" .}}
+<h1>Pusat Keamanan</h1>
+<p class="hint">Semua yang menunggu keputusan, paling mendesak di atas.</p>
+
+{{if eq .AttnTotal 0}}
+<div class="panel">
+  <div class="empty-state">
+    <h3>Tidak ada yang menunggu</h3>
+    <p class="muted">Tidak ada aksi policy yang perlu disetujui, peringatan aktif, atau insiden terbuka.</p>
+  </div>
+</div>
+{{end}}
+
+{{with .Attention.Pending}}
+<div class="panel">
+  <h3 class="attn-title">Aksi menunggu persetujuan <span class="badge badge-warn">{{len .}}</span></h3>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Waktu</th><th>Aksi</th><th>Target</th><th>Alasan</th><th></th></tr></thead>
+      <tbody>
+      {{range .}}
+      <tr>
+        <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+        <td><strong>{{.Type}}</strong></td>
+        <td>{{.Target}}</td>
+        <td>{{.Reason}}</td>
+        <td><a class="btn" href="/policy#pa-{{.ID}}">{{if $.CanDecide}}Tinjau{{else}}Lihat{{end}}</a>{{if not $.CanDecide}} <span class="muted">perlu Admin Keamanan untuk menyetujui</span>{{end}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
+
+{{with .Attention.Alerts}}
+<div class="panel">
+  <h3 class="attn-title">Peringatan aktif <span class="badge badge-warn">{{len .}}</span></h3>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Waktu</th><th>Tingkat</th><th>Subjek</th><th>Pesan</th><th>Terkait</th><th></th></tr></thead>
+      <tbody>
+      {{range .}}
+      <tr>
+        <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+        <td>
+          {{if eq .Severity "critical"}}<span class="badge badge-down">Kritis</span>
+          {{else if eq .Severity "high"}}<span class="badge badge-down">Tinggi</span>
+          {{else if eq .Severity "low"}}<span class="badge badge-nocheck">Rendah</span>
+          {{else}}<span class="badge badge-warn">Sedang</span>{{end}}
+        </td>
+        <td>{{ip .Subject}}</td>
+        <td>{{.Message}}</td>
+        <td>
+          {{if .EventID}}<a href="/security/events/{{.EventID}}">Kejadian #{{.EventID}}</a> {{end}}
+          {{if .PolicyActionID}}<a href="/policy#pa-{{.PolicyActionID}}">Policy #{{.PolicyActionID}}</a> {{end}}
+          {{if .IncidentID}}<a href="/incidents/{{.IncidentID}}">Insiden #{{.IncidentID}}</a>{{end}}
+        </td>
+        <td>
+          {{if $.CanAck}}
+          <form action="/api/alerts/{{.ID}}/ack" method="POST">
+            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+            <button type="submit">Tandai ditangani</button>
+          </form>
+          {{end}}
+        </td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
+
+{{with .Attention.Incidents}}
+<div class="panel">
+  <h3 class="attn-title">Insiden terbuka <span class="badge badge-warn">{{len .}}</span></h3>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Dibuka</th><th>Tingkat</th><th>Judul</th><th>Status</th><th>Pemilik</th></tr></thead>
+      <tbody>
+      {{range .}}
+      <tr>
+        <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+        <td>
+          {{if eq .Severity "critical"}}<span class="badge badge-down">Kritis</span>
+          {{else if eq .Severity "high"}}<span class="badge badge-down">Tinggi</span>
+          {{else if eq .Severity "low"}}<span class="badge badge-nocheck">Rendah</span>
+          {{else}}<span class="badge badge-warn">Sedang</span>{{end}}
+        </td>
+        <td><a href="/incidents/{{.ID}}">{{.Title}}</a></td>
+        <td>{{.Status}}</td>
+        <td>{{if .Owner}}{{.Owner}}{{else}}<span class="muted">belum ada</span>{{end}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+{{end}}
+{{end}}
