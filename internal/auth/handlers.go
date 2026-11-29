@@ -96,6 +96,8 @@ type PasswordLoginHandler struct {
 	Auth         UserAuthenticator
 	Templates    *template.Template
 	CookieSecure bool
+
+	tickets twoFactorTickets // password accepted, waiting for the 2FA code
 }
 
 func (h *PasswordLoginHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -117,6 +119,11 @@ func (h *PasswordLoginHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		lang = al[0:2]
 	}
 
+	if ticket := strings.TrimSpace(r.FormValue("ticket")); ticket != "" {
+		h.finishTwoFactor(w, r, lang, ticket, totpCode)
+		return
+	}
+
 	if username == "" || password == "" {
 		h.reject(w, r, http.StatusBadRequest, loginView{Error: "Username dan password wajib diisi", Language: lang})
 		return
@@ -135,32 +142,27 @@ func (h *PasswordLoginHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	}
 
 	if u.TOTPEnabled {
-		// The password is echoed back into the second-step form so the user
-		// does not retype it; it never leaves this response.
-		again := loginView{Language: lang, Username: username, Password: password, RequireTOTP: true}
 		if totpCode == "" {
-			// Not an error yet: ask for the code. Without templates there is
-			// no form to ask on, so the login must fail rather than continue.
+			// Not an error yet: ask for the code. The page carries a random
+			// ticket, never the password. Without templates there is no form to
+			// ask on, so the login must fail rather than continue.
 			if h.Templates == nil {
 				h.reject(w, r, http.StatusUnauthorized, loginView{Error: "Kode 2FA diperlukan", Language: lang})
 				return
 			}
+			ticket, err := h.tickets.issue(u, time.Now())
+			if err != nil {
+				log.Printf("issue 2FA ticket for %s: %v", username, err)
+				h.reject(w, r, http.StatusInternalServerError, loginView{Error: "Gagal memulai verifikasi 2FA", Language: lang})
+				return
+			}
 			w.WriteHeader(http.StatusOK)
-			_ = h.Templates.ExecuteTemplate(w, "login.html", again)
+			_ = h.Templates.ExecuteTemplate(w, "login.html", loginView{Language: lang, Username: username, Ticket: ticket, RequireTOTP: true})
 			return
 		}
-		valid := VerifyTOTPCode(u.TOTPSecret, totpCode, time.Now())
-		if !valid {
-			var recErr error
-			valid, recErr = h.Auth.VerifyAndUseRecoveryCode(u.ID, totpCode)
-			if recErr != nil {
-				log.Printf("verify recovery code error: %v", recErr)
-			}
-		}
-		if !valid {
+		if !h.codeValid(u, totpCode) {
 			log.Printf("2FA code verification failed for %s", username)
-			again.Error = "Kode 2FA / Pemulihan tidak valid"
-			h.reject(w, r, http.StatusUnauthorized, again)
+			h.reject(w, r, http.StatusUnauthorized, loginView{Language: lang, Username: username, RequireTOTP: true, Error: "Kode 2FA / Pemulihan tidak valid"})
 			return
 		}
 	}
@@ -176,10 +178,49 @@ func (h *PasswordLoginHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
-// loginView is the data login.html renders with.
+// codeValid accepts a current TOTP code or an unused recovery code.
+func (h *PasswordLoginHandler) codeValid(u store.User, code string) bool {
+	if VerifyTOTPCode(u.TOTPSecret, code, time.Now()) {
+		return true
+	}
+	ok, err := h.Auth.VerifyAndUseRecoveryCode(u.ID, code)
+	if err != nil {
+		log.Printf("verify recovery code error: %v", err)
+	}
+	return ok
+}
+
+// finishTwoFactor completes a login whose password was accepted in the first
+// step: the ticket stands in for the password.
+func (h *PasswordLoginHandler) finishTwoFactor(w http.ResponseWriter, r *http.Request, lang, ticket, code string) {
+	u, ok := h.tickets.lookup(ticket, time.Now())
+	if !ok {
+		h.reject(w, r, http.StatusUnauthorized, loginView{Error: "Sesi verifikasi 2FA berakhir, silakan masuk ulang", Language: lang})
+		return
+	}
+	if code == "" || !h.codeValid(u, code) {
+		h.tickets.fail(ticket)
+		log.Printf("2FA code verification failed for %s", u.Email)
+		h.reject(w, r, http.StatusUnauthorized, loginView{Language: lang, Username: u.Email, Ticket: ticket, RequireTOTP: true, Error: "Kode 2FA / Pemulihan tidak valid"})
+		return
+	}
+	h.tickets.drop(ticket)
+	sess, err := h.Auth.CreateSession(u.ID, SessionTTL)
+	if err != nil {
+		log.Printf("create session failed for %s: %v", u.Email, err)
+		http.Redirect(w, r, "/login?error=Gagal+membuat+sesi+login", http.StatusFound)
+		return
+	}
+	SetSessionCookie(w, sess, h.CookieSecure)
+	http.Redirect(w, r, "/", http.StatusFound)
+}
+
+// loginView is the data login.html renders with. Ticket is the random handle
+// of a password already accepted, sent with the 2FA code instead of the
+// password.
 type loginView struct {
-	Error, Language, Username, Password string
-	RequireTOTP                         bool
+	Error, Language, Username, Ticket string
+	RequireTOTP                       bool
 }
 
 // reject answers a failed login: the login page with the given status when

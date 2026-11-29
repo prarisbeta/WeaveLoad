@@ -62,7 +62,7 @@
     {{range .Entries}}
     <tr>
       <td>
-        <strong style="color:var(--text-bright); font-size:13px;">{{ip .Key}}</strong>
+        <strong style="color:var(--ink); font-size:13px;">{{ip .Key}}</strong>
       </td>
       {{if $hasValue}}
       <td>
@@ -70,7 +70,7 @@
         <form class="field-inline" hx-post="/api/acl/edit" hx-target="#acl-root" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' style="display:flex; align-items:center; gap:8px;">
           <input type="hidden" name="path" value="{{$path}}">
           <input type="hidden" name="key" value="{{.Key}}">
-          <span style="color:var(--text-muted); font-size:14px;">&rarr;</span>
+          <span style="color:var(--ink-muted); font-size:14px;">&rarr;</span>
           {{if $poolOptions}}
           <select name="value" aria-label="{{t $.Language "acl_col_target_pool"}} {{.Key}}" style="padding:4px 8px; font-size:12px;">
             {{$current := .Value}}
@@ -82,7 +82,7 @@
           <button type="submit" title="{{t $.Language "save"}}" style="padding:4px 10px; font-size:11px;">{{t $.Language "save"}}</button>
         </form>
         {{else}}
-        <span class="badge" style="background:rgba(255,255,255,0.05); color:var(--text-bright);">&rarr; {{.Value}}</span>
+        <span class="badge" style="background:rgba(255,255,255,0.05); color:var(--ink);">&rarr; {{.Value}}</span>
         {{end}}
       </td>
       {{end}}
@@ -99,7 +99,7 @@
 
   {{if $.User.Role.Can "runtime_control"}}
   <div style="margin-top:14px; padding:12px; background:rgba(255,255,255,0.02); border-radius:6px; border:1px solid var(--border);">
-    <strong style="font-size:12px; display:block; margin-bottom:8px; color:var(--text-bright);">+ {{t $.Language "acl_btn_entry"}}</strong>
+    <strong style="font-size:12px; display:block; margin-bottom:8px; color:var(--ink);">+ {{t $.Language "acl_btn_entry"}}</strong>
     <form class="member-form" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;" hx-post="/api/acl/add" hx-target="#acl-root" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}'>
       <input type="hidden" name="path" value="{{.Path}}">
       <div style="flex:1; min-width:200px;">

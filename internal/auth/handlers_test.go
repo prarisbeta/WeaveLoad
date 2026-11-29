@@ -188,3 +188,91 @@ func TestLoginHandler_TemplateFailureIs500NotATruncatedPage(t *testing.T) {
 		t.Errorf("status=%d body=%q, want 500 and no partial HTML", rec.Code, rec.Body.String())
 	}
 }
+
+// twoFactorFixture signs a TOTP user in up to the 2FA step and returns the
+// handler, the fake authenticator and the page the second step rendered.
+func twoFactorFixture(t *testing.T) (*PasswordLoginHandler, *fakeAuthenticator, string) {
+	t.Helper()
+	fa := &fakeAuthenticator{
+		user: store.User{ID: 7, Email: "konsolgw", Enabled: true, TOTPEnabled: true, TOTPSecret: "JBSWY3DPEHPK3PXP"},
+		sess: store.Session{ID: "sess-2fa"},
+	}
+	tpl := template.Must(template.New("login.html").Parse(`T={{.Ticket}}|U={{.Username}}|E={{.Error}}`))
+	h := &PasswordLoginHandler{Auth: fa, Templates: tpl}
+	rec := postLogin(h, "username=konsolgw&password=gwkonsol")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("first step status = %d, want 200 (the 2FA form)", rec.Code)
+	}
+	return h, fa, rec.Body.String()
+}
+
+func postLogin(h *PasswordLoginHandler, form string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/auth/login-password", strings.NewReader(form))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func ticketFrom(t *testing.T, page string) string {
+	t.Helper()
+	rest := strings.TrimPrefix(page, "T=")
+	ticket, _, ok := strings.Cut(rest, "|")
+	if !ok || ticket == "" {
+		t.Fatalf("no ticket in page %q", page)
+	}
+	return ticket
+}
+
+func TestPasswordLoginHandler_TwoFactorStepNeverEchoesThePassword(t *testing.T) {
+	_, _, page := twoFactorFixture(t)
+	if strings.Contains(page, "gwkonsol") {
+		t.Fatalf("the 2FA page contains the password: %q", page)
+	}
+	ticketFrom(t, page)
+}
+
+func TestPasswordLoginHandler_TicketPlusRecoveryCodeSignsIn(t *testing.T) {
+	h, fa, page := twoFactorFixture(t)
+	fa.recoveryOK = true
+	rec := postLogin(h, "ticket="+ticketFrom(t, page)+"&totp_code=RECOVERY1")
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/" {
+		t.Fatalf("status=%d location=%q, want 302 to /", rec.Code, rec.Header().Get("Location"))
+	}
+	var got bool
+	for _, c := range rec.Result().Cookies() {
+		got = got || (c.Name == SessionCookieName && c.Value == "sess-2fa")
+	}
+	if !got {
+		t.Fatalf("no session cookie: %v", rec.Result().Cookies())
+	}
+	// A ticket is single use.
+	again := postLogin(h, "ticket="+ticketFrom(t, page)+"&totp_code=RECOVERY1")
+	if again.Code != http.StatusUnauthorized || len(again.Result().Cookies()) != 0 {
+		t.Errorf("a used ticket must not sign in again: status=%d cookies=%v", again.Code, again.Result().Cookies())
+	}
+}
+
+func TestPasswordLoginHandler_UnknownTicketIsRejected(t *testing.T) {
+	h, fa, _ := twoFactorFixture(t)
+	fa.recoveryOK = true
+	rec := postLogin(h, "ticket=nope&totp_code=RECOVERY1")
+	if rec.Code != http.StatusUnauthorized || len(rec.Result().Cookies()) != 0 {
+		t.Errorf("status=%d cookies=%v, want 401 and no cookie", rec.Code, rec.Result().Cookies())
+	}
+}
+
+func TestPasswordLoginHandler_TicketDiesAfterTooManyWrongCodes(t *testing.T) {
+	h, fa, page := twoFactorFixture(t)
+	ticket := ticketFrom(t, page)
+	for i := 0; i < twoFactorMaxAttempts; i++ {
+		if rec := postLogin(h, "ticket="+ticket+"&totp_code=000000"); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("wrong code %d: status = %d, want 401", i, rec.Code)
+		}
+	}
+	fa.recoveryOK = true // even a good code is useless now
+	rec := postLogin(h, "ticket="+ticket+"&totp_code=RECOVERY1")
+	if rec.Code != http.StatusUnauthorized || len(rec.Result().Cookies()) != 0 {
+		t.Errorf("status=%d cookies=%v, want 401 and no cookie", rec.Code, rec.Result().Cookies())
+	}
+}

@@ -107,7 +107,7 @@
     </div>
 
     <div style="position:relative;">
-      <textarea id="mcp-snippet" readonly style="width:100%; height:130px; font-family:monospace; font-size:12px; background:rgba(0,0,0,0.25); color:var(--text-main); border:1px solid var(--border); border-radius:4px; padding:10px; resize:none;"></textarea>
+      <textarea id="mcp-snippet" readonly style="width:100%; height:130px; font-family:monospace; font-size:12px; background:rgba(0,0,0,0.25); color:var(--ink); border:1px solid var(--border); border-radius:4px; padding:10px; resize:none;"></textarea>
       <button type="button" class="btn primary" id="btn-copy-mcp" style="position:absolute; top:8px; right:8px; font-size:11px; padding:4px 10px;">
         {{t .Language "mcp_copy_btn"}}
       </button>
@@ -116,7 +116,7 @@
   </div>
 
   <details style="margin-top:12px; background:rgba(255,255,255,0.01); border:1px solid var(--border); border-radius:6px; padding:8px 12px;">
-    <summary style="font-size:12px; font-weight:600; cursor:pointer; color:var(--text-main);">{{t .Language "mcp_tools_summary"}}</summary>
+    <summary style="font-size:12px; font-weight:600; cursor:pointer; color:var(--ink);">{{t .Language "mcp_tools_summary"}}</summary>
     <div class="table-scroll" style="margin-top:8px;">
       <table style="font-size:12px;">
         <thead>
@@ -252,21 +252,21 @@
     <tr id="backup-row-{{.Name}}">
       <td>
         <div style="display:flex; align-items:center; gap:8px;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted);"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-          <span style="font-family:monospace; font-weight:600; font-size:13px; color:var(--text-main);">{{.Name}}</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ink-muted);"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+          <span style="font-family:monospace; font-weight:600; font-size:13px; color:var(--ink);">{{.Name}}</span>
         </div>
       </td>
       <td>
         <div style="display:flex; align-items:center; gap:6px;">
-          <span style="font-size:12px; color:var(--muted);">{{bytes .Size}}</span>
+          <span style="font-size:12px; color:var(--ink-muted);">{{bytes .Size}}</span>
           {{if .IsEncrypted}}
           <span class="badge" style="background:rgba(16,185,129,0.15); color:var(--ok); border:1px solid rgba(16,185,129,0.3); font-size:10px; padding:1px 6px; border-radius:4px;" title="Berkas terenkripsi AES-256-GCM di disk">🔒 AES-256</span>
           {{else}}
-          <span class="badge" style="background:rgba(255,255,255,0.05); color:var(--muted); font-size:10px; padding:1px 6px; border-radius:4px;">Plaintext</span>
+          <span class="badge" style="background:rgba(255,255,255,0.05); color:var(--ink-muted); font-size:10px; padding:1px 6px; border-radius:4px;">Plaintext</span>
           {{end}}
         </div>
       </td>
-      <td style="white-space:nowrap; font-size:13px; color:var(--text-main);">{{.ModTime.Format "2006-01-02 15:04:05 MST"}}</td>
+      <td style="white-space:nowrap; font-size:13px; color:var(--ink);">{{.ModTime.Format "2006-01-02 15:04:05 MST"}}</td>
       <td style="text-align:right; white-space:nowrap;">
         <div style="display:inline-flex; gap:6px; justify-content:flex-end;">
           <a href="/api/config/backup/download?name={{.Name}}" class="btn" download="{{.Name}}.cfg" title="Dekripsi dan unduh berkas konfigurasi" style="display:inline-flex; align-items:center; gap:4px; text-decoration:none; padding:4px 10px; font-size:12px;">

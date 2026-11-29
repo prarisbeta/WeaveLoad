@@ -46,12 +46,11 @@ p.sub { color: var(--ink-muted); font-size: 13px; margin: 0 0 20px; }
   <div class="brand-mark">G</div>
   <h1>{{t .Language "brand_name"}}</h1>
   <p class="sub">{{t .Language "login_sub"}}</p>
-  {{if .Error}}<p class="err">{{.Error}}</p>{{end}}
+  {{if .Error}}<p class="err" role="alert">{{.Error}}</p>{{end}}
 
   <form action="/auth/login-password" method="POST">
     {{if .RequireTOTP}}
-    <input type="hidden" name="username" value="{{.Username}}">
-    <input type="hidden" name="password" value="{{.Password}}">
+    <input type="hidden" name="ticket" value="{{.Ticket}}">
     <div class="field">
       <label for="totp_code">{{t .Language "totp_prompt"}}</label>
       <input type="text" id="totp_code" name="totp_code" placeholder="123456" required autofocus autocomplete="one-time-code" maxlength="8">

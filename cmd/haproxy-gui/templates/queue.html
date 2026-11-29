@@ -23,26 +23,21 @@
 </div>
 {{else}}
 
-<!-- KPI Metrics & Status Cards -->
-<div class="dashboard-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:16px; margin-bottom:20px;">
-  <div class="panel kpi-card" style="margin-bottom:0; background:rgba(15, 23, 42, 0.6); border-left:4px solid var(--accent);">
-    <div class="kpi-label" style="font-size:12px; color:var(--muted); margin-bottom:4px;">{{t .Language "queue_total_events"}}</div>
-    <div class="kpi-value" style="font-size:28px; font-weight:800; color:var(--text);" id="queue-depth-val">{{.Total}}</div>
-    <div style="font-size:11px; color:var(--muted); margin-top:4px;">{{t .Language "queue_showing_recent" .Shown}}</div>
+<div class="kpi-grid" style="margin-bottom:20px;">
+  <div class="kpi-card">
+    <span class="label">{{t .Language "queue_total_events"}}</span>
+    <span class="value" id="queue-depth-val">{{.Total}}</span>
+    <span class="label">{{t .Language "queue_showing_recent" .Shown}}</span>
   </div>
-
-  <div class="panel kpi-card" style="margin-bottom:0; background:rgba(15, 23, 42, 0.6); border-left:4px solid #34d399;">
-    <div class="kpi-label" style="font-size:12px; color:var(--muted); margin-bottom:4px;">{{t .Language "queue_vwr_status"}}</div>
-    <div class="kpi-value" style="font-size:18px; font-weight:700; color:#34d399; display:flex; align-items:center; gap:6px;">
-      <span style="width:10px; height:10px; border-radius:50%; background:#34d399; display:inline-block;"></span> {{t .Language "queue_vwr_active"}}
-    </div>
-    <div style="font-size:11px; color:var(--muted); margin-top:4px;">HTTP 429, muat ulang otomatis dengan jeda acak 5-30 dtk</div>
+  <div class="kpi-card">
+    <span class="label">{{t .Language "queue_vwr_status"}}</span>
+    <span class="value">{{t .Language "queue_vwr_active"}}</span>
+    <span class="label">{{t .Language "queue_vwr_note"}}</span>
   </div>
-
-  <div class="panel kpi-card" style="margin-bottom:0; background:rgba(15, 23, 42, 0.6); border-left:4px solid #818cf8;">
-    <div class="kpi-label" style="font-size:12px; color:var(--muted); margin-bottom:4px;">{{t .Language "queue_engine_storage"}}</div>
-    <div class="kpi-value" style="font-size:18px; font-weight:700; color:#818cf8;">Redis Queue</div>
-    <div style="font-size:11px; color:var(--muted); margin-top:4px;"><code>haproxy:ratelimit:events</code></div>
+  <div class="kpi-card">
+    <span class="label">{{t .Language "queue_engine_storage"}}</span>
+    <span class="value">{{t .Language "queue_engine_value"}}</span>
+    <span class="label"><code>haproxy:ratelimit:events</code></span>
   </div>
 </div>
 
@@ -68,7 +63,6 @@
 
   {{if not .Events}}
   <div class="empty-state">
-    <div style="font-size:36px; margin-bottom:10px;">🟢</div>
     <h3>{{t .Language "queue_clean_title"}}</h3>
     <p>{{t .Language "queue_clean_desc"}}</p>
   </div>
@@ -96,33 +90,33 @@
           </td>
           <td>
             {{if .Pool}}
-              <span class="badge badge-pool" style="background:rgba(56, 189, 248, 0.15); color:var(--accent);">{{.Pool}}</span>
+              <span class="badge">{{.Pool}}</span>
             {{else}}
               <span class="muted">-</span>
             {{end}}
           </td>
           <td>
             {{if .Status}}
-              <span class="badge badge-down" style="background:rgba(239, 68, 68, 0.15); color:#ef4444; border:1px solid rgba(239, 68, 68, 0.3);">
+              <span class="badge badge-down">
                 HTTP {{.Status}}
               </span>
             {{else}}
               <span class="muted">-</span>
             {{end}}
           </td>
-          <td style="font: 11px/1.4 ui-monospace, monospace; word-break: break-all; max-width:320px; color:var(--muted);">
+          <td style="font: 12px/1.4 ui-monospace, monospace; word-break: break-all; max-width:320px;">
             {{if .Raw}}{{.Raw}}{{else if .RawJSON}}{{.RawJSON}}{{else}}-{{end}}
           </td>
           <td style="text-align:right; white-space:nowrap;">
             {{if .ClientIP}}
             <div style="display:inline-flex; gap:6px;">
-              <button type="button" class="btn btn-release-ip" data-ip="{{ip .ClientIP}}" data-pool="{{.Pool}}" style="font-size:11px; padding:4px 8px;" title="Lepaskan batas laju IP ini dari stick-table HAProxy">
+              <button type="button" class="btn btn-release-ip" data-ip="{{ip .ClientIP}}" data-pool="{{.Pool}}">
                 {{t $.Language "queue_btn_release_ip"}}
               </button>
-              <button type="button" class="btn btn-whitelist-ip" data-ip="{{ip .ClientIP}}" style="font-size:11px; padding:4px 8px;" title="Bebaskan IP ini ke Allowlist">
+              <button type="button" class="btn btn-whitelist-ip" data-ip="{{ip .ClientIP}}">
                 {{t $.Language "queue_btn_whitelist"}}
               </button>
-              <button type="button" class="btn btn-forward-incident" data-ip="{{ip .ClientIP}}" data-pool="{{.Pool}}" style="font-size:11px; padding:4px 8px; color:#f59e0b;" title="Eskalasi ke Incident Management">
+              <button type="button" class="btn btn-forward-incident" data-ip="{{ip .ClientIP}}" data-pool="{{.Pool}}">
                 {{t $.Language "queue_btn_create_incident"}}
               </button>
             </div>
@@ -139,21 +133,21 @@
 </div>
 
 <!-- Virtual Waiting Room Live Preview Section -->
-<div class="panel" style="margin-top:24px; background:rgba(9, 13, 22, 0.85); border:1px solid var(--border);">
-  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+<details class="panel" style="margin-top:24px;">
+  <summary style="cursor:pointer; font-weight:600;">{{t .Language "queue_preview_title"}}</summary>
+  <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 0;">
     <div>
-      <h3 style="margin:0; font-size:16px;">{{t .Language "queue_preview_title"}}</h3>
-      <span class="muted" style="font-size:12px;">{{t .Language "queue_preview_desc"}}</span>
+      <span class="muted" style="font-size:13px;">{{t .Language "queue_preview_desc"}}</span>
     </div>
     <a href="/config/error-pages?code=429" class="btn" style="font-size:12px; padding:6px 12px;">
       {{t .Language "queue_edit_template_btn"}}
     </a>
   </div>
 
-  <div style="border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#000;">
+  <div style="border-radius:10px; overflow:hidden; border:1px solid var(--border); background:var(--surface);">
     <iframe src="/queue/waiting-room" style="width:100%; height:450px; border:none;" sandbox="allow-scripts allow-same-origin"></iframe>
   </div>
-</div>
+</details>
 {{end}}
 {{end}}
 

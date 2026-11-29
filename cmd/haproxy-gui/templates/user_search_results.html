@@ -19,10 +19,8 @@
       <form class="field-inline" hx-post="/api/users/create" hx-target="#users-panel" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}'>
         <input type="hidden" name="email" value="{{.Email}}">
         <input type="hidden" name="name" value="{{.Name}}">
-        <select name="role" aria-label="Peran untuk {{.Email}}" title="Pengamat: hanya melihat. Operator: bisa menyalakan/mematikan server. Administrator: bisa mengubah semua pengaturan.">
-          <option value="viewer">Pengamat</option>
-          <option value="operator">Operator</option>
-          <option value="admin">Administrator</option>
+        <select name="role" aria-label="Peran untuk {{.Email}}" title="Mulai dari Pengamat (hanya melihat). Peran lain memberi hak mengubah server, keamanan, atau semua pengaturan.">
+          {{template "role_options" "viewer"}}
         </select>
         <button type="submit" class="primary">Tambah</button>
       </form>
