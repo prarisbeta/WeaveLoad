@@ -234,6 +234,37 @@ func TestDelMapEntry_ErrorReplyBecomesGoError(t *testing.T) {
 	}
 }
 
+func TestACLEntry_SendsAclCommandsNotMapCommands(t *testing.T) {
+	var got []string
+	c := New(fakeSocket(t, func(cmd string) string {
+		got = append(got, cmd)
+		return ""
+	}))
+	const f = "/etc/haproxy/maps/blocklist_ip.lst"
+	if err := c.AddACLEntry(f, "1.2.3.4"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.DelACLEntry(f, "1.2.3.4"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"add acl " + f + " 1.2.3.4", "del acl " + f + " 1.2.3.4"}
+	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("commands = %q, want %q", got, want)
+	}
+}
+
+func TestACLEntry_RejectsBadArguments(t *testing.T) {
+	c := New(fakeSocket(t, func(string) string { return "" }))
+	for _, v := range []string{"", "a b", "a\nb"} {
+		if err := c.AddACLEntry("/etc/x.lst", v); err == nil {
+			t.Errorf("AddACLEntry value %q accepted", v)
+		}
+	}
+	if err := c.DelACLEntry("relative.lst", "1.2.3.4"); err == nil {
+		t.Error("relative path accepted")
+	}
+}
+
 // errorsAs avoids importing "errors" just for one helper in tests.
 func errorsAs(err error, target **ErrInvalidName) bool {
 	e, ok := err.(*ErrInvalidName)

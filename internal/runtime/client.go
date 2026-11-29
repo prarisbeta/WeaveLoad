@@ -166,6 +166,38 @@ func (c *Client) DelMapEntry(mapFile, key string) error {
 	return wrapIfError(out, err)
 }
 
+// AddACLEntry adds one value to an ACL pattern file (a list used with
+// `-f file`, no values). HAProxy keeps these apart from maps: `add map` on
+// such a file fails with "Unknown map identifier". Callers must also append to
+// the file so the entry survives a reload.
+func (c *Client) AddACLEntry(aclFile, value string) error {
+	if err := checkACLArgs(aclFile, value); err != nil {
+		return err
+	}
+	out, err := c.run(fmt.Sprintf("add acl %s %s", aclFile, value))
+	return wrapIfError(out, err)
+}
+
+// DelACLEntry removes one value from an ACL pattern file at runtime. Callers
+// must also rewrite the file so the removal survives a reload.
+func (c *Client) DelACLEntry(aclFile, value string) error {
+	if err := checkACLArgs(aclFile, value); err != nil {
+		return err
+	}
+	out, err := c.run(fmt.Sprintf("del acl %s %s", aclFile, value))
+	return wrapIfError(out, err)
+}
+
+func checkACLArgs(aclFile, value string) error {
+	if strings.ContainsAny(aclFile, "\n\r") || !strings.HasPrefix(aclFile, "/") {
+		return fmt.Errorf("invalid acl file path: %q", aclFile)
+	}
+	if value == "" || strings.ContainsAny(value, "\n\r \t") {
+		return fmt.Errorf("acl value must be non-empty and contain no whitespace")
+	}
+	return nil
+}
+
 // ClearTable clears entries from a stick table. If key is provided, only that key
 // is removed; otherwise the entire table is cleared.
 func (c *Client) ClearTable(tableName, key string) error {

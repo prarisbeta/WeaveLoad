@@ -10,10 +10,11 @@ import (
 	"haproxy-gui/internal/runtime"
 )
 
-// MapRuntime is the part of *runtime.Client that edits HAProxy maps.
-type MapRuntime interface {
-	AddMapEntry(mapFile, key, value string) error
-	DelMapEntry(mapFile, key string) error
+// ACLRuntime is the part of *runtime.Client that edits HAProxy ACL pattern
+// files such as the blocklist (not maps: those use other runtime commands).
+type ACLRuntime interface {
+	AddACLEntry(aclFile, value string) error
+	DelACLEntry(aclFile, value string) error
 }
 
 // ServerRuntime is the part of *runtime.Client that changes server state.
@@ -24,13 +25,13 @@ type ServerRuntime interface {
 // HAProxyExecutor performs actions through the runtime socket, and for IP
 // blocks also keeps the blocklist file in step so a block survives a reload.
 type HAProxyExecutor struct {
-	Maps          MapRuntime
+	ACL           ACLRuntime
 	Servers       ServerRuntime
 	BlocklistPath string
 }
 
 func (x *HAProxyExecutor) BlockIP(ip string) error {
-	if err := x.Maps.AddMapEntry(x.BlocklistPath, ip, "1"); err != nil {
+	if err := x.ACL.AddACLEntry(x.BlocklistPath, ip); err != nil {
 		return fmt.Errorf("runtime add: %w", err)
 	}
 	lines, err := readLines(x.BlocklistPath)
@@ -46,8 +47,13 @@ func (x *HAProxyExecutor) BlockIP(ip string) error {
 }
 
 func (x *HAProxyExecutor) UnblockIP(ip string) error {
-	if err := x.Maps.DelMapEntry(x.BlocklistPath, ip); err != nil && !entryMissing(err) {
-		return fmt.Errorf("runtime delete: %w", err)
+	// A target may be stored as an IPv4-mapped address ("::ffff:1.2.3.4") while
+	// the file and HAProxy hold the plain form; remove both spellings.
+	plain := strings.TrimPrefix(ip, "::ffff:")
+	for _, v := range uniqueStrings(ip, plain) {
+		if err := x.ACL.DelACLEntry(x.BlocklistPath, v); err != nil && !entryMissing(err) {
+			return fmt.Errorf("runtime delete: %w", err)
+		}
 	}
 	lines, err := readLines(x.BlocklistPath)
 	if err != nil {
@@ -55,7 +61,7 @@ func (x *HAProxyExecutor) UnblockIP(ip string) error {
 	}
 	kept := make([]string, 0, len(lines))
 	for _, l := range lines {
-		if strings.TrimSpace(l) != ip {
+		if t := strings.TrimSpace(l); t != ip && t != plain {
 			kept = append(kept, l)
 		}
 	}
@@ -71,6 +77,13 @@ func (x *HAProxyExecutor) Drain(backend, server string) error {
 
 func (x *HAProxyExecutor) Undrain(backend, server string) error {
 	return x.Servers.SetServerState(backend, server, runtime.StateReady)
+}
+
+func uniqueStrings(a, b string) []string {
+	if a == b {
+		return []string{a}
+	}
+	return []string{a, b}
 }
 
 func entryMissing(err error) bool {

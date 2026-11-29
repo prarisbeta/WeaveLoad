@@ -285,8 +285,8 @@ func TestExpireRetriesWhenUndoFails(t *testing.T) {
 
 type fakeMaps struct{ added, deleted []string }
 
-func (f *fakeMaps) AddMapEntry(_, k, _ string) error { f.added = append(f.added, k); return nil }
-func (f *fakeMaps) DelMapEntry(_, k string) error {
+func (f *fakeMaps) AddACLEntry(_, k string) error { f.added = append(f.added, k); return nil }
+func (f *fakeMaps) DelACLEntry(_, k string) error {
 	f.deleted = append(f.deleted, k)
 	return errors.New("entry not found")
 }
@@ -301,7 +301,7 @@ func (f *fakeServers) SetServerState(_, _ string, s runtime.ServerState) error {
 func TestHAProxyExecutorKeepsBlocklistFileInStep(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "maps", "blocklist_ip.lst")
 	maps, srv := &fakeMaps{}, &fakeServers{}
-	x := &HAProxyExecutor{Maps: maps, Servers: srv, BlocklistPath: path}
+	x := &HAProxyExecutor{ACL: maps, Servers: srv, BlocklistPath: path}
 
 	for _, ip := range []string{"1.2.3.4", "1.2.3.4", "5.6.7.8"} { // second one is a repeat
 		if err := x.BlockIP(ip); err != nil {

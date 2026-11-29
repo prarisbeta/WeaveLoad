@@ -61,6 +61,9 @@ func (f *fakeMaps) DelMapEntry(m, k string) error {
 	return nil
 }
 
+func (f *fakeMaps) AddACLEntry(m, k string) error { return f.AddMapEntry(m, k, "1") }
+func (f *fakeMaps) DelACLEntry(m, k string) error { return f.DelMapEntry(m, k) }
+
 type domainEnv struct {
 	svc               *PoolService
 	cs                *fakeConfigStore

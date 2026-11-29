@@ -320,7 +320,7 @@ func run() error {
 
 	policyEngine := &policy.Engine{
 		Repo:  s,
-		Exec:  &policy.HAProxyExecutor{Maps: rt, Servers: rt, BlocklistPath: blocklistPath},
+		Exec:  &policy.HAProxyExecutor{ACL: rt, Servers: rt, BlocklistPath: blocklistPath},
 		Audit: s,
 	}
 

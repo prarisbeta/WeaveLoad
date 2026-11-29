@@ -20,6 +20,9 @@ type MapRuntime interface {
 	AddMapEntry(mapFile, key, value string) error
 	SetMapEntry(mapFile, key, value string) error
 	DelMapEntry(mapFile, key string) error
+	// ACL pattern files (HasValue=false) use different runtime commands.
+	AddACLEntry(aclFile, value string) error
+	DelACLEntry(aclFile, value string) error
 }
 
 // MapFile describes one managed map/ACL list file this app knows how to
@@ -192,11 +195,13 @@ func (h *AclAddHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFromContext(r.Context())
 	target := path + ":" + key
 
-	runtimeValue := value
-	if !mf.HasValue {
-		runtimeValue = "1" // ACL-style lists have no value; HAProxy's runtime API still wants one.
+	var addErr error
+	if mf.HasValue {
+		addErr = h.AclHandler.Runtime.AddMapEntry(path, key, value)
+	} else {
+		addErr = h.AclHandler.Runtime.AddACLEntry(path, key)
 	}
-	if err := h.AclHandler.Runtime.AddMapEntry(path, key, runtimeValue); err != nil {
+	if err := addErr; err != nil {
 		_ = h.AclHandler.Audit.Record(store.AuditEntry{
 			UserEmail: u.Email, RemoteIP: clientIP(r),
 			Action: "acl.add", Target: target, Detail: "runtime add failed: " + err.Error(),
@@ -374,7 +379,13 @@ func (h *AclDeleteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFromContext(r.Context())
 	target := path + ":" + key
 
-	if err := h.AclHandler.Runtime.DelMapEntry(path, key); err != nil {
+	var delErr error
+	if mf.HasValue {
+		delErr = h.AclHandler.Runtime.DelMapEntry(path, key)
+	} else {
+		delErr = h.AclHandler.Runtime.DelACLEntry(path, key)
+	}
+	if err := delErr; err != nil {
 		_ = h.AclHandler.Audit.Record(store.AuditEntry{
 			UserEmail: u.Email, RemoteIP: clientIP(r),
 			Action: "acl.delete", Target: target, Detail: "runtime delete failed: " + err.Error(),

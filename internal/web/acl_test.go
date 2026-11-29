@@ -49,6 +49,16 @@ func (f *fakeMapRuntime) DelMapEntry(mapFile, key string) error {
 	return nil
 }
 
+// ACL files are recorded like map files with the value "1", so tests can tell
+// the call happened without a separate bookkeeping field.
+func (f *fakeMapRuntime) AddACLEntry(file, value string) error {
+	return f.AddMapEntry(file, value, "1")
+}
+
+func (f *fakeMapRuntime) DelACLEntry(file, value string) error {
+	return f.DelMapEntry(file, value)
+}
+
 func aclTemplates(t *testing.T) *template.Template {
 	return mustParse(t, `{{define "acl.html"}}{{range .Files}}{{.Label}}:{{range .Entries}}{{.Key}}={{.Value}} {{end}}pools=[{{range .PoolOptions}}{{.}},{{end}}]{{end}}{{end}}`)
 }
