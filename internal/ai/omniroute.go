@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -75,7 +76,7 @@ func (p *OmniRouteProvider) Analyze(ctx context.Context, systemPrompt, userPromp
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("omniroute returned status %d", resp.StatusCode)
+		return "", fmt.Errorf("omniroute returned status %d%s", resp.StatusCode, upstreamMessage(resp.Body))
 	}
 
 	var res struct {
@@ -92,4 +93,32 @@ func (p *OmniRouteProvider) Analyze(ctx context.Context, systemPrompt, userPromp
 		return "", fmt.Errorf("empty response content")
 	}
 	return res.Choices[0].Message.Content, nil
+}
+
+// upstreamMessage extracts the human-readable reason from an OpenAI-style
+// error body ({"error":{"message":"..."}}), so "status 402" can say why (no
+// credit, quota used up, unknown model). Empty when the body has no message.
+// The body is read to at most 4 KiB and the message is cut to 300 characters.
+func upstreamMessage(body io.Reader) string {
+	raw, err := io.ReadAll(io.LimitReader(body, 4096))
+	if err != nil {
+		return ""
+	}
+	var e struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	msg := ""
+	if json.Unmarshal(raw, &e) == nil {
+		msg = e.Error.Message
+	}
+	msg = strings.TrimSpace(msg)
+	if msg == "" {
+		return ""
+	}
+	if r := []rune(msg); len(r) > 300 {
+		msg = string(r[:300]) + "…"
+	}
+	return ": " + msg
 }

@@ -78,3 +78,15 @@ func TestOmniRouteProvider_ErrorDoesNotLeakTokenInURL(t *testing.T) {
 		t.Errorf("error leaks the token: %v", err)
 	}
 }
+
+func TestOmniRouteProvider_ErrorCarriesUpstreamReason(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusPaymentRequired)
+		_, _ = w.Write([]byte(`{"error":{"message":"quota exhausted for model x"}}`))
+	}))
+	defer srv.Close()
+	_, err := (&OmniRouteProvider{BaseURL: srv.URL}).Analyze(context.Background(), "s", "u")
+	if err == nil || !strings.Contains(err.Error(), "402") || !strings.Contains(err.Error(), "quota exhausted for model x") {
+		t.Errorf("err = %v, want status and upstream reason", err)
+	}
+}
