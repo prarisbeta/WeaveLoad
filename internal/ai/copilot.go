@@ -123,7 +123,7 @@ func Ask(ctx context.Context, p Provider, tb Toolbox, question string) (Answer, 
 }
 
 // ErrNoProvider means no AI provider is configured.
-var ErrNoProvider = errors.New("provider AI belum dikonfigurasi (set KONSOLGW_GEMINI_API_KEY atau KONSOLGW_ANTHROPIC_API_KEY)")
+var ErrNoProvider = errors.New("provider AI belum dikonfigurasi (set KONSOLGW_OMNIROUTE_URL, KONSOLGW_GEMINI_API_KEY atau KONSOLGW_ANTHROPIC_API_KEY)")
 
 func describeTools(tools []Tool) string {
 	var b strings.Builder

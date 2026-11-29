@@ -89,7 +89,7 @@ func chain(h http.Handler, mw ...func(http.Handler) http.Handler) http.Handler {
 func buildRoutes(d routeDeps) http.Handler {
 	mux := http.NewServeMux()
 
-	// nil unless KONSOLGW_GEMINI_API_KEY or KONSOLGW_ANTHROPIC_API_KEY is set;
+	// nil unless KONSOLGW_OMNIROUTE_URL, KONSOLGW_GEMINI_API_KEY or KONSOLGW_ANTHROPIC_API_KEY is set;
 	// the AI handlers then answer from the offline MockProvider.
 	aiProvider := ai.FromEnv(os.Getenv)
 	if !d.gate.Allows("copilot") {

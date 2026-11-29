@@ -10,7 +10,7 @@
   <strong>Fitur ini belum aktif: provider AI belum diatur.</strong>
   <ol>
     <li>Buka file <code>/etc/haproxy-gui/env</code> di server.</li>
-    <li>Isi salah satu: <code>KONSOLGW_GEMINI_API_KEY</code> atau <code>KONSOLGW_ANTHROPIC_API_KEY</code>.</li>
+    <li>Isi salah satu: <code>KONSOLGW_OMNIROUTE_URL</code> (dan <code>KONSOLGW_OMNIROUTE_API_KEY</code>), <code>KONSOLGW_GEMINI_API_KEY</code>, atau <code>KONSOLGW_ANTHROPIC_API_KEY</code>.</li>
     <li>Restart layanan: <code>sudo systemctl restart haproxy-gui</code>.</li>
   </ol>
   <p class="hint" style="margin:10px 0 0;">Ringkasan insiden dikirim ke penyedia AI tanpa password/token, tetapi alamat IP klien ikut terkirim.</p>

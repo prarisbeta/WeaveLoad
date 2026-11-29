@@ -1,0 +1,66 @@
+package ai
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestOmniRouteProvider_SendsOpenAIRequestAndReadsReply(t *testing.T) {
+	var gotAuth, gotPath string
+	var body map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth, gotPath = r.Header.Get("Authorization"), r.URL.Path
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"risk\":\"LOW\"}"}}]}`))
+	}))
+	defer srv.Close()
+
+	p := &OmniRouteProvider{BaseURL: srv.URL + "/v1/", APIKey: "sk-test", Model: "combo-1"}
+	got, err := p.Analyze(context.Background(), "sys", "usr")
+	if err != nil || got != `{"risk":"LOW"}` {
+		t.Fatalf("Analyze = %q, %v", got, err)
+	}
+	if gotPath != "/v1/chat/completions" || gotAuth != "Bearer sk-test" || body["model"] != "combo-1" {
+		t.Errorf("path=%q auth=%q body=%v", gotPath, gotAuth, body)
+	}
+}
+
+func TestOmniRouteProvider_NoKeyNoHeaderAndErrors(t *testing.T) {
+	var gotAuth string
+	status := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"choices":[]}`))
+	}))
+	defer srv.Close()
+	p := &OmniRouteProvider{BaseURL: srv.URL}
+	if _, err := p.Analyze(context.Background(), "s", "u"); err == nil {
+		t.Error("empty choices must be an error")
+	}
+	if gotAuth != "" {
+		t.Errorf("Authorization = %q, want none without a key", gotAuth)
+	}
+	status = http.StatusUnauthorized
+	if _, err := p.Analyze(context.Background(), "s", "u"); err == nil {
+		t.Error("non-200 must be an error")
+	}
+	if _, err := (&OmniRouteProvider{}).Analyze(context.Background(), "s", "u"); err == nil {
+		t.Error("missing BaseURL must be an error")
+	}
+}
+
+func TestFromEnv_OmniRouteWinsWhenURLSet(t *testing.T) {
+	m := map[string]string{"KONSOLGW_OMNIROUTE_URL": "http://gw:20128/v1", "KONSOLGW_GEMINI_API_KEY": "g"}
+	p := FromEnv(func(k string) string { return m[k] })
+	c, ok := p.(*CachedProvider)
+	if !ok {
+		t.Fatalf("provider = %T", p)
+	}
+	if _, ok := c.Inner.(*OmniRouteProvider); !ok {
+		t.Errorf("inner = %T, want OmniRoute", c.Inner)
+	}
+}
