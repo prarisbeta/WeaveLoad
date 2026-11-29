@@ -97,8 +97,8 @@ func (c Config) HAProxySnippet() string {
 type InstallState struct {
 	Backend     bool `json:"backend"`       // a backend that points at the agent
 	Filter      bool `json:"filter"`        // a "filter spoe" using coraza.cfg
-	Blocking    bool `json:"blocking"`      // an uncommented deny on txn.coraza.action
-	DenyOnError bool `json:"deny_on_error"` // a deny on txn.coraza.error: the fail-closed trap
+	Blocking    bool `json:"blocking"`      // an uncommented deny on txn.waf.action
+	DenyOnError bool `json:"deny_on_error"` // a deny on txn.waf.error: the fail-closed trap
 }
 
 // Installed inspects haproxy.cfg text. It only reads; comment lines are

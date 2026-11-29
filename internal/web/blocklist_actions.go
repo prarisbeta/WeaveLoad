@@ -44,6 +44,26 @@ func (h *BlocklistEnforce) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	redirectPolicy(w, r, "Penegakan blokir aktif di: "+strings.Join(changed, ", ")+". IP di daftar blokir kini langsung dijawab 403.")
 }
 
+// wafState says what the WAF really does at HAProxy: "" when the config
+// cannot be read, "off" when it is not connected (nothing is inspected),
+// "detect" when it only logs, "block" when HAProxy refuses what it flags.
+func wafState(cfg ConfigStore) string {
+	if cfg == nil {
+		return ""
+	}
+	content, err := cfg.Active()
+	if err != nil {
+		return ""
+	}
+	switch {
+	case !haproxycfg.WAFConnected(content):
+		return "off"
+	case haproxycfg.WAFBlocking(content):
+		return "block"
+	}
+	return "detect"
+}
+
 // blocklistGaps returns the frontends that exist but do not carry the
 // blocklist rule. Empty when the config cannot be read, so the page shows no
 // warning it cannot back up.

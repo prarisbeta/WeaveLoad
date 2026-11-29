@@ -192,6 +192,7 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Gaps       []string
 		CanConfig  bool
 		KillSwitch bool
+		WAFState   string
 	}{
 		Chrome:     NewChrome(r, "secops"),
 		Attention:  a,
@@ -205,5 +206,6 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Gaps:       gaps,
 		CanConfig:  u.Role.Can(store.CapManageConfig),
 		KillSwitch: h.Policy != nil && h.Policy.Config().KillSwitch,
+		WAFState:   wafState(h.Config),
 	})
 }

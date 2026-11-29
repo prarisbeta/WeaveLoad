@@ -6,6 +6,12 @@
 <p class="hint">Semua yang menunggu keputusan, paling mendesak di atas.</p>
 {{if .Notice}}<div class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="{{if failed .Notice}}alert{{else}}status{{end}}"><strong>{{.Notice}}</strong></div>{{end}}
 
+{{if eq .WAFState "detect"}}
+<div class="panel notice-bad" role="alert"><strong>WAF hanya mencatat: serangan dikenali tetapi tidak dihentikan.</strong> <a href="/waf">Atur mode WAF</a></div>
+{{else if eq .WAFState "off"}}
+<div class="panel notice-bad" role="alert"><strong>WAF belum tersambung ke HAProxy: permintaan tidak diperiksa.</strong> <a href="/waf">Sambungkan WAF</a></div>
+{{end}}
+
 <nav class="sub-tabs" aria-label="Perhatian" role="tablist">
   <a role="tab" class="sub-tab{{if eq .Tab "pending"}} current{{end}}" aria-selected="{{if eq .Tab "pending"}}true{{else}}false{{end}}" href="/secops?tab=pending">Aksi menunggu persetujuan <span class="badge badge-warn">{{len .Attention.Pending}}</span></a>
   <a role="tab" class="sub-tab{{if eq .Tab "alerts"}} current{{end}}" aria-selected="{{if eq .Tab "alerts"}}true{{else}}false{{end}}" href="/secops?tab=alerts">Peringatan aktif <span class="badge badge-warn">{{len .Attention.Alerts}}</span></a>
