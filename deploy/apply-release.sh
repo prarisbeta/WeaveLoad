@@ -82,7 +82,7 @@ done
 [ $ok -eq 1 ] || { journalctl -u haproxy-gui -n 25 --no-pager >&2; fail "GET /login did not return 200 (last code: ${code:-none})"; }
 echo "PASS  GET /login -> 200"
 systemctl is-active --quiet haproxy-gui && echo "PASS  service active" || fail "service not active"
-for p in /traffic /alerts /certs; do
+for p in /traffic /secops /certs; do
   c=$(curl -s -o /dev/null -w '%{http_code}' "http://$listen$p" || true)
   { [ "$c" = 302 ] || [ "$c" = 303 ] || [ "$c" = 401 ]; } && echo "PASS  GET $p -> $c (requires login)" || fail "GET $p returned $c, expected a login redirect"
 done
