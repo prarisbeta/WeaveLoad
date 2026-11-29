@@ -49,6 +49,9 @@ for h in apply restart install-cert remove-cert waf; do
   install -o root -g root -m 750 "$HERE/haproxy-gui-$h.sh" "/usr/local/sbin/haproxy-gui-$h" || fail "install helper $h"
 done
 install -o root -g root -m 440 "$HERE/sudoers.haproxy-gui" /etc/sudoers.d/haproxy-gui || fail "install sudoers"
+# Keep servers switched off from the GUI across a plain "systemctl restart
+# haproxy", a reboot or a crash (dump on stop + every 30 seconds).
+bash "$HERE/install-server-state.sh" || fail "install the server-state persistence"
 # A release that carries the WAF agent installs it once (detection only, not
 # connected to HAProxy until the WAF page does that).
 if [ -f "$REL/bin/waf-agent" ] && [ ! -x /usr/local/bin/waf-agent ]; then
@@ -85,6 +88,9 @@ for p in /traffic /alerts /certs; do
 done
 sudo -u haproxy-gui sudo -n -l 2>/dev/null | grep -q haproxy-gui-install-cert && echo "PASS  sudoers lets the service run the cert helper" || fail "sudoers rule for install-cert not effective"
 sudo -u haproxy-gui sudo -n -l 2>/dev/null | grep -q haproxy-gui-waf && echo "PASS  sudoers lets the service run the WAF helper" || fail "sudoers rule for the WAF helper not effective"
+systemctl is-active --quiet haproxy-gui-save-state.timer && echo "PASS  server-state timer active" || fail "server-state timer not active"
+/usr/local/sbin/haproxy-gui-save-state && [ -s /var/lib/haproxy-gui-state/server-state ] && echo "PASS  server state saved to /var/lib/haproxy-gui-state/server-state" || echo "WARN  no server state file yet (HAProxy socket missing or nc not installed)" >&2
+grep -qE '^[[:space:]]*server-state-file[[:space:]]' /etc/haproxy/haproxy.cfg && grep -qE '^[[:space:]]*load-server-state-from-file[[:space:]]+global' /etc/haproxy/haproxy.cfg && echo "PASS  haproxy.cfg loads the saved server state" || echo "WARN  haproxy.cfg lacks server-state-file / load-server-state-from-file: servers switched off will come back after a restart. Fix: GUI Pools page > repair button" >&2
 /usr/sbin/haproxy -c -q -f /etc/haproxy/haproxy.cfg && echo "PASS  haproxy -c" || fail "haproxy config check failed"
 if journalctl -u haproxy-gui --since "-2min" --no-pager 2>/dev/null | grep -qiE 'panic|fatal'; then
   journalctl -u haproxy-gui --since "-2min" --no-pager | grep -iE 'panic|fatal' | head -5 >&2

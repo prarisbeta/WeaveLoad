@@ -28,6 +28,10 @@ FILES=(
   /usr/local/sbin/haproxy-gui-install-cert
   /usr/local/sbin/haproxy-gui-remove-cert
   /usr/local/sbin/haproxy-gui-waf
+  /usr/local/sbin/haproxy-gui-save-state
+  /etc/systemd/system/haproxy.service.d/gui-server-state.conf
+  /etc/systemd/system/haproxy-gui-save-state.service
+  /etc/systemd/system/haproxy-gui-save-state.timer
   /usr/local/sbin/haproxy-gui-snapshot
   /etc/sudoers.d/haproxy-gui
   /etc/systemd/system/haproxy-gui.service
