@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -62,5 +63,18 @@ func TestFromEnv_OmniRouteWinsWhenURLSet(t *testing.T) {
 	}
 	if _, ok := c.Inner.(*OmniRouteProvider); !ok {
 		t.Errorf("inner = %T, want OmniRoute", c.Inner)
+	}
+}
+
+func TestOmniRouteProvider_ErrorDoesNotLeakTokenInURL(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	base := srv.URL + "/api/v1/vscode/sk-secret-token"
+	srv.Close() // connection refused: the transport error would normally quote the URL
+	_, err := (&OmniRouteProvider{BaseURL: base}).Analyze(context.Background(), "s", "u")
+	if err == nil {
+		t.Fatal("want a connection error")
+	}
+	if strings.Contains(err.Error(), "sk-secret-token") {
+		t.Errorf("error leaks the token: %v", err)
 	}
 }

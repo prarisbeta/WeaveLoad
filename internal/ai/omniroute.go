@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -15,8 +17,10 @@ const defaultOmniRouteModel = "auto"
 // OmniRouteProvider talks to an OmniRoute gateway, which speaks the OpenAI
 // chat-completions protocol and routes the request to whichever model or
 // account is configured behind it. BaseURL is the gateway's /v1 root, for
-// example http://192.168.200.55:20128/v1. The key, when the gateway wants one,
-// travels in the Authorization header and never in the URL.
+// example http://192.168.200.55:20128/v1, or an alias URL with the token in
+// the path, https://host/api/v1/vscode/<token> (the "VS Code" compatibility URL
+// OmniRoute shows). APIKey is optional; when set it goes in the Authorization
+// header.
 type OmniRouteProvider struct {
 	BaseURL string
 	APIKey  string
@@ -61,6 +65,12 @@ func (p *OmniRouteProvider) Analyze(ctx context.Context, systemPrompt, userPromp
 	}
 	resp, err := hc.Do(req)
 	if err != nil {
+		// The URL may carry the alias token in its path ("/vscode/<token>/"), and
+		// *url.Error prints the whole URL. Keep only the underlying cause.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
 		return "", fmt.Errorf("http request: %w", err)
 	}
 	defer resp.Body.Close()
