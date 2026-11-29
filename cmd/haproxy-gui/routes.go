@@ -272,7 +272,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("GET /traffic", chain(&web.TrafficHandler{LogPath: d.cfg.LogPath, Templates: d.templates}, requireAuth))
 	// Alerts live on the Perhatian tab of the Pusat Keamanan; the old page
 	// name keeps working for bookmarks and notification links.
-	mux.Handle("GET /secops", chain(&web.SecopsHandler{Store: d.store, Templates: d.templates, LogPath: d.cfg.LogPath}, requireAuth, requireViewSecurity))
+	mux.Handle("GET /secops", chain(&web.SecopsHandler{Store: d.store, Templates: d.templates, LogPath: d.cfg.LogPath, Config: pools.Config}, requireAuth, requireViewSecurity))
 	mux.Handle("GET /alerts", http.RedirectHandler("/secops", http.StatusMovedPermanently))
 	mux.Handle("POST /api/alerts/{id}/ack", chain(&web.AlertAckHandler{Store: d.store, Audit: d.store}, requireAuth, requireManageIncidents, auth.RequireCSRF))
 
@@ -311,6 +311,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	if d.wafClient != nil {
 		wafActions.WAF = d.wafClient
 	}
+	mux.Handle("POST /api/blocklist/enforce", chain(&web.BlocklistEnforce{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/waf/connect", chain(&web.WAFConnect{WAFActions: wafActions}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/waf/disconnect", chain(&web.WAFDisconnect{WAFActions: wafActions}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/waf/mode", chain(&web.WAFMode{WAFActions: wafActions}, requireAuth, requireManageConfig, auth.RequireCSRF))

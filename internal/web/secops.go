@@ -30,6 +30,9 @@ type SecopsHandler struct {
 	// LogPath is the HAProxy access log. When set, the blocked-IP tab counts
 	// how often each blocked IP was refused in the last 24 hours.
 	LogPath string
+	// Config, when set, lets the blocked-IP tab warn that the blocklist rule is
+	// missing from a public frontend.
+	Config ConfigStore
 }
 
 // blockedRow is one line of the blocked-IP tab: the block plus the proof from
@@ -168,8 +171,10 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	tab := pickTab(r.URL.Query().Get("tab"), a)
 	var blocked []blockedRow
 	logOK := false
+	var gaps []string
 	if tab == "blocked" { // the log scan only runs when someone looks at this tab
 		blocked, logOK = blockedRows(a.Blocked, h.LogPath, time.Now())
+		gaps = blocklistGaps(h.Config)
 	}
 	renderTemplate(w, h.Templates, "secops.html", struct {
 		Chrome
@@ -181,6 +186,8 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Blocked   []blockedRow
 		LogOK     bool
 		Notice    string
+		Gaps      []string
+		CanConfig bool
 	}{
 		Chrome:    NewChrome(r, "secops"),
 		Attention: a,
@@ -191,5 +198,7 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Blocked:   blocked,
 		LogOK:     logOK,
 		Notice:    takeFlash(w, r),
+		Gaps:      gaps,
+		CanConfig: u.Role.Can(store.CapManageConfig),
 	})
 }
