@@ -4,7 +4,7 @@
 {{template "flow_strip" .}}
 <h1>Pusat Keamanan</h1>
 <p class="hint">Semua yang menunggu keputusan, paling mendesak di atas.</p>
-{{if .Notice}}<div class="panel notice-ok" role="status"><strong>{{.Notice}}</strong></div>{{end}}
+{{if .Notice}}<div class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="{{if failed .Notice}}alert{{else}}status{{end}}"><strong>{{.Notice}}</strong></div>{{end}}
 
 <nav class="sub-tabs" aria-label="Perhatian" role="tablist">
   <a role="tab" class="sub-tab{{if eq .Tab "pending"}} current{{end}}" aria-selected="{{if eq .Tab "pending"}}true{{else}}false{{end}}" href="/secops?tab=pending">Aksi menunggu persetujuan <span class="badge badge-warn">{{len .Attention.Pending}}</span></a>

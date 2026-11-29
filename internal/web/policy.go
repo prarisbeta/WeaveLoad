@@ -111,6 +111,9 @@ func (h *PolicyDecisionAction) ServeHTTP(w http.ResponseWriter, r *http.Request)
 	}
 	if err != nil {
 		notice = "Gagal: " + err.Error()
+		if err.Error() == "kill switch is on" {
+			notice = "Gagal: kill switch sedang aktif, jadi tidak ada aksi yang dijalankan. Matikan kill switch di halaman Policy bila aksi ini memang perlu dijalankan."
+		}
 	}
 	redirectPolicy(w, r, notice)
 }

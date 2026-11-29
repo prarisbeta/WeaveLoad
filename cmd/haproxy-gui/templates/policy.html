@@ -5,7 +5,7 @@
 <h1>Policy Engine</h1>
 <p class="hint">Gerbang tunggal untuk aksi ke HAProxy. Setiap aksi tercatat, dibatasi per jam, dan berbatas waktu (TTL).</p>
 
-{{if .Notice}}<div class="panel notice-ok"><strong>{{.Notice}}</strong></div>{{end}}
+{{if .Notice}}<div class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="{{if failed .Notice}}alert{{else}}status{{end}}"><strong>{{.Notice}}</strong></div>{{end}}
 
 <div class="panel">
   <h3>Menunggu persetujuan</h3>

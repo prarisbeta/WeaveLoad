@@ -21,6 +21,9 @@ func TemplateFuncs() template.FuncMap {
 		// ip writes an IPv4-mapped address ("::ffff:1.2.3.4", kept as stored
 		// for exact-key operations like reverting a block) as plain IPv4.
 		"ip": haproxylog.CanonicalIP,
+		// failed tells a one-shot notice that reports an error ("Gagal: ...")
+		// from a success message, so the page can colour it red, not green.
+		"failed": func(s string) bool { return strings.HasPrefix(s, "Gagal") },
 	}
 }
 
