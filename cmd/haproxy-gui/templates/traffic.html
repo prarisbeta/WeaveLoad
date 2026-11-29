@@ -4,7 +4,7 @@
 <h1>{{t .Language "nav_traffic"}}</h1>
 <p class="hint">Analisis tren lalu lintas data, grafik performa, dan statistik sumber utama.</p>
 
-<div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 20px;">
+<div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 20px;">
   <div class="kpi-card">
     <span class="label">Total Permintaan (Sampel Log)</span>
     <span class="value">{{.Summary.TotalRequests}}</span>
@@ -19,12 +19,12 @@
   </div>
 </div>
 
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 24px;">
   <div>{{.ChartReqSVG}}</div>
   <div>{{.ChartErrSVG}}</div>
 </div>
 
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
   <div class="panel">
     <h3>IP Asal Terbanyak</h3>
     {{if not .Summary.TopSources}}
@@ -54,7 +54,7 @@
   </div>
 </div>
 
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px;">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 16px;">
   <div class="panel">
     <h3>Host Domain Terbanyak</h3>
     {{if not .Summary.TopHosts}}

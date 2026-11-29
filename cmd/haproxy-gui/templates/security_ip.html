@@ -4,6 +4,12 @@
 {{template "flow_strip" .}}
 <h1>Profil Risiko: {{ip .IP}}</h1>
 <p class="hint"><a href="/security">&larr; Kembali ke daftar</a></p>
+{{if .User.Role.Can "runtime_control"}}
+<form method="POST" action="/api/policy/propose" data-confirm="Usulkan memblokir {{ip .IP}}? Usulan menunggu keputusan di Pusat Keamanan, belum ada yang diblokir.">
+  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="ip" value="{{ip .IP}}"><input type="hidden" name="return" value="/secops?tab=pending">
+  <button type="submit">Usulkan blokir IP ini</button>
+</form>
+{{end}}
 
 <div class="panel" style="margin-bottom:16px">
   {{if .Risk.IP}}

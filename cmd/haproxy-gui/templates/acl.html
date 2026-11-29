@@ -79,7 +79,7 @@
           {{else}}
           <input type="text" name="value" value="{{.Value}}" aria-label="{{t $.Language "acl_col_target_pool"}} {{.Key}}" required style="padding:4px 8px; font-size:12px;">
           {{end}}
-          <button type="submit" title="{{t $.Language "save"}}" style="padding:4px 10px; font-size:11px;">{{t $.Language "save"}}</button>
+          <button type="submit" title="{{t $.Language "save"}}" style="padding:4px 10px; font-size:12px;">{{t $.Language "save"}}</button>
         </form>
         {{else}}
         <span class="badge" style="background:rgba(255,255,255,0.05); color:var(--ink);">&rarr; {{.Value}}</span>
@@ -88,7 +88,7 @@
       {{end}}
       <td style="text-align:right;">
         {{if $canOperate}}
-        <button class="danger" hx-post="/api/acl/delete" hx-target="#acl-root" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' hx-confirm="{{t $.Language "delete"}} &quot;{{.Key}}&quot;?" hx-vals='{"path":"{{$path}}","key":"{{.Key}}"}' style="padding:4px 10px; font-size:11px;">{{t $.Language "delete"}}</button>
+        <button class="danger" hx-post="/api/acl/delete" hx-target="#acl-root" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' hx-confirm="{{t $.Language "delete"}} &quot;{{.Key}}&quot;?" hx-vals='{"path":"{{$path}}","key":"{{.Key}}"}' style="padding:4px 10px; font-size:12px;">{{t $.Language "delete"}}</button>
         {{end}}
       </td>
     </tr>

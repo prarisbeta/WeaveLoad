@@ -34,9 +34,9 @@
       {{if $.CanRuntime}}
       <td>
         <div style="display:flex; gap:6px; flex-wrap:wrap">
-          <button type="button" class="btn" style="padding:4px 8px; font-size:12px" hx-post="/api/nodes/action" hx-vals='{"host":"{{.Host}}","action":"ready"}' hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' hx-confirm="{{t $.Language "btn_activate"}} {{.Host}}?">{{t $.Language "nodes_btn_activate_all"}}</button>
-          <button type="button" class="btn" style="padding:4px 8px; font-size:12px" hx-post="/api/nodes/action" hx-vals='{"host":"{{.Host}}","action":"drain"}' hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' hx-confirm="{{t $.Language "btn_drain"}} {{.Host}}?">{{t $.Language "nodes_btn_drain_all"}}</button>
-          <button type="button" class="btn danger" style="padding:4px 8px; font-size:12px" hx-post="/api/nodes/action" hx-vals='{"host":"{{.Host}}","action":"maint"}' hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' hx-confirm="{{t $.Language "btn_disable"}} {{.Host}}?">{{t $.Language "nodes_btn_maint_all"}}</button>
+          <button type="button" class="btn" style="padding:4px 8px; font-size:12px" hx-post="/api/nodes/action" hx-vals='{"host":"{{.Host}}","action":"ready"}' hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' hx-confirm="{{printf (t $.Language "nodes_confirm_activate") .Host .Total}}">{{t $.Language "nodes_btn_activate_all"}}</button>
+          <button type="button" class="btn" style="padding:4px 8px; font-size:12px" hx-post="/api/nodes/action" hx-vals='{"host":"{{.Host}}","action":"drain"}' hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' hx-confirm="{{printf (t $.Language "nodes_confirm_drain") .Host .Total}}">{{t $.Language "nodes_btn_drain_all"}}</button>
+          <button type="button" class="btn danger" style="padding:4px 8px; font-size:12px" hx-post="/api/nodes/action" hx-vals='{"host":"{{.Host}}","action":"maint"}' hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' hx-confirm="{{printf (t $.Language "nodes_confirm_maint") .Host .Total}}">{{t $.Language "nodes_btn_maint_all"}}</button>
         </div>
       </td>
       {{end}}

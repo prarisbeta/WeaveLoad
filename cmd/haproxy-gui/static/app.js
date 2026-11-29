@@ -198,6 +198,15 @@
     }
   });
 
+  // Preset cards are divs with role=button: Enter and Space pick them too.
+  document.addEventListener("keydown", function (evt) {
+    if (evt.key !== "Enter" && evt.key !== " ") return;
+    var card = evt.target && evt.target.closest ? evt.target.closest(".preset-card[data-profile]") : null;
+    if (!card || evt.target !== card) return;
+    evt.preventDefault();
+    selectProfile(card.getAttribute("data-profile"));
+  });
+
   document.addEventListener("submit", function (evt) {
     var form = evt.target;
     if (!form) return;

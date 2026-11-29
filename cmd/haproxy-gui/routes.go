@@ -330,6 +330,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	for _, verb := range []string{"approve", "reject", "revert"} {
 		mux.Handle("POST /api/policy/{id}/"+verb, chain(&web.PolicyDecisionAction{Engine: d.policy, Verb: verb}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
 	}
+	mux.Handle("POST /api/policy/propose", chain(&web.PolicyProposeAction{Engine: d.policy}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
 	mux.Handle("POST /api/policy/bulk", chain(&web.PolicyBulkAction{Engine: d.policy}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
 	mux.Handle("POST /api/policy/kill-switch", chain(&web.PolicyKillSwitchAction{Engine: d.policy}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
 	mux.Handle("POST /api/policy/config", chain(&web.PolicyConfigAction{Engine: d.policy}, requireAuth, requireManageSettings, auth.RequireCSRF))

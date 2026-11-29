@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -131,6 +132,37 @@ func (h *PolicyDecisionAction) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		if err.Error() == "kill switch is on" {
 			notice = "Gagal: kill switch sedang aktif, jadi tidak ada aksi yang dijalankan. Matikan kill switch di halaman Policy bila aksi ini memang perlu dijalankan."
 		}
+	}
+	redirectPolicy(w, r, notice)
+}
+
+// PolicyProposeAction handles POST /api/policy/propose: a person asks the
+// engine to block one IP from a page that shows it (the IP risk profile). The
+// request is capped at "propose", so it only ever lands in the Pusat Keamanan
+// queue, never runs by itself.
+type PolicyProposeAction struct{ Engine PolicyEngine }
+
+func (h *PolicyProposeAction) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid form body", http.StatusBadRequest)
+		return
+	}
+	ip := strings.TrimSpace(r.PostFormValue("ip"))
+	if _, err := netip.ParseAddr(ip); err != nil {
+		http.Error(w, "invalid ip", http.StatusBadRequest)
+		return
+	}
+	u, _ := auth.UserFromContext(r.Context())
+	_, d, err := h.Engine.Submit(policy.Action{
+		Type: policy.BlockIP, Target: ip, Reason: "diusulkan manual dari profil risiko",
+		Source: "ui:" + u.Email, MaxMode: policy.ModePropose,
+	})
+	notice := "Usulan blokir " + ip + " dibuat. Putuskan di Pusat Keamanan."
+	switch {
+	case err != nil:
+		notice = "Gagal: " + err.Error()
+	case !d.Allowed:
+		notice = "Gagal: " + strings.Join(d.Reasons, "; ")
 	}
 	redirectPolicy(w, r, notice)
 }

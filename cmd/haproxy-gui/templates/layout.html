@@ -43,7 +43,7 @@
   <a class="sec-tab{{if eq .Active "incidents"}} current{{end}}" href="/incidents"{{if eq .Active "incidents"}} aria-current="page"{{end}}>Insiden</a>
   <a class="sec-tab{{if eq .Active "policy"}} current{{end}}" href="/policy"{{if eq .Active "policy"}} aria-current="page"{{end}}>Policy</a>
   <a class="sec-tab{{if eq .Active "waf"}} current{{end}}" href="/waf"{{if eq .Active "waf"}} aria-current="page"{{end}}>WAF</a>
-  {{if .User.Role.Can "view_audit"}}<a class="sec-tab{{if eq .Active "audit"}} current{{end}}" href="/audit"{{if eq .Active "audit"}} aria-current="page"{{end}}>Riwayat</a>{{end}}
+  {{if .User.Role.Can "view_audit"}}<a class="sec-tab{{if eq .Active "audit"}} current{{end}}" href="/audit"{{if eq .Active "audit"}} aria-current="page"{{end}}>Jejak Audit</a>{{end}}
 </nav>
 {{end}}
 
