@@ -56,12 +56,13 @@
       {{if $isSelf}}
       {{if eq .Role "super_admin"}}{{t $.Language "role_super_admin"}}{{else if eq .Role "platform_admin"}}{{t $.Language "role_platform_admin"}}{{else if eq .Role "noc_operator"}}{{t $.Language "role_noc_operator"}}{{else if eq .Role "soc_analyst"}}{{t $.Language "role_soc_analyst"}}{{else if eq .Role "sre"}}{{t $.Language "role_sre"}}{{else if eq .Role "security_admin"}}{{t $.Language "role_security_admin"}}{{else if eq .Role "auditor"}}{{t $.Language "role_auditor"}}{{else}}{{t $.Language "role_viewer"}}{{end}}
       {{else}}
-      <form class="field-inline" hx-post="/api/users/update" hx-target="#users-panel" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}'>
+      <form class="field-inline" hx-post="/api/users/update" hx-target="#users-panel" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' hx-confirm="Ubah peran {{.Email}}? Hak aksesnya berubah segera.">
         <input type="hidden" name="user_id" value="{{.ID}}">
         <input type="hidden" name="action" value="set_role">
         <select name="role" aria-label="{{t $.Language "role"}} {{.Email}}">
           {{template "role_options" .Role}}
         </select>
+        <button type="submit">Simpan</button>
       </form>
       {{end}}
     </td>

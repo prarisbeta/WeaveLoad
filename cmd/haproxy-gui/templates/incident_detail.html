@@ -95,7 +95,7 @@
             <td><a href="/policy#pa-{{.ID}}">#{{.ID}}</a></td>
             <td><code>{{.Type}}</code></td>
             <td><strong>{{ip .Target}}</strong></td>
-            <td><span class="badge{{if eq .Status "executed"}} badge-down{{else if eq .Status "pending"}} badge-maint{{end}}">{{.Status}}</span></td>
+            <td><span class="badge{{if eq .Status "executed"}} badge-up{{else if eq .Status "pending"}} badge-maint{{else if eq .Status "failed"}} badge-down{{end}}">{{.Status}}</span></td>
             <td class="muted">{{.Source}}</td>
             <td><span style="font-size:12px; color:var(--ink-muted);">{{.CreatedAt.Format "02 Jan 15:04"}}</span></td>
           </tr>

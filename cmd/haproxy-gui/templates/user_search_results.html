@@ -16,7 +16,7 @@
     <td>{{.Email}}</td>
     <td class="muted">{{.Department}}{{if .Position}} ({{.Position}}){{end}}</td>
     <td>
-      <form class="field-inline" hx-post="/api/users/create" hx-target="#users-panel" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}'>
+      <form class="add-inline" hx-post="/api/users/create" hx-target="#users-panel" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}'>
         <input type="hidden" name="email" value="{{.Email}}">
         <input type="hidden" name="name" value="{{.Name}}">
         <select name="role" aria-label="Peran untuk {{.Email}}" title="Mulai dari Pengamat (hanya melihat). Peran lain memberi hak mengubah server, keamanan, atau semua pengaturan.">

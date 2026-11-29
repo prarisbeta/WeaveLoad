@@ -22,7 +22,7 @@
         {{else}}<span class="badge badge-up">{{t $.Language "certs_status_valid"}}</span>{{end}}
       </td>
       {{if $.CanUpload}}<td>
-        <button type="button" hx-post="/api/certs/remove" hx-vals='{"filename":"{{.FileName}}","scope":"live"}' hx-target="#remove-out" hx-confirm="{{t $.Language "certs_remove_confirm_live"}}" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}'>{{t $.Language "certs_remove_btn"}}</button>
+        <button type="button" class="danger" hx-post="/api/certs/remove" hx-vals='{"filename":"{{.FileName}}","scope":"live"}' hx-target="#remove-out" hx-confirm="{{t $.Language "certs_remove_confirm_live"}}" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}'>{{t $.Language "certs_remove_btn"}}</button>
       </td>{{end}}
     </tr>
     {{end}}

@@ -83,7 +83,7 @@
 {{define "pool_detail_content"}}
 <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; flex-wrap:wrap; gap:12px;">
   <div>
-    <p class="muted" style="margin-bottom:6px"><a href="/pools">&larr; {{t .Language "pools_back_all"}}</a></p>
+    <p class="muted" style="margin-bottom:6px"><a href="/pools">{{t .Language "pools_back_all"}}</a></p>
     <h1>
       {{.Pool.Name}}
       {{template "pool_status_badge" .Pool.LiveStatus}}
@@ -570,7 +570,6 @@
   <pre>{{.Validation.Output}}</pre>
   {{end}}
 </div>
-<div id="pool-result-new"></div>
 <div id="pool-result-new"></div>
 {{end}}
 

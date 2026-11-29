@@ -74,7 +74,7 @@
     <button type="submit" class="primary" style="margin-top:8px">Terapkan</button>
   </form>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-    <button hx-post="/api/waf/restart" hx-target="#waf-result" hx-swap="innerHTML" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}'>Jalankan ulang agen</button>
+    <button hx-post="/api/waf/restart" hx-target="#waf-result" hx-swap="innerHTML" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Jalankan ulang agen firewall web? Pemeriksaan terhenti sebentar, trafik tetap lewat.">Jalankan ulang agen</button>
     <button class="danger" hx-post="/api/waf/disconnect" hx-target="#waf-result" hx-swap="innerHTML" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Lepas firewall web? Pengunjung tidak lagi diperiksa.">Lepas firewall web</button>
   </div>
   {{else}}<p class="muted">Hanya admin yang dapat mengubah pengaturan ini.</p>{{end}}

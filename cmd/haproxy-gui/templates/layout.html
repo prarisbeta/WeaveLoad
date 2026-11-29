@@ -298,7 +298,7 @@ textarea { width: 100%; min-height: 58vh; height: auto; font: 13px/1.5 ui-monosp
 .empty-state h3 { color: var(--ink); margin-bottom: 6px; }
 
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.field-inline { display: inline-flex; align-items: center; gap: 6px; }
+.field-inline, .add-inline { display: inline-flex; align-items: center; gap: 6px; }
 
 .chart-row { display: flex; align-items: center; gap: 12px; margin-bottom: 9px; }
 .chart-row:last-child { margin-bottom: 0; }
@@ -523,7 +523,7 @@ code { font: 12.5px ui-monospace, "SFMono-Regular", Menlo, monospace; background
       </div>
       <form class="language-form" method="post" action="/api/profile/language" style="padding: 0 8px 6px;">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <select name="language" onchange="this.form.submit()" style="padding: 4px; font-size: 11px; width: 100%; cursor: pointer; background:var(--surface); color:var(--ink); border:1px solid var(--border); border-radius:var(--radius-control);">
+        <select name="language" style="padding: 4px; font-size: 12px; width: 100%; cursor: pointer; background:var(--surface); color:var(--ink); border:1px solid var(--border); border-radius:var(--radius-control);">
           <option value="id" {{if eq .Language "id"}}selected{{end}}>ID (Bahasa Indonesia)</option>
           <option value="en" {{if eq .Language "en"}}selected{{end}}>EN (English)</option>
           <option value="zh" {{if eq .Language "zh"}}selected{{end}}>ZH (中文 / Chinese)</option>

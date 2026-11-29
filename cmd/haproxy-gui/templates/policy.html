@@ -47,7 +47,7 @@
       </p>
     </div>
     {{if .CanDecide}}
-    <form method="POST" action="/api/policy/kill-switch">
+    <form method="POST" action="/api/policy/kill-switch"{{if not .Config.KillSwitch}} data-confirm="Hentikan semua aksi otomatis? Usulan baru ditolak dan usulan yang menunggu tidak bisa disetujui sampai kill switch dimatikan lagi."{{end}}>
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <input type="hidden" name="on" value="{{if .Config.KillSwitch}}0{{else}}1{{end}}">
       <button type="submit" class="{{if .Config.KillSwitch}}primary{{else}}danger{{end}}">{{if .Config.KillSwitch}}Matikan kill switch{{else}}Aktifkan kill switch{{end}}</button>
@@ -74,7 +74,7 @@
         {{else if eq .Status "failed"}}<span class="badge badge-down">failed</span>
         {{else}}<span class="badge badge-nocheck">{{.Status}}</span>{{end}}
       </td>
-      <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "15:04:05"}}{{else}}-{{end}}</td>
+      <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02 15:04"}}{{else}}-{{end}}</td>
       <td>{{if .DecidedBy}}{{.DecidedBy}}{{else}}{{.Source}}{{end}}</td>
       <td>{{.Result}}</td>
       <td style="white-space:nowrap">{{template "policy_links" .}}</td>

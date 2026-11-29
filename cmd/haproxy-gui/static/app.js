@@ -163,15 +163,6 @@
       if (target.form) target.form.submit();
     }
 
-    // Role selector auto-submit in user management
-    if (target.matches && target.matches("form.field-inline select[name='role']")) {
-      if (target.form && typeof target.form.requestSubmit === "function") {
-        target.form.requestSubmit();
-      } else if (target.form) {
-        target.form.submit();
-      }
-    }
-
     // Pool Mode selector toggle
     if (target.id === "mode_select") {
       updateModeUI();
