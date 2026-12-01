@@ -30,7 +30,7 @@ var ruleLabels = map[string]string{
 	"sensitive_probe": "Probing file sensitif", "http_abuse": "Penyalahgunaan HTTP",
 	"backend_abuse": "Gangguan ke server", "rate_limited": "Kena batas laju",
 	"threat_intel": "Ada di daftar ancaman", "known_bad_ip": "IP bereputasi buruk",
-	"traffic_anomaly": "Trafik tidak biasa", "waf_block": "Diblokir WAF",
+	"traffic_anomaly": "Trafik tidak biasa", "waf_block": "Skor WAF melewati batas",
 }
 
 var riskLabels = map[string]string{"high_risk": "Risiko tinggi", "suspicious": "Mencurigakan", "watch": "Dipantau", "normal": "Normal"}

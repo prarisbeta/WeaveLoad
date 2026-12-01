@@ -106,13 +106,13 @@ func TestAsk_RecommendationsAreBoundedAndCleaned(t *testing.T) {
 	}
 }
 
-func TestAsk_RecoversFromOneBadReplyButNotTwo(t *testing.T) {
+func TestAsk_RecoversFromTwoBadRepliesButNotThree(t *testing.T) {
 	good := `{"final":{"answer":"ok"}}`
-	if _, err := Ask(context.Background(), &scriptedProvider{replies: []string{"I think the answer is...", good}}, &fakeToolbox{}, "q"); err != nil {
-		t.Errorf("one malformed reply should be retried: %v", err)
+	if _, err := Ask(context.Background(), &scriptedProvider{replies: []string{"I think the answer is...", "nope", good}}, &fakeToolbox{}, "q"); err != nil {
+		t.Errorf("two malformed replies should be retried: %v", err)
 	}
-	if _, err := Ask(context.Background(), &scriptedProvider{replies: []string{"nope", "still nope", good}}, &fakeToolbox{}, "q"); err == nil {
-		t.Error("two malformed replies must fail")
+	if _, err := Ask(context.Background(), &scriptedProvider{replies: []string{"nope", "still nope", "again", good}}, &fakeToolbox{}, "q"); err == nil {
+		t.Error("three malformed replies must fail")
 	}
 }
 

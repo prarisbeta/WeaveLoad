@@ -45,7 +45,7 @@ func (p *OmniRouteProvider) Analyze(ctx context.Context, systemPrompt, userPromp
 			{"role": "user", "content": userPrompt},
 		},
 		"temperature": 0.1,
-		"max_tokens":  1024,
+		"max_tokens":  2048, // "auto" may route to a reasoning model whose thinking eats the budget and cuts the JSON
 	}
 	b, err := json.Marshal(payload)
 	if err != nil {

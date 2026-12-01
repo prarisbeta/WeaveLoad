@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 )
 
@@ -96,7 +97,10 @@ func Ask(ctx context.Context, p Provider, tb Toolbox, question string) (Answer, 
 		}
 		if err := json.Unmarshal([]byte(ExtractJSON(raw)), &reply); err != nil || (reply.Tool == "" && reply.Final == nil) {
 			badReplies++
-			if badReplies > 1 {
+			// The start of the reply is enough to tell prose from truncated
+			// JSON when reading the service log.
+			log.Printf("ai ask: reply %d not valid JSON (len %d): %.160q", badReplies, len(raw), raw)
+			if badReplies > 2 {
 				return Answer{}, errors.New("model tidak membalas dalam format JSON yang diminta")
 			}
 			transcript.WriteString("\nSistem: balasan sebelumnya bukan JSON valid. Balas dengan satu objek JSON sesuai aturan.\n")

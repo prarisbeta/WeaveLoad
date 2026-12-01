@@ -64,6 +64,9 @@ func TestExtractJSON(t *testing.T) {
 		"```json\n{\"a\":1}\n```":    `{"a":1}`,
 		"here: {\"a\":{\"b\":2}} ok": `{"a":{"b":2}}`,
 		"no object":                  "no object",
+		// two objects: only the first is the reply
+		`{"tool":"a"} lalu {"tool":"b"}`: `{"tool":"a"}`,
+		`Baik. {"final":{"answer":"x"}} Semoga membantu.`: `{"final":{"answer":"x"}}`,
 	} {
 		if got := ExtractJSON(in); got != want {
 			t.Errorf("ExtractJSON(%q) = %q, want %q", in, got, want)

@@ -96,5 +96,12 @@ func ExtractJSON(text string) string {
 	if i < 0 || j <= i {
 		return text
 	}
+	// Models often add prose, a second object or a code fence around the JSON.
+	// Take the first complete object; "first { to last }" would span them all
+	// and fail to parse.
+	var first json.RawMessage
+	if err := json.NewDecoder(strings.NewReader(text[i:])).Decode(&first); err == nil {
+		return string(first)
+	}
 	return text[i : j+1]
 }
