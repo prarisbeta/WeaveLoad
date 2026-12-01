@@ -54,6 +54,36 @@ func TestOmniRouteProvider_NoKeyNoHeaderAndErrors(t *testing.T) {
 	}
 }
 
+func TestOmniRouteProvider_RetriesEmptyContent(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls < 3 { // a reasoning model answered only in "reasoning"
+			_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"","reasoning":"thinking..."}}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"final\":{\"answer\":\"ok\"}}"}}]}`))
+	}))
+	defer srv.Close()
+	got, err := (&OmniRouteProvider{BaseURL: srv.URL}).Analyze(context.Background(), "s", "u")
+	if err != nil || calls != 3 || !strings.Contains(got, `"answer":"ok"`) {
+		t.Fatalf("got %q, %v after %d calls; want success on the 3rd try", got, err, calls)
+	}
+
+	calls = 100 // never succeeds: gives up after the attempt limit
+	always := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":""}}]}`))
+	}))
+	defer always.Close()
+	if _, err := (&OmniRouteProvider{BaseURL: always.URL}).Analyze(context.Background(), "s", "u"); err == nil {
+		t.Error("persistently empty content must be an error")
+	}
+	if calls != 100+emptyContentAttempts {
+		t.Errorf("made %d attempts, want %d", calls-100, emptyContentAttempts)
+	}
+}
+
 func TestFromEnv_OmniRouteWinsWhenURLSet(t *testing.T) {
 	m := map[string]string{"KONSOLGW_OMNIROUTE_URL": "http://gw:20128/v1", "KONSOLGW_GEMINI_API_KEY": "g"}
 	p := FromEnv(func(k string) string { return m[k] })

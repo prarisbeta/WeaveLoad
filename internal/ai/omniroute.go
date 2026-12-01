@@ -29,7 +29,26 @@ type OmniRouteProvider struct {
 	Client  *http.Client
 }
 
+// errEmptyContent marks a 200 reply with no text in message.content. Routes
+// such as openrouter/auto sometimes pick a reasoning model that leaves content
+// empty and writes only to a "reasoning" field; another try usually lands on a
+// different model.
+var errEmptyContent = fmt.Errorf("empty response content")
+
+const emptyContentAttempts = 3
+
 func (p *OmniRouteProvider) Analyze(ctx context.Context, systemPrompt, userPrompt string) (string, error) {
+	var err error
+	for i := 0; i < emptyContentAttempts; i++ {
+		var out string
+		if out, err = p.analyzeOnce(ctx, systemPrompt, userPrompt); err == nil || err != errEmptyContent {
+			return out, err
+		}
+	}
+	return "", err
+}
+
+func (p *OmniRouteProvider) analyzeOnce(ctx context.Context, systemPrompt, userPrompt string) (string, error) {
 	base := strings.TrimRight(strings.TrimSpace(p.BaseURL), "/")
 	if base == "" {
 		return "", fmt.Errorf("alamat OmniRoute belum dikonfigurasi")
@@ -90,7 +109,7 @@ func (p *OmniRouteProvider) Analyze(ctx context.Context, systemPrompt, userPromp
 		return "", fmt.Errorf("decode response: %w", err)
 	}
 	if len(res.Choices) == 0 || strings.TrimSpace(res.Choices[0].Message.Content) == "" {
-		return "", fmt.Errorf("empty response content")
+		return "", errEmptyContent
 	}
 	return res.Choices[0].Message.Content, nil
 }
