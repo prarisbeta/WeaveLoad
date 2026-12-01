@@ -62,7 +62,7 @@ func (p *OmniRouteProvider) Analyze(ctx context.Context, systemPrompt, userPromp
 
 	hc := p.Client
 	if hc == nil {
-		hc = &http.Client{Timeout: 60 * time.Second}
+		hc = &http.Client{Timeout: 120 * time.Second}
 	}
 	resp, err := hc.Do(req)
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"log"
 	"net"
 	"net/http"
 	"sync"
@@ -207,12 +208,16 @@ func (h *CopilotAskHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	// Each model call can take 15-20 s and the copilot may chain several tool
+	// calls, so the whole question gets a few minutes, not one.
+	ctx, cancel := context.WithTimeout(r.Context(), 180*time.Second)
 	defer cancel()
 	question := r.FormValue("question")
+	start := time.Now()
 	ans, err := ai.Ask(ctx, h.Provider, h.Toolbox, question)
 	_ = h.Audit.Record(store.AuditEntry{UserEmail: u.Email, RemoteIP: clientIP(r), Action: "ai.ask", Detail: truncate(question, 200)})
 	if err != nil {
+		log.Printf("ai ask failed after %s: %v", time.Since(start).Round(time.Second), err)
 		h.render(w, r, nil, nil, "Gagal: "+err.Error())
 		return
 	}
