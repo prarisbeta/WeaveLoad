@@ -28,6 +28,13 @@
   </div>
 </div>
 
+{{if .Chart.Points}}
+<div class="panel" id="request-chart">
+  <h3>Permintaan 1 jam terakhir <span class="badge">{{.Chart.Total}}</span></h3>
+  <svg viewBox="0 0 600 80" width="100%" height="80" preserveAspectRatio="none" role="img" aria-label="Grafik permintaan per menit selama 1 jam, puncak {{.Chart.Max}} per menit"><polyline points="{{.Chart.Points}}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+  <p class="hint">Puncak {{.Chart.Max}} permintaan per menit.</p>
+</div>
+{{end}}
 {{with .Attn}}{{if .Total}}
 <div class="panel" id="needs-attention">
   <h3 class="attn-title">Perlu perhatian <span class="badge badge-warn">{{.Total}}</span></h3>

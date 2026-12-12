@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"time"
 
 	"haproxy-gui/internal/auth"
 	"haproxy-gui/internal/runtime"
@@ -45,6 +46,7 @@ type dashboardData struct {
 	CanAdmin   bool
 	Sys        sysinfo.Snapshot
 	Attn       *attention // pending actions, alerts, incidents; nil when not shown
+	Chart      requestChart
 }
 
 // DashboardHandler renders the live frontend/backend/server table plus host
@@ -57,6 +59,9 @@ type DashboardHandler struct {
 	// Attention, when set, adds the "Perlu perhatian" panel for users who may
 	// view security data.
 	Attention SecopsStore
+	// LogPath is the access log behind the one-hour request chart.
+	LogPath string
+	chart   chartCache
 }
 
 // statusError pairs a user-facing message with the HTTP status it should
@@ -99,6 +104,7 @@ func (h *DashboardHandler) buildData(r *http.Request) (dashboardData, *statusErr
 		CanAdmin:   u.Role.Can(store.CapManageConfig),
 		Sys:        sys,
 		Attn:       attn,
+		Chart:      h.chart.get(h.LogPath, time.Now()),
 	}, nil
 }
 
