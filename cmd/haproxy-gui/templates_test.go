@@ -353,3 +353,30 @@ func (cannedWAF) Status(context.Context) waf.Status {
 	return waf.Status{Reachable: true, Healthy: true, Requests: 200, Denied: 4,
 		Rulesets: []waf.Ruleset{{Application: "main", Name: "OWASP_CRS", Version: "4.25.0"}}}
 }
+
+// TestLayout_CommandCenterComponents pins the shared component classes the
+// command center pages rely on. They must exist in the stylesheet, not only
+// in markup, so a page can use them without inline styles.
+func TestLayout_CommandCenterComponents(t *testing.T) {
+	raw, err := os.ReadFile("templates/layout.html")
+	if err != nil {
+		t.Fatalf("read layout.html: %v", err)
+	}
+	css := string(raw)
+	for _, sel := range []string{
+		".stat-icon",
+		".pill-tabs",
+		".pill-tab",
+		".pill-tab.current",
+		".status-pill.ok",
+		".status-pill.warn",
+		".status-pill.bad",
+		".status-pill.info",
+		".switch",
+		"text-transform: uppercase",
+	} {
+		if !strings.Contains(css, sel) {
+			t.Errorf("layout.html stylesheet missing %q", sel)
+		}
+	}
+}
