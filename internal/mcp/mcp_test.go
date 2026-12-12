@@ -105,15 +105,16 @@ func TestToolsListMarksReadToolsReadOnlyAndNotPropose(t *testing.T) {
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Tools) != 23 {
-		t.Fatalf("got %d tools, want 23", len(out.Tools))
+	if len(out.Tools) != 25 {
+		t.Fatalf("got %d tools, want 25", len(out.Tools))
 	}
 	for _, tl := range out.Tools {
 		ro := tl.Annotations["readOnlyHint"] == true
-		if tl.Name == "propose_action" && ro {
-			t.Error("propose_action must not be marked read-only")
+		propose := strings.HasPrefix(tl.Name, "propose_")
+		if propose && ro {
+			t.Errorf("%s must not be marked read-only", tl.Name)
 		}
-		if tl.Name != "propose_action" && !ro {
+		if !propose && !ro {
 			t.Errorf("%s should be marked read-only", tl.Name)
 		}
 	}
@@ -330,5 +331,22 @@ func TestToolCall_BlockReasonRejectsNonIP(t *testing.T) {
 	r := call(t, &Server{Backend: &fakeBackend{}}, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_block_reason","arguments":{"ip":"a/../../etc"}}}`)
 	if r.Error == nil {
 		t.Fatalf("a non-IP argument must be an RPC error, got %+v", r)
+	}
+}
+
+func TestProposeTools_PostAndValidate(t *testing.T) {
+	fb := &fakeBackend{body: `{"success":true}`}
+	r := call(t, &Server{Backend: fb}, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"propose_unblock","arguments":{"ip":"203.0.113.9","reason":"partner","evidence":"allowlisted"}}}`)
+	if _, isErr := resultText(t, r); isErr || fb.method != "POST" || fb.path != "/proposals" {
+		t.Errorf("propose_unblock: err=%v %s %s", isErr, fb.method, fb.path)
+	}
+	fb = &fakeBackend{body: `{"success":true}`}
+	call(t, &Server{Backend: fb}, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"propose_block_cluster","arguments":{"cluster_id":"fp:3fa2c1d9","reason":"scraper"}}}`)
+	if fb.method != "POST" || fb.path != "/attacks/clusters/propose" {
+		t.Errorf("propose_block_cluster: %s %s", fb.method, fb.path)
+	}
+	bad := call(t, &Server{Backend: &fakeBackend{}}, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"propose_unblock","arguments":{"ip":"nope","reason":"r","evidence":"e"}}}`)
+	if bad.Error == nil {
+		t.Error("a non-IP must be an RPC error")
 	}
 }

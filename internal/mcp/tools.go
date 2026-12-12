@@ -71,6 +71,17 @@ func Tools() []Tool {
 				"since":    str("1h, 24h or 7d"),
 				"frontend": str("Only crawlers that hit this frontend"),
 			}}, Annotations: readOnly},
+		{Name: "propose_unblock", Description: "Propose lifting the block on one IP. It is never executed: it waits for an operator to approve it in the gateway. Give the reason and the evidence the block was wrong.",
+			InputSchema: Schema{Type: "object", Properties: map[string]any{
+				"ip":       str("IPv4 or IPv6 address to unblock"),
+				"reason":   str("Why the block should be lifted"),
+				"evidence": str("What supports it, such as a verified crawler or an allowlisted partner"),
+			}, Required: []string{"ip", "reason", "evidence"}}},
+		{Name: "propose_block_cluster", Description: "Propose blocking every member of one detected cluster (a network cluster as a single /24 or /48, a fingerprint cluster one IP at a time). ASN clusters are refused. Nothing runs: each block waits for an operator to approve it.",
+			InputSchema: Schema{Type: "object", Properties: map[string]any{
+				"cluster_id": str("The cluster key from list_attack_clusters, such as fp:3fa2c1d9 or net:203.0.113.0/24"),
+				"reason":     str("Why the whole cluster should be blocked"),
+			}, Required: []string{"cluster_id", "reason"}}},
 		{Name: "get_ip_profile", Description: "Everything known about one client IP: risk score and state, country and ASN (geo), recent security detections, threat intelligence when configured, and its recent request pattern (status mix, top paths).",
 			InputSchema: Schema{Type: "object", Properties: map[string]any{
 				"ip": str("IPv4 or IPv6 address"),

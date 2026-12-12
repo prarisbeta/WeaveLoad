@@ -142,6 +142,13 @@ echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | KONSOLGW_API_TOKEN=kgw_.
 | `get_active_sessions` | baca | Sesi aktif langsung per node (host backend), dengan rincian pool/server, node tersibuk lebih dulu | — |
 | `list_incidents` | baca | Daftar insiden | `status`, `severity`, `q` (opsional) |
 | `get_incident` | baca | Detail insiden + catatan + event terkait | `id` (wajib) |
+| `list_blocked_ips` | baca | Semua target yang ditolak sekarang, digabung dari blocklist, blokir policy, jebakan URL, kelompok, crawler palsu, dan WAF | `source`, `frontend`, `since` (`1h`/`24h`/`7d`) |
+| `get_block_reason` | baca | Mengapa satu IP ditolak: sumber, frontend, host, hitungan, apakah HAProxy memberlakukannya | `ip` (wajib) |
+| `list_attack_clusters` | baca | Kelompok IP yang bertindak serupa (fingerprint, jaringan, ASN) | `since`, `frontend` |
+| `get_frontend_attacks` | baca | Aktivitas serangan per frontend dan rule yang menyala | `since` |
+| `get_ai_crawler_activity` | baca | Crawler AI yang UA-nya tidak terverifikasi (`fake_crawler`) | `since`, `frontend` |
+| `propose_unblock` | usulan | Mengusulkan melepas blokir satu IP. Tidak dieksekusi: menunggu persetujuan operator (`MaxMode: propose`) | `ip`, `reason`, `evidence` (wajib) |
+| `propose_block_cluster` | usulan | Mengusulkan blokir satu kelompok: kelompok jaringan sebagai satu CIDR `/24` atau `/48`, kelompok fingerprint per IP. Kelompok ASN ditolak. Menunggu persetujuan | `cluster_id`, `reason` (wajib) |
 | `propose_action` | usulan | Mencatat usulan untuk operator (tidak mengeksekusi) | `reason`, `evidence` (wajib, maks 2000 karakter) |
 
 Alamat IPv4-mapped (`::ffff:18.141.238.237`) selalu ditulis sebagai IPv4 biasa (`18.141.238.237`), di output maupun sebagai argumen.

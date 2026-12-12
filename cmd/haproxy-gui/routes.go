@@ -375,6 +375,7 @@ func buildRoutes(d routeDeps) http.Handler {
 		}),
 	}
 	mux.Handle("GET /api/v1/blocked", chain(&web.APIV1BlockedHandler{Deps: blockedDeps}, requireAPI, requireViewSecurity))
+	mux.Handle("POST /api/v1/attacks/clusters/propose", chain(&web.APIV1ClusterProposeHandler{Events: d.store, Policy: d.policy}, requireAPI, requireViewSecurity, auth.RequireCSRF))
 	mux.Handle("GET /api/v1/blocked/{ip}", chain(&web.APIV1BlockedIPHandler{Deps: blockedDeps}, requireAPI, requireViewSecurity))
 	for _, kind := range []string{"clusters", "frontends", "crawlers"} {
 		mux.Handle("GET /api/v1/attacks/"+kind, chain(&web.APIV1AttacksHandler{Kind: kind, Events: d.store}, requireAPI, requireViewSecurity))

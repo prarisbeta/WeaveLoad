@@ -251,6 +251,30 @@ func (s *Server) callTool(ctx context.Context, p CallToolParams) (map[string]any
 			path += "?" + q.Encode()
 		}
 		return get(path)
+	case "propose_unblock":
+		ip, _ := p.Arguments["ip"].(string)
+		reason, _ := p.Arguments["reason"].(string)
+		evidence, _ := p.Arguments["evidence"].(string)
+		ip, reason, evidence = strings.TrimSpace(ip), strings.TrimSpace(reason), strings.TrimSpace(evidence)
+		if net.ParseIP(ip) == nil {
+			return nil, &Error{Code: CodeInvalidParams, Message: "A valid IP address is required"}
+		}
+		if reason == "" || evidence == "" {
+			return nil, &Error{Code: CodeInvalidParams, Message: "Both reason and evidence are required"}
+		}
+		body, _ := json.Marshal(map[string]any{"reason": reason, "evidence": evidence, "action": "unblock_ip", "target": ip})
+		status, resp, err := s.Backend.Do(ctx, "POST", "/proposals", body)
+		return apiResult(status, resp, err), nil
+	case "propose_block_cluster":
+		id, _ := p.Arguments["cluster_id"].(string)
+		reason, _ := p.Arguments["reason"].(string)
+		id, reason = strings.TrimSpace(id), strings.TrimSpace(reason)
+		if id == "" || reason == "" {
+			return nil, &Error{Code: CodeInvalidParams, Message: "Both cluster_id and reason are required"}
+		}
+		body, _ := json.Marshal(map[string]any{"cluster_id": id, "reason": reason})
+		status, resp, err := s.Backend.Do(ctx, "POST", "/attacks/clusters/propose", body)
+		return apiResult(status, resp, err), nil
 	case "get_ip_profile":
 		ip, _ := p.Arguments["ip"].(string)
 		ip = strings.TrimSpace(ip)

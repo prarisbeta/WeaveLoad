@@ -1,14 +1,17 @@
 package web
 
 import (
+	"encoding/json"
 	"net"
 	"net/http"
 	"sort"
 	"strings"
 	"time"
 
+	"haproxy-gui/internal/auth"
 	"haproxy-gui/internal/blocked"
 	"haproxy-gui/internal/haproxylog"
+	"haproxy-gui/internal/policy"
 	"haproxy-gui/internal/store"
 )
 
@@ -211,4 +214,83 @@ func containsStr(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// APIV1ClusterProposeHandler serves POST /api/v1/attacks/clusters/propose,
+// behind the MCP propose_block_cluster tool. It turns one detected cluster
+// into block proposals: a fingerprint cluster one per member, a network
+// cluster one CIDR block. ASN clusters are refused. Whatever the configured
+// mode, the actions only ever wait for a human (MaxMode propose).
+type APIV1ClusterProposeHandler struct {
+	Events blocked.Events
+	Policy PolicyEngine
+}
+
+func (h *APIV1ClusterProposeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ClusterID string `json:"cluster_id"`
+		Reason    string `json:"reason"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxProposalBody)
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || strings.TrimSpace(in.ClusterID) == "" || strings.TrimSpace(in.Reason) == "" {
+		writeAPIJSON(w, http.StatusBadRequest, APIResponse{Error: "body must be JSON with cluster_id and reason"})
+		return
+	}
+	if h.Policy == nil {
+		writeAPIJSON(w, http.StatusServiceUnavailable, APIResponse{Error: "policy engine is not enabled"})
+		return
+	}
+	evs, _, err := h.Events.ListSecurityEvents(store.SecurityFilter{Rule: blocked.SourceCluster, Since: sinceFromQuery("7d"), Limit: 500})
+	if err != nil {
+		writeAPIJSON(w, http.StatusInternalServerError, APIResponse{Error: "failed to read events: " + err.Error()})
+		return
+	}
+	var ev *store.SecurityEvent
+	for i := range evs {
+		if evs[i].Subject == in.ClusterID {
+			ev = &evs[i]
+			break
+		}
+	}
+	if ev == nil {
+		writeAPIJSON(w, http.StatusNotFound, APIResponse{Error: "no such cluster in the last 7 days"})
+		return
+	}
+	kind, _ := ev.Evidence["kind"].(string)
+	if blockable, _ := ev.Evidence["blockable"].(bool); !blockable {
+		writeAPIJSON(w, http.StatusUnprocessableEntity, APIResponse{Error: "this cluster cannot be blocked (ASN groups never are)"})
+		return
+	}
+	var targets []string
+	switch kind {
+	case "net":
+		targets = []string{strings.TrimPrefix(ev.Subject, "net:")}
+	case "fp":
+		targets = evidenceAllStrings(ev.Evidence, "members")
+	default:
+		writeAPIJSON(w, http.StatusUnprocessableEntity, APIResponse{Error: "unsupported cluster kind " + kind})
+		return
+	}
+
+	u, _ := auth.UserFromContext(r.Context())
+	source := "api:" + u.Email
+	if t, ok := auth.APITokenFromContext(r.Context()); ok {
+		source = "api:" + t.Name
+	}
+	var proposed []int64
+	var refused []string
+	for _, target := range targets {
+		rec, d, err := h.Policy.Submit(policy.Action{
+			Type: policy.BlockIP, Target: target, Reason: strings.TrimSpace(in.Reason),
+			Evidence: "cluster " + in.ClusterID, Source: source, MaxMode: policy.ModePropose,
+		})
+		if err != nil || !d.Allowed {
+			refused = append(refused, target)
+			continue
+		}
+		proposed = append(proposed, rec.ID)
+	}
+	writeAPIJSON(w, http.StatusCreated, APIResponse{Success: true, Data: map[string]any{
+		"cluster_id": in.ClusterID, "proposed_action_ids": proposed, "refused_targets": refused,
+	}})
 }

@@ -24,11 +24,12 @@ type ActionType string
 
 const (
 	BlockIP     ActionType = "block_ip"
+	UnblockIP   ActionType = "unblock_ip" // lift a block early; it cannot be reverted
 	DrainServer ActionType = "drain_server"
 )
 
 // Types lists every supported ActionType.
-var Types = []ActionType{BlockIP, DrainServer}
+var Types = []ActionType{BlockIP, UnblockIP, DrainServer}
 
 // AutoEligible lists the detection rules allowed to act without a human when
 // the operator enables them in AutoRules. Anything else, including AI, API
@@ -146,8 +147,8 @@ type Config struct {
 // DefaultConfig is the safe starting policy: nothing runs without a human.
 func DefaultConfig() Config {
 	return Config{
-		Modes:      map[ActionType]Mode{BlockIP: ModePropose, DrainServer: ModePropose},
-		MaxPerHour: map[ActionType]int{BlockIP: 50, DrainServer: 3},
+		Modes:      map[ActionType]Mode{BlockIP: ModePropose, UnblockIP: ModePropose, DrainServer: ModePropose},
+		MaxPerHour: map[ActionType]int{BlockIP: 50, UnblockIP: 50, DrainServer: 3},
 		DefaultTTL: time.Hour,
 		MaxTTL:     24 * time.Hour,
 		AutoRules:  append([]string(nil), AutoEligible...),
@@ -359,6 +360,10 @@ func (e *Engine) validate(a *Action, c Config) []string {
 		why = append(why, fmt.Sprintf("ttl %s exceeds the maximum %s", a.TTL, c.MaxTTL))
 	}
 	switch a.Type {
+	case UnblockIP:
+		if net.ParseIP(a.Target) == nil {
+			why = append(why, "target is not an IP address")
+		}
 	case BlockIP:
 		ip := net.ParseIP(a.Target)
 		switch {
@@ -510,6 +515,8 @@ func (e *Engine) execute(rec store.PolicyAction, actor string) store.PolicyActio
 	switch ActionType(rec.Type) {
 	case BlockIP:
 		err = e.Exec.BlockIP(rec.Target)
+	case UnblockIP:
+		err = e.Exec.UnblockIP(rec.Target)
 	case DrainServer:
 		be, sv, _ := strings.Cut(rec.Target, "/")
 		err = e.Exec.Drain(be, sv)
@@ -518,6 +525,9 @@ func (e *Engine) execute(rec store.PolicyAction, actor string) store.PolicyActio
 	}
 	if err != nil {
 		rec.Status, rec.Result = "failed", err.Error()
+	} else if ActionType(rec.Type) == UnblockIP {
+		// An unblock has no TTL and nothing to expire later.
+		rec.Status, rec.ExecutedAt, rec.ExpiresAt, rec.Result = "executed", &now, nil, "ok"
 	} else {
 		exp := now.Add(time.Duration(rec.TTLSeconds) * time.Second)
 		rec.Status, rec.ExecutedAt, rec.ExpiresAt, rec.Result = "executed", &now, &exp, "ok"
@@ -596,6 +606,8 @@ func (e *Engine) Revert(id int64, actor string) error {
 
 func (e *Engine) undo(rec store.PolicyAction) error {
 	switch ActionType(rec.Type) {
+	case UnblockIP:
+		return fmt.Errorf("an unblock cannot be reverted; block the address again instead")
 	case BlockIP:
 		return e.Exec.UnblockIP(rec.Target)
 	case DrainServer:
