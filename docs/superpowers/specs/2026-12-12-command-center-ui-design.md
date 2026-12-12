@@ -17,7 +17,7 @@ Assumed: the mockup is a visual target, not a data contract. Numbers and cards i
 ## Global constraints
 
 - Go html/template, no front-end build step, no new JavaScript framework, no web fonts. System font stack only.
-- The Content-Security-Policy forbids inline styles and inline scripts that the page does not already allow. New markup uses CSS classes only and adds no `style=` attributes.
+- House rule: new markup uses CSS classes only and adds no `style=` attributes. The Content-Security-Policy allows inline styles (`style-src 'self' 'unsafe-inline'`), so a template test enforces the rule instead.
 - All colour comes from CSS custom properties defined in `cmd/haproxy-gui/templates/layout.html`. Components never contain a raw hex value.
 - Existing template tests keep passing. A page that rendered text before still renders it.
 - Charts are server-rendered inline SVG, as the dashboard request chart already is.
@@ -36,7 +36,7 @@ The initial theme is dark. A theme the user already saved wins over the default.
 
 Sidebar: logo block reading "GATEWAY / COMMAND CENTER", small spaced group titles, a line icon on every item, and a soft blue block on the active item. The items and permission checks are the ones in the current four-group navigation.
 
-Header, on every page: page title and subtitle at left; at right a Connected badge, a bell and an Admin menu.
+Header, on every page: a bar at the right with a Connected badge, a bell and an Admin menu. The page title and subtitle stay in each page's own heading, where they are today.
 
 - The Connected badge is green when the HAProxy runtime socket answers and red when it does not. It is computed on the server for each request from the same source the dashboard uses. If no source is configured the badge is hidden rather than shown as connected.
 - The bell shows the count from `collectAttention` (pending actions, active alerts, open incidents) and links to Pusat Keamanan. It is hidden for roles that cannot view security data.
