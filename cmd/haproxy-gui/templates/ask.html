@@ -2,7 +2,7 @@
 
 {{define "ask_content"}}
 <div class="ask-page">
-<h1>Tanya Gateway</h1>
+<h1>Tanya Gateway <span id="ask-status" class="status-pill {{if .Enabled}}ok{{else}}bad{{end}}">{{if .Enabled}}AI aktif{{else}}AI belum diatur{{end}}</span></h1>
 <p class="ask-lead">Tanyakan kondisi gateway dalam bahasa biasa. AI membaca data lewat tool baca-saja, menyusun linimasa kejadian, lalu mengusulkan tindakan.</p>
 
 {{if not .Enabled}}

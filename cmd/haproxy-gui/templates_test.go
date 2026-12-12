@@ -278,6 +278,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"config_api_tokens_in_mcp_panel", http.MethodGet, "/ai-integrations", nil, `id="api-tokens"`},
 		{"report_weekly.html", http.MethodGet, "/reports/weekly", nil, "Laporan Keamanan Mingguan"},
 		{"ask.html", http.MethodGet, "/ask", nil, "Tanya Gateway"},
+		{"ask_status_pill", http.MethodGet, "/ask", nil, `id="ask-status" class="status-pill ok">AI aktif`},
 		{"ask_result.html", http.MethodPost, "/api/ai/ask", url.Values{"question": {"kenapa lambat?"}}, "Linimasa korelasi"},
 		{"ask_result_recs", http.MethodPost, "/api/ai/ask", url.Values{"question": {"kenapa lambat?"}}, "203.0.113.77"},
 		{"fleet.html", http.MethodGet, "/fleet", nil, "site-b"},
