@@ -82,7 +82,7 @@ func Tools() []Tool {
 				"cluster_id": str("The cluster key from list_attack_clusters, such as fp:3fa2c1d9 or net:203.0.113.0/24"),
 				"reason":     str("Why the whole cluster should be blocked"),
 			}, Required: []string{"cluster_id", "reason"}}},
-		{Name: "get_ip_profile", Description: "Everything known about one client IP: risk score and state, country and ASN (geo), recent security detections, threat intelligence when configured, and its recent request pattern (status mix, top paths).",
+		{Name: "get_ip_profile", Description: "Everything known about one client IP: whether it is refused now and why (block), risk score and state, country and ASN (geo), recent security detections, threat intelligence when configured, and its recent request pattern (status mix, top paths).",
 			InputSchema: Schema{Type: "object", Properties: map[string]any{
 				"ip": str("IPv4 or IPv6 address"),
 			}, Required: []string{"ip"}}, Annotations: readOnly},
@@ -102,9 +102,13 @@ func Tools() []Tool {
 			}, Required: []string{"id"}}, Annotations: readOnly},
 		{Name: "get_waf_status", Description: "Status of the WAF agent: reachable and healthy, requests inspected, requests it decided to block, detect-only count, rule matches, p95 handling time, loaded rule sets, per-application counters, warnings, and whether haproxy.cfg is wired to it (backend, filter, blocking mode). Enabled=false when the integration is off.",
 			InputSchema: Schema{Type: "object", Properties: map[string]any{}}, Annotations: readOnly},
-		{Name: "list_waf_events", Description: "Newest WAF detections of the last 7 days (waf_block: anomaly score exceeded; waf_anomaly: attack rules matched), with client IP, severity, hit counts, rule IDs, attack classes, MITRE techniques and sample URIs in each event's evidence.",
+		{Name: "list_waf_events", Description: "Newest WAF detections of the last 7 days; each has outcome blocked or detected (waf_block: anomaly score exceeded; waf_anomaly: attack rules matched), with client IP, severity, hit counts, rule IDs, attack classes, MITRE techniques and sample URIs in each event's evidence.",
 			InputSchema: Schema{Type: "object", Properties: map[string]any{
 				"limit": map[string]any{"type": "integer", "description": "Rows to return (1-200, default 25)"},
+			}}, Annotations: readOnly},
+		{Name: "get_waf_top_rules", Description: "Most frequent WAF rule IDs in the last 7 days of WAF events, with hit counts.",
+			InputSchema: Schema{Type: "object", Properties: map[string]any{
+				"limit": map[string]any{"type": "integer", "description": "Rows to return (1-50, default 10)"},
 			}}, Annotations: readOnly},
 		{Name: "get_waiting_room", Description: "Show how many visitors are held on the waiting page (HTTP 429) right now: visitors waiting, admitted and abandoned in the look-back window, 429 responses, longest wait, per-pool counts and the longest-waiting client IPs. Estimated from the access log, so counts are distinct client IPs.",
 			InputSchema: Schema{Type: "object", Properties: map[string]any{

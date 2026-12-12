@@ -138,6 +138,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | KONSOLGW_API_TOKEN=kgw_.
 | `get_ip_profile` | baca | Profil satu IP: skor risiko, negara dan ASN (`geo`), deteksi keamanan, threat intel (bila aktif), dan pola request terbarunya | `ip` (wajib) |
 | `list_security_events` | baca | Deteksi keamanan (halaman Security): brute force, path scan, sensitive probe, anomali rate, threat intel, dsb., terbaru dulu, dengan total, 10 IP berisiko tertinggi, dan `ip_info` per IP: `country`, `country_name`, `asn`, `as_org` (GeoIP) dan `isp` (AbuseIPDB) | `rule`, `severity`, `status`, `ip`, `since` 1h/24h/7d (default 24h), `limit` 1-200, `page` (opsional) |
 | `get_security_event` | baca | Detail satu deteksi beserta evidence, profil risiko, serta negara/ASN/ISP IP subjeknya (`ip_info`) | `id` (wajib) |
+| `get_waf_top_rules` | baca | ID aturan WAF paling sering muncul dalam 7 hari terakhir, dengan jumlah hit | `limit` 1-50 (opsional, default 10) |
 | `get_waiting_room` | baca | Jumlah pengunjung di ruang tunggu (HTTP 429): sedang menunggu, sudah diloloskan, menyerah, per pool. Perkiraan dari log; dihitung per IP klien | `minutes` 1-60 (opsional, default 10) |
 | `get_active_sessions` | baca | Sesi aktif langsung per node (host backend), dengan rincian pool/server, node tersibuk lebih dulu | — |
 | `list_incidents` | baca | Daftar insiden | `status`, `severity`, `q` (opsional) |

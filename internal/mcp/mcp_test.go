@@ -105,8 +105,8 @@ func TestToolsListMarksReadToolsReadOnlyAndNotPropose(t *testing.T) {
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Tools) != 25 {
-		t.Fatalf("got %d tools, want 25", len(out.Tools))
+	if len(out.Tools) != 26 {
+		t.Fatalf("got %d tools, want 26", len(out.Tools))
 	}
 	for _, tl := range out.Tools {
 		ro := tl.Annotations["readOnlyHint"] == true

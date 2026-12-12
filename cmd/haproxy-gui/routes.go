@@ -356,14 +356,6 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("GET /api/v1/waiting-room", chain(&web.APIV1WaitingRoomHandler{LogPath: d.cfg.LogPath}, requireAPI))
 	mux.Handle("GET /api/v1/traffic/timeseries", chain(&web.APIV1TrafficSeriesHandler{LogPath: d.cfg.LogPath}, requireAPI))
 	mux.Handle("GET /api/v1/traffic/errors", chain(&web.APIV1TrafficErrorsHandler{LogPath: d.cfg.LogPath}, requireAPI))
-	ipProfile := &web.APIV1IPProfileHandler{Store: d.store, LogPath: d.cfg.LogPath}
-	if d.intel != nil { // a nil *Service in the interface would not compare equal to nil
-		ipProfile.Intel = d.intel
-	}
-	if d.geo != nil {
-		ipProfile.Geo = d.geo
-	}
-	mux.Handle("GET /api/v1/security/ip/{ip}", chain(ipProfile, requireAPI, requireViewSecurity))
 	mux.Handle("GET /api/v1/security/events", chain(apiSecEvents, requireAPI, requireViewSecurity))
 	blockedDeps := blocked.Deps{
 		Policy:    d.store,
@@ -374,6 +366,15 @@ func buildRoutes(d routeDeps) http.Handler {
 			return err == nil && haproxycfg.WAFBlocking(c)
 		}),
 	}
+	ipProfile := &web.APIV1IPProfileHandler{Store: d.store, LogPath: d.cfg.LogPath, Blocked: &blockedDeps}
+	if d.intel != nil { // a nil *Service in the interface would not compare equal to nil
+		ipProfile.Intel = d.intel
+	}
+	if d.geo != nil {
+		ipProfile.Geo = d.geo
+	}
+	mux.Handle("GET /api/v1/security/ip/{ip}", chain(ipProfile, requireAPI, requireViewSecurity))
+	mux.Handle("GET /api/v1/waf/top-rules", chain(&web.APIV1WAFTopRulesHandler{Store: d.store}, requireAPI, requireViewSecurity))
 	mux.Handle("GET /api/v1/blocked", chain(&web.APIV1BlockedHandler{Deps: blockedDeps}, requireAPI, requireViewSecurity))
 	mux.Handle("POST /api/v1/attacks/clusters/propose", chain(&web.APIV1ClusterProposeHandler{Events: d.store, Policy: d.policy}, requireAPI, requireViewSecurity, auth.RequireCSRF))
 	mux.Handle("GET /api/v1/blocked/{ip}", chain(&web.APIV1BlockedIPHandler{Deps: blockedDeps}, requireAPI, requireViewSecurity))

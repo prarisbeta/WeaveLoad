@@ -307,6 +307,12 @@ func (s *Server) callTool(ctx context.Context, p CallToolParams) (map[string]any
 		return get(fmt.Sprintf("/security/events/%d", id))
 	case "get_waf_status":
 		return get("/waf/status")
+	case "get_waf_top_rules":
+		path := "/waf/top-rules"
+		if n := intArg(p.Arguments["limit"]); n > 0 {
+			path += "?limit=" + strconv.FormatInt(n, 10)
+		}
+		return get(path)
 	case "list_waf_events":
 		path := "/waf/events"
 		if n := intArg(p.Arguments["limit"]); n > 0 {

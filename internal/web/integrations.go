@@ -139,5 +139,75 @@ func (h *APIV1WAFEventsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 		writeAPIJSON(w, http.StatusInternalServerError, APIResponse{Error: "failed to read WAF events: " + err.Error()})
 		return
 	}
-	writeAPIJSON(w, http.StatusOK, APIResponse{Success: true, Data: map[string]any{"events": evs}, Meta: map[string]any{"count": len(evs)}})
+	out := make([]wafEventOut, len(evs))
+	for i, e := range evs {
+		out[i] = wafEventOut{SecurityEvent: e, Outcome: wafOutcome(e.Rule)}
+	}
+	writeAPIJSON(w, http.StatusOK, APIResponse{Success: true, Data: map[string]any{"events": out}, Meta: map[string]any{"count": len(out)}})
+}
+
+// wafEventOut adds the outcome so a reader can tell a request the WAF
+// refused from one it only noticed.
+type wafEventOut struct {
+	store.SecurityEvent
+	Outcome string `json:"outcome"` // "blocked" or "detected"
+}
+
+func wafOutcome(rule string) string {
+	if rule == "waf_block" {
+		return "blocked"
+	}
+	return "detected"
+}
+
+// APIV1WAFTopRulesHandler serves GET /api/v1/waf/top-rules: the CRS rule IDs
+// seen most often in WAF events of the last 7 days.
+type APIV1WAFTopRulesHandler struct {
+	Store SecurityStore
+}
+
+type wafRuleCount struct {
+	RuleID int `json:"rule_id"`
+	Hits   int `json:"hits"`
+}
+
+func (h *APIV1WAFTopRulesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	limit := clampQueryInt(r.URL.Query().Get("limit"), 10, 1, 50)
+	evs, err := wafEvents(h.Store, 200)
+	if err != nil {
+		writeAPIJSON(w, http.StatusInternalServerError, APIResponse{Error: "failed to read WAF events: " + err.Error()})
+		return
+	}
+	writeAPIJSON(w, http.StatusOK, APIResponse{Success: true, Data: map[string]any{"rules": topWAFRules(evs, limit)}})
+}
+
+func topWAFRules(evs []store.SecurityEvent, limit int) []wafRuleCount {
+	hits := map[int]int{}
+	for _, e := range evs {
+		list, _ := e.Evidence["rule_ids"].([]any)
+		for _, v := range list {
+			if f, ok := v.(float64); ok {
+				hits[int(f)] += max(e.Count, 1)
+			}
+		}
+		if ints, ok := e.Evidence["rule_ids"].([]int); ok {
+			for _, id := range ints {
+				hits[id] += max(e.Count, 1)
+			}
+		}
+	}
+	out := make([]wafRuleCount, 0, len(hits))
+	for id, n := range hits {
+		out = append(out, wafRuleCount{RuleID: id, Hits: n})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Hits != out[j].Hits {
+			return out[i].Hits > out[j].Hits
+		}
+		return out[i].RuleID < out[j].RuleID
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out
 }

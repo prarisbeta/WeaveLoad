@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"haproxy-gui/internal/blocked"
 	"haproxy-gui/internal/haproxylog"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/traffic"
@@ -143,6 +144,8 @@ type APIV1IPProfileHandler struct {
 	Intel   IntelPeeker // optional
 	Geo     GeoLocator  // optional
 	LogPath string      // optional
+	// Blocked, when set, adds whether and why this IP is refused right now.
+	Blocked *blocked.Deps
 }
 
 func (h *APIV1IPProfileHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -162,6 +165,15 @@ func (h *APIV1IPProfileHandler) ServeHTTP(w http.ResponseWriter, r *http.Request
 	}
 	out["events"] = events
 	out["events_total"] = total
+	if h.Blocked != nil {
+		out["block"] = nil
+		for _, e := range blocked.Collect(*h.Blocked, blocked.Query{}, time.Now()) {
+			if e.Target == ip {
+				out["block"] = e
+				break
+			}
+		}
+	}
 	if h.Intel != nil {
 		out["intel"] = h.Intel.Peek(ip)
 	}
