@@ -78,3 +78,18 @@ sudo journalctl -u haproxy-gui -n 20 --no-pager
 2. **🌐 Dukungan Multibahasa Penuh (ID, EN, ZH, JA)**: Seluruh teks di Dashboard (grafik pie koneksi, deskripsi backend, tombol aksi server, bobot), Nodes, Pools, ACL/Maps, Audit Trail, dan Log Trafik kini 100% dinamis mengikuti pilihan bahasa pengguna (Bahasa Indonesia, English, 中文, 日本語) dengan persistensi cookie dan database.
 3. **🔒 Enkripsi Cadangan Terenkripsi (AES-256-GCM)**: Manajemen backup aman di `/etc/haproxy/backups/` dengan pelestarian timestamp modtime riwayat backup.
 4. **🤖 Setup & Integrasi Model Context Protocol (MCP)**: Biner `konsolgw-mcp` dengan 7 tools SRE investigasi dan kontrol trafik.
+
+## Pertahanan serangan AI: pengaktifan bertahap
+
+Setelah rilis terpasang, nyalakan per tahap dari GUI, bukan sekaligus:
+
+1. Fingerprint: aktifkan lewat `POST /api/fingerprint/enable`, lalu amati sebaran `HeaderHash` minimal satu hari sebelum mengandalkan deteksi per kelompok.
+2. Trap URL dan crawler AI: aktifkan lewat `POST /api/traps/enable`. Kebijakan bawaan untuk crawler AI yang terverifikasi adalah `limit` 30 permintaan per menit. Simpan lewat Save and Apply agar `haproxy.cfg` divalidasi lebih dulu.
+3. Auto-block ber-TTL: empat aturan otomatis (trap_hit, fake_crawler, cluster, cti_critical) memakai TTL bawaan 30 menit (rentang 15 sampai 60 menit).
+
+Set `KONSOLGW_PUBLIC_URL` agar tautan aksi di notifikasi bisa dipakai. Pemeriksaan di server:
+
+```bash
+curl -sI https://<host>/.env          # 404, lalu IP pemanggil masuk daftar blok
+curl -sI -A "GPTBot" https://<host>/  # UA palsu tanpa rDNS cocok menghasilkan fake_crawler
+```
