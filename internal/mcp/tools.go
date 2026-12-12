@@ -47,6 +47,30 @@ func Tools() []Tool {
 				"lines": map[string]any{"type": "integer", "description": "How many of the newest log lines to analyze (100-5000, default 2000)"},
 				"limit": map[string]any{"type": "integer", "description": "Rows to return (1-25, default 10)"},
 			}}, Annotations: readOnly},
+		{Name: "list_blocked_ips", Description: "List every target the gateway refuses right now, merged from the blocklist, executed policy blocks, trap hits, clusters, fake crawlers and WAF verdicts. Filter by source (blocklist, policy, trap_hit, cluster_attack, fake_crawler, waf_block), frontend, or since (1h, 24h, 7d).",
+			InputSchema: Schema{Type: "object", Properties: map[string]any{
+				"source":   str("One of: blocklist, policy, trap_hit, cluster_attack, fake_crawler, waf_block"),
+				"frontend": str("Exact frontend name"),
+				"since":    str("1h, 24h or 7d"),
+			}}, Annotations: readOnly},
+		{Name: "get_block_reason", Description: "Why one IP is refused: every source that names it, its frontend and host, hit count, first and last seen, and whether HAProxy enforces the refusal.",
+			InputSchema: Schema{Type: "object", Properties: map[string]any{
+				"ip": str("IPv4 or IPv6 address"),
+			}, Required: []string{"ip"}}, Annotations: readOnly},
+		{Name: "list_attack_clusters", Description: "Groups of IPs that act alike (same client fingerprint, network or ASN), with request totals, frontends and member count.",
+			InputSchema: Schema{Type: "object", Properties: map[string]any{
+				"since":    str("1h, 24h or 7d"),
+				"frontend": str("Only clusters that touched this frontend"),
+			}}, Annotations: readOnly},
+		{Name: "get_frontend_attacks", Description: "Attack activity per frontend: how many detections touched it and which rules fired.",
+			InputSchema: Schema{Type: "object", Properties: map[string]any{
+				"since": str("1h, 24h or 7d"),
+			}}, Annotations: readOnly},
+		{Name: "get_ai_crawler_activity", Description: "AI crawlers whose User-Agent could not be verified by their published address range or reverse DNS (fake_crawler), with hits and last seen.",
+			InputSchema: Schema{Type: "object", Properties: map[string]any{
+				"since":    str("1h, 24h or 7d"),
+				"frontend": str("Only crawlers that hit this frontend"),
+			}}, Annotations: readOnly},
 		{Name: "get_ip_profile", Description: "Everything known about one client IP: risk score and state, country and ASN (geo), recent security detections, threat intelligence when configured, and its recent request pattern (status mix, top paths).",
 			InputSchema: Schema{Type: "object", Properties: map[string]any{
 				"ip": str("IPv4 or IPv6 address"),

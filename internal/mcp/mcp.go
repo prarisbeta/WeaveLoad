@@ -215,6 +215,42 @@ func (s *Server) callTool(ctx context.Context, p CallToolParams) (map[string]any
 			path += "?" + q.Encode()
 		}
 		return get(path)
+	case "list_blocked_ips":
+		q := url.Values{}
+		for _, k := range []string{"source", "frontend", "since"} {
+			if v, _ := p.Arguments[k].(string); strings.TrimSpace(v) != "" {
+				q.Set(k, strings.TrimSpace(v))
+			}
+		}
+		path := "/blocked"
+		if len(q) > 0 {
+			path += "?" + q.Encode()
+		}
+		return get(path)
+	case "get_block_reason":
+		ip, _ := p.Arguments["ip"].(string)
+		ip = strings.TrimSpace(ip)
+		if net.ParseIP(ip) == nil {
+			return nil, &Error{Code: CodeInvalidParams, Message: "A valid IP address is required"}
+		}
+		return get("/blocked/" + url.PathEscape(ip))
+	case "list_attack_clusters", "get_frontend_attacks", "get_ai_crawler_activity":
+		view := map[string]string{
+			"list_attack_clusters":     "clusters",
+			"get_frontend_attacks":     "frontends",
+			"get_ai_crawler_activity":  "crawlers",
+		}[p.Name]
+		q := url.Values{}
+		for _, k := range []string{"since", "frontend"} {
+			if v, _ := p.Arguments[k].(string); strings.TrimSpace(v) != "" {
+				q.Set(k, strings.TrimSpace(v))
+			}
+		}
+		path := "/attacks/" + view
+		if len(q) > 0 {
+			path += "?" + q.Encode()
+		}
+		return get(path)
 	case "get_ip_profile":
 		ip, _ := p.Arguments["ip"].(string)
 		ip = strings.TrimSpace(ip)

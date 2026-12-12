@@ -105,8 +105,8 @@ func TestToolsListMarksReadToolsReadOnlyAndNotPropose(t *testing.T) {
 	if err := json.Unmarshal(b, &out); err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Tools) != 18 {
-		t.Fatalf("got %d tools, want 18", len(out.Tools))
+	if len(out.Tools) != 23 {
+		t.Fatalf("got %d tools, want 23", len(out.Tools))
 	}
 	for _, tl := range out.Tools {
 		ro := tl.Annotations["readOnlyHint"] == true
@@ -143,6 +143,11 @@ func TestToolCall_ReadToolsHitTheRightPaths(t *testing.T) {
 		`{"name":"list_incidents","arguments":{"status":"open","q":"a"}}`: "/incidents?q=a&status=open",
 		`{"name":"get_incident","arguments":{"id":101}}`:                  "/incidents/101",
 		`{"name":"get_incident","arguments":{"id":"7"}}`:                  "/incidents/7",
+		`{"name":"list_blocked_ips","arguments":{"source":"trap_hit","since":"24h"}}`: "/blocked?since=24h&source=trap_hit",
+		`{"name":"get_block_reason","arguments":{"ip":"203.0.113.9"}}`:               "/blocked/203.0.113.9",
+		`{"name":"list_attack_clusters","arguments":{"since":"7d"}}`:                 "/attacks/clusters?since=7d",
+		`{"name":"get_frontend_attacks"}`:                                            "/attacks/frontends",
+		`{"name":"get_ai_crawler_activity","arguments":{"frontend":"fe_web"}}`:       "/attacks/crawlers?frontend=fe_web",
 	}
 	for params, wantPath := range cases {
 		fb := &fakeBackend{body: `{"success":true}`}
@@ -318,5 +323,12 @@ func TestHTTP_BackendIsBuiltPerRequest(t *testing.T) {
 	}
 	if len(seen) != 2 || seen[0] == seen[1] {
 		t.Errorf("seen = %v, want one backend per caller", seen)
+	}
+}
+
+func TestToolCall_BlockReasonRejectsNonIP(t *testing.T) {
+	r := call(t, &Server{Backend: &fakeBackend{}}, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_block_reason","arguments":{"ip":"a/../../etc"}}}`)
+	if r.Error == nil {
+		t.Fatalf("a non-IP argument must be an RPC error, got %+v", r)
 	}
 }
