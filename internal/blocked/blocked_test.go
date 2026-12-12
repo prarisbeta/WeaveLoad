@@ -12,7 +12,9 @@ type fakePolicy struct{ acts []store.PolicyAction }
 
 func (f fakePolicy) ListPolicyActions(string, int) ([]store.PolicyAction, error) { return f.acts, nil }
 
-type fakeEvents struct{ byRule map[string][]store.SecurityEvent }
+type fakeEvents struct {
+	byRule map[string][]store.SecurityEvent
+}
 
 func (f fakeEvents) ListSecurityEvents(q store.SecurityFilter) ([]store.SecurityEvent, int, error) {
 	evs := f.byRule[q.Rule]

@@ -43,7 +43,7 @@ var serverStateLabels = map[string]string{
 }
 
 var sourceLabels = map[string]string{
-	"rule:cti_critical":   "Otomatis: daftar ancaman",
+	"rule:cti_critical": "Otomatis: daftar ancaman",
 	"auto:threat_intel": "Otomatis: daftar ancaman", // actions recorded before the rule: prefix
 }
 

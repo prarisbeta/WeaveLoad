@@ -103,8 +103,8 @@ func clusterRows(events []store.SecurityEvent, frontend string) []clusterRow {
 }
 
 type frontendRow struct {
-	Frontend string `json:"frontend"`
-	Events   int    `json:"events"`
+	Frontend string   `json:"frontend"`
+	Events   int      `json:"events"`
 	Rules    []string `json:"rules"`
 }
 

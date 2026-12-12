@@ -236,9 +236,9 @@ func (s *Server) callTool(ctx context.Context, p CallToolParams) (map[string]any
 		return get("/blocked/" + url.PathEscape(ip))
 	case "list_attack_clusters", "get_frontend_attacks", "get_ai_crawler_activity":
 		view := map[string]string{
-			"list_attack_clusters":     "clusters",
-			"get_frontend_attacks":     "frontends",
-			"get_ai_crawler_activity":  "crawlers",
+			"list_attack_clusters":    "clusters",
+			"get_frontend_attacks":    "frontends",
+			"get_ai_crawler_activity": "crawlers",
 		}[p.Name]
 		q := url.Values{}
 		for _, k := range []string{"since", "frontend"} {

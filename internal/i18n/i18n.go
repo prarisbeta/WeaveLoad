@@ -30,6 +30,12 @@ var idCatalog = map[string]string{
 	"nav_sec_manage": "Kelola",
 	"nav_sec_monitor": "Pantau & keamanan",
 	"nav_sec_more": "Lainnya",
+	"nav_grp_pantau": "Pantau",
+	"nav_grp_selidiki": "Selidiki",
+	"nav_grp_tindak": "Tindak",
+	"nav_grp_atur": "Atur",
+	"nav_blocked": "IP Diblok",
+	"nav_events": "Kejadian",
 
 	// Brand & Header
 	"brand_name":       "Konsol Gateway",
@@ -505,6 +511,12 @@ var enCatalog = map[string]string{
 	"nav_sec_manage": "Manage",
 	"nav_sec_monitor": "Monitor & security",
 	"nav_sec_more": "More",
+	"nav_grp_pantau": "Monitor",
+	"nav_grp_selidiki": "Investigate",
+	"nav_grp_tindak": "Act",
+	"nav_grp_atur": "Configure",
+	"nav_blocked": "Blocked IPs",
+	"nav_events": "Events",
 
 	// Brand & Header
 	"brand_name":       "Gateway Console",
@@ -980,6 +992,12 @@ var zhCatalog = map[string]string{
 	"nav_sec_manage": "管理",
 	"nav_sec_monitor": "监控与安全",
 	"nav_sec_more": "更多",
+	"nav_grp_pantau": "监控",
+	"nav_grp_selidiki": "调查",
+	"nav_grp_tindak": "处置",
+	"nav_grp_atur": "设置",
+	"nav_blocked": "已封禁 IP",
+	"nav_events": "事件",
 
 	// Brand & Header
 	"brand_name":       "网关控制台",
@@ -1455,6 +1473,12 @@ var jaCatalog = map[string]string{
 	"nav_sec_manage": "管理",
 	"nav_sec_monitor": "監視とセキュリティ",
 	"nav_sec_more": "その他",
+	"nav_grp_pantau": "監視",
+	"nav_grp_selidiki": "調査",
+	"nav_grp_tindak": "対処",
+	"nav_grp_atur": "設定",
+	"nav_blocked": "ブロック済み IP",
+	"nav_events": "イベント",
 
 	// Brand & Header
 	"brand_name":       "ゲートウェイコンソール",

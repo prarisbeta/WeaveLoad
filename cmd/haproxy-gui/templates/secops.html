@@ -12,6 +12,20 @@
 <div class="panel notice-bad" role="alert"><strong>WAF belum tersambung ke HAProxy: permintaan tidak diperiksa.</strong> <a href="/waf">Sambungkan WAF</a></div>
 {{end}}
 
+<div class="panel" id="frontend-attacks">
+  <h3 class="attn-title">Serangan aktif per frontend <span class="badge">24 jam</span></h3>
+  {{if .Frontends}}
+  <table>
+    <thead><tr><th scope="col">Frontend</th><th scope="col">Kejadian</th><th scope="col">Jenis</th></tr></thead>
+    <tbody>
+    {{range .Frontends}}<tr><td>{{.Frontend}}</td><td>{{.Events}}</td><td>{{range $i, $r := .Rules}}{{if $i}}, {{end}}{{$r}}{{end}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  <p class="hint"><a href="/security/blocked">Lihat semua IP diblok</a></p>
+  {{else}}<p class="muted">Tidak ada serangan tercatat dalam 24 jam terakhir.</p>{{end}}
+</div>
+
 <nav class="sub-tabs" aria-label="Perhatian" role="tablist">
   <a role="tab" class="sub-tab{{if eq .Tab "pending"}} current{{end}}" aria-selected="{{if eq .Tab "pending"}}true{{else}}false{{end}}" href="/secops?tab=pending">Aksi menunggu persetujuan <span class="badge badge-warn">{{len .Attention.Pending}}</span></a>
   <a role="tab" class="sub-tab{{if eq .Tab "alerts"}} current{{end}}" aria-selected="{{if eq .Tab "alerts"}}true{{else}}false{{end}}" href="/secops?tab=alerts">Peringatan aktif <span class="badge badge-warn">{{len .Attention.Alerts}}</span></a>

@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"haproxy-gui/internal/actionlink"
 	"haproxy-gui/internal/anomaly"
 	"haproxy-gui/internal/appconfig"
 	"haproxy-gui/internal/auth"
@@ -38,7 +39,6 @@ import (
 	"haproxy-gui/internal/retention"
 	"haproxy-gui/internal/runtime"
 	"haproxy-gui/internal/security"
-	"haproxy-gui/internal/actionlink"
 	"haproxy-gui/internal/security/cluster"
 	"haproxy-gui/internal/security/crawler"
 	"haproxy-gui/internal/signals"
@@ -414,26 +414,26 @@ func run() error {
 	}
 
 	mux := buildRoutes(routeDeps{
-		whitelist:  whitelist,
-		gate:       gate,
-		fleetHub:   fleetHub,
-		intel:      intel,
-		geo:        geo,
-		wafClient:  wafClient,
-		wafConfig:  wafConfig,
-		wafControl: &waf.Control{Script: "/usr/local/sbin/haproxy-gui-waf", SudoBin: cfg.SudoBin},
-		policy:     policyEngine,
+		whitelist:   whitelist,
+		gate:        gate,
+		fleetHub:    fleetHub,
+		intel:       intel,
+		geo:         geo,
+		wafClient:   wafClient,
+		wafConfig:   wafConfig,
+		wafControl:  &waf.Control{Script: "/usr/local/sbin/haproxy-gui-waf", SudoBin: cfg.SudoBin},
+		policy:      policyEngine,
 		actionLinks: &actionlink.Links{Store: s},
-		canary:     canaryWatcher,
-		templates:  tpl,
-		store:      s,
-		runtime:    rt,
-		cfgfile:    cf,
-		certs:      certStore,
-		provider:   provider,
-		dir:        dirClient,
-		sys:        sysSampler,
-		cfg:        cfg,
+		canary:      canaryWatcher,
+		templates:   tpl,
+		store:       s,
+		runtime:     rt,
+		cfgfile:     cf,
+		certs:       certStore,
+		provider:    provider,
+		dir:         dirClient,
+		sys:         sysSampler,
+		cfg:         cfg,
 	})
 
 	srv := &http.Server{

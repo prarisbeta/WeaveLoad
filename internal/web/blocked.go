@@ -56,7 +56,7 @@ func (h *BlockedPage) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Query   blocked.Query
 		Raw     map[string]string
 	}{
-		Chrome:  NewChrome(r, "security"),
+		Chrome:  NewChrome(r, "blocked"),
 		Entries: entries,
 		Query:   q,
 		Raw:     map[string]string{"source": r.URL.Query().Get("source"), "frontend": r.URL.Query().Get("frontend"), "since": r.URL.Query().Get("since")},

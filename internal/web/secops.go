@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"haproxy-gui/internal/auth"
+	"haproxy-gui/internal/blocked"
 	"haproxy-gui/internal/haproxylog"
 	"haproxy-gui/internal/policy"
 	"haproxy-gui/internal/store"
@@ -147,6 +148,29 @@ func activeBlocks(executed []store.PolicyAction, now time.Time) []store.PolicyAc
 	return out
 }
 
+// frontendAttacks counts the attack events of the last 24 hours per frontend,
+// busiest first. It is best effort: a store that cannot list events, or a
+// failure while listing, gives an empty list rather than breaking the page.
+func frontendAttacks(s any, now time.Time) []frontendRow {
+	src, ok := s.(blocked.Events)
+	if !ok {
+		return nil
+	}
+	var events []store.SecurityEvent
+	for _, rule := range attackRules {
+		evs, _, err := src.ListSecurityEvents(store.SecurityFilter{Rule: rule, Since: now.Add(-24 * time.Hour), Limit: 500})
+		if err != nil {
+			return nil
+		}
+		events = append(events, evs...)
+	}
+	rows := frontendRows(events)
+	if len(rows) > 6 {
+		rows = rows[:6]
+	}
+	return rows
+}
+
 // pickTab returns the requested tab, or the first one with something in it.
 func pickTab(want string, a attention) string {
 	switch want {
@@ -195,6 +219,7 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		CanConfig  bool
 		KillSwitch bool
 		WAFState   string
+		Frontends  []frontendRow
 	}{
 		Chrome:     NewChrome(r, "secops"),
 		Attention:  a,
@@ -210,5 +235,6 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		CanConfig:  u.Role.Can(store.CapManageConfig),
 		KillSwitch: h.Policy != nil && h.Policy.Config().KillSwitch,
 		WAFState:   wafState(h.Config),
+		Frontends:  frontendAttacks(h.Store, time.Now()),
 	})
 }

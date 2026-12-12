@@ -13,13 +13,13 @@ import (
 	"time"
 
 	"haproxy-gui/internal/auth"
+	"haproxy-gui/internal/blocked"
 	"haproxy-gui/internal/certs"
 	"haproxy-gui/internal/cfgfile"
 	"haproxy-gui/internal/fleet"
 	"haproxy-gui/internal/policy"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/waf"
-	"haproxy-gui/internal/blocked"
 	"haproxy-gui/internal/web"
 )
 
@@ -202,6 +202,9 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if _, _, err := ps.UpsertSecurityEvent(store.SecurityEvent{Fingerprint: "trap-1", Rule: "trap_hit", Severity: "critical", SubjectType: "ip", Subject: "198.51.100.7", FirstSeen: time.Now(), LastSeen: time.Now(), Count: 1, Evidence: map[string]any{"frontend": "fe_oms_public"}, Status: "open"}); err != nil {
+		t.Fatal(err)
+	}
 	if err := ps.UpsertFleetNode("site-b", []byte(`{"node":"site-b","haproxy_up":true,"sessions":7,"backends":[{"name":"https_oms","up":2,"down":0}]}`), time.Now()); err != nil {
 		t.Fatal(err)
 	}
@@ -294,6 +297,12 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"cert_install_result.html", http.MethodPost, "/api/certs/install", url.Values{"filename": {"palapacloud.id.pem"}}, "Berhasil diterapkan."},
 		{"queue.html", http.MethodGet, "/queue", nil, "belum dikonfigurasi"},
 		{"secops.html", http.MethodGet, "/secops", nil, "Aksi menunggu persetujuan"},
+		{"nav_group_pantau", http.MethodGet, "/secops", nil, `>Pantau</div>`},
+		{"nav_group_selidiki", http.MethodGet, "/secops", nil, `>Selidiki</div>`},
+		{"nav_group_tindak", http.MethodGet, "/secops", nil, `>Tindak</div>`},
+		{"nav_group_atur", http.MethodGet, "/secops", nil, `>Atur</div>`},
+		{"secops_attacks_per_frontend", http.MethodGet, "/secops", nil, "fe_oms_public"},
+		{"nav_blocked_link", http.MethodGet, "/secops", nil, `href="/security/blocked"`},
 		{"secops_pending_target", http.MethodGet, "/secops", nil, "9.9.9.9"},
 		{"secops_tabs_on_security", http.MethodGet, "/security", nil, `href="/secops"`},
 		{"secops_tabs_on_event", http.MethodGet, "/security/events/1", nil, `class="sec-tabs"`},
