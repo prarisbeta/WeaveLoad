@@ -93,3 +93,14 @@ Set `KONSOLGW_PUBLIC_URL` agar tautan aksi di notifikasi bisa dipakai. Pemeriksa
 curl -sI https://<host>/.env          # 404, lalu IP pemanggil masuk daftar blok
 curl -sI -A "GPTBot" https://<host>/  # UA palsu tanpa rDNS cocok menghasilkan fake_crawler
 ```
+
+## Cek visual rilis UI
+
+Tampilan tidak bisa dicek dari tes Go saja. Sebelum menyerahkan rilis UI:
+
+1. Render halaman lewat tes templat, bukan lewat server produksi:
+   `PREVIEW_DIR=/src/dist/preview go test ./cmd/haproxy-gui -run TestPoolPagesRenderWithRealTemplates` di dalam Docker (`golang:1.26-alpine`, repositori dipasang di `/src`). Berkas HTML tiap halaman muncul di `dist/preview`.
+2. Sajikan `dist/preview` dengan server statis lewat entri `.claude/launch.json` (nama entri `wave1-preview` pada rilis sebelumnya, hapus setelah selesai).
+3. Buka tiap halaman pada lebar 1280 dan 375 (`resize_window`), pada tema gelap dan terang. Lewat konsol halaman, bandingkan `document.documentElement.scrollWidth` dengan `clientWidth`; keduanya harus sama di setiap halaman.
+4. Hitung rasio kontras dari warna hasil `getComputedStyle` untuk teks isi, teks redup, tombol aksen, dan tiap pil status di kedua tema. Catat pasangan di bawah 4,5 dan perbaiki tokennya di `layout.html`.
+5. Jalankan `go test -count=1 ./cmd/haproxy-gui`. `TestTemplates_NoNewInlineStyle` menolak atribut `style=` baru dan menuntut baseline diturunkan saat halaman dikonversi.

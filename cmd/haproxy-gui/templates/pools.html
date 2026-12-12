@@ -1,12 +1,12 @@
 {{define "pools.html"}}{{template "chrome_header" .}}{{template "pools_content" .}}{{template "chrome_footer" .}}{{end}}
 
 {{define "pools_content"}}
-<div style="display:flex; align-items:flex-start; justify-content:space-between; gap:16px;">
+<div class="u-ebc755">
   <div>
     <h1>{{t .Language "nav_pools"}}</h1>
     <p class="hint">{{t .Language "pools_desc"}}</p>
   </div>
-  {{if .CanAdmin}}<a class="btn primary" href="/pools/new" style="white-space:nowrap;">{{t .Language "pools_btn_new"}}</a>{{end}}
+  {{if .CanAdmin}}<a class="btn primary u-0ca503" href="/pools/new">{{t .Language "pools_btn_new"}}</a>{{end}}
 </div>
 {{template "state_banner" .}}
 {{if .StatsErr}}<div class="panel notice-warn">{{.StatsErr}}</div>{{end}}
@@ -24,11 +24,11 @@
       <th>{{t .Language "pools_col_active_members"}}</th>
       <th>{{t .Language "pools_col_balance"}}</th>
       <th>{{t .Language "dash_col_conns"}}</th>
-      {{if .CanAdmin}}<th style="text-align:right;">{{t .Language "actions"}}</th>{{end}}
+      {{if .CanAdmin}}<th class="u-7851db">{{t .Language "actions"}}</th>{{end}}
     </tr>
     {{range .Pools}}
     <tr>
-      <td><a href="/pools/{{.Name}}" style="font-weight:600;">{{.Name}}</a></td>
+      <td><a class="u-db1172" href="/pools/{{.Name}}">{{.Name}}</a></td>
       <td>{{range .Domains}}<div>{{.}}</div>{{else}}<span class="muted">-</span>{{end}}</td>
       <td>{{template "pool_status_badge" .LiveStatus}}</td>
       <td>
@@ -42,8 +42,8 @@
       <td class="muted">{{.Balance}}</td>
       <td>{{.Sessions}}</td>
       {{if $.CanAdmin}}
-      <td style="text-align:right; white-space:nowrap;">
-        <div style="display:inline-flex; gap:6px;">
+      <td class="u-1c7cd4">
+        <div class="u-52839b">
           {{if .Disabled}}
           <button type="button" class="btn btn-pool-toggle" data-pool="{{.Name}}" data-disabled="false" title="{{t $.Language "pools_btn_enable_title"}}">
             {{t $.Language "pools_btn_enable"}}
@@ -70,7 +70,7 @@
 {{define "state_banner"}}{{if .StateWarning}}<div id="state-banner" class="panel notice-warn" role="alert">
   <strong>Status server tidak tersimpan.</strong>
   Server yang Anda nonaktifkan dari halaman ini akan aktif kembali setiap kali HAProxy dimuat ulang atau di-restart, termasuk saat ada pembaruan.
-  {{if .CanAdmin}}<form hx-post="/api/server-state/repair" hx-target="#state-banner" hx-swap="outerHTML" style="margin-top:8px">
+  {{if .CanAdmin}}<form class="u-68a09f" hx-post="/api/server-state/repair" hx-target="#state-banner" hx-swap="outerHTML">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     <button type="submit" class="primary">Perbaiki sekarang</button>
   </form>{{else}}<span class="muted">Minta administrator menekan "Perbaiki sekarang".</span>{{end}}
@@ -81,14 +81,14 @@
 {{define "pool_detail.html"}}{{template "chrome_header" .}}{{template "pool_detail_content" .}}{{template "chrome_footer" .}}{{end}}
 
 {{define "pool_detail_content"}}
-<div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; flex-wrap:wrap; gap:12px;">
+<div class="u-cfd686">
   <div>
-    <p class="muted" style="margin-bottom:6px"><a href="/pools">{{t .Language "pools_back_all"}}</a></p>
+    <p class="muted u-1015ca"><a href="/pools">{{t .Language "pools_back_all"}}</a></p>
     <h1>
       {{.Pool.Name}}
       {{template "pool_status_badge" .Pool.LiveStatus}}
       {{if .Pool.Disabled}}
-        <span class="badge badge-down" style="font-size:12px; margin-left:8px; vertical-align:middle;">{{t .Language "pools_status_disabled"}}</span>
+        <span class="badge badge-down u-84fd39">{{t .Language "pools_status_disabled"}}</span>
       {{end}}
     </h1>
     <p class="hint">{{t .Language "pools_detail_method"}} <strong>{{.Pool.Balance}}</strong>
@@ -97,17 +97,17 @@
   </div>
   
   {{if .CanAdmin}}
-  <div style="display:flex; gap:8px;">
+  <div class="u-13262f">
     {{if .Pool.Disabled}}
-    <button type="button" class="btn btn-pool-toggle" data-pool="{{.Pool.Name}}" data-disabled="false" style="color:var(--ok); font-weight:600;">
+    <button type="button" class="btn btn-pool-toggle u-145772" data-pool="{{.Pool.Name}}" data-disabled="false">
       {{t .Language "pools_btn_enable_pool"}}
     </button>
     {{else}}
-    <button type="button" class="btn btn-pool-toggle" data-pool="{{.Pool.Name}}" data-disabled="true" style="color:var(--warn); font-weight:600;">
+    <button type="button" class="btn btn-pool-toggle u-1b34c9" data-pool="{{.Pool.Name}}" data-disabled="true">
       {{t .Language "pools_btn_disable_pool"}}
     </button>
     {{end}}
-    <button type="button" class="btn danger btn-pool-delete" data-pool="{{.Pool.Name}}" style="font-weight:600;">
+    <button type="button" class="btn danger btn-pool-delete u-db1172" data-pool="{{.Pool.Name}}">
       {{t .Language "pools_btn_delete_pool"}}
     </button>
   </div>
@@ -115,9 +115,9 @@
 </div>
 
 {{if .Pool.Disabled}}
-<div class="panel notice-warn" style="margin-bottom:16px;">
+<div class="panel notice-warn u-d32779">
   <strong>Kelompok ini sedang dinonaktifkan (Disabled)</strong>
-  <p class="hint" style="margin:4px 0 0 0">Trafik ke kelompok {{.Pool.Name}} tidak diteruskan ke server backend. Klik "Aktifkan Kelompok" di atas untuk mengaktifkannya kembali.</p>
+  <p class="hint u-0006e5">Trafik ke kelompok {{.Pool.Name}} tidak diteruskan ke server backend. Klik "Aktifkan Kelompok" di atas untuk mengaktifkannya kembali.</p>
 </div>
 {{end}}
 
@@ -143,42 +143,42 @@
 
 {{if .CanAdmin}}
 <div class="panel">
-  <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+  <div class="u-c2be49">
     <div>
-      <h3 style="margin:0;">Batas Laju &amp; Ruang Tunggu Pengunjung</h3>
-      <p class="hint" style="margin:4px 0 0 0;">Membatasi frekuensi permintaan per alamat IP. Pengunjung yang melebihi batas laju akan otomatis dialihkan ke <strong>Halaman Ruang Tunggu (Virtual Waiting Room: HTTP 429)</strong> dengan hitung mundur muat ulang otomatis (jeda acak 5-30 detik). Percobaan yang ditolak tidak ikut dihitung, jadi pengunjung lepas sendiri setelah trafiknya reda. Batas laju yang dibuat sebelum versi ini perlu disimpan ulang agar memakai aturan baru.</p>
+      <h3 class="u-e2b74b">Batas Laju &amp; Ruang Tunggu Pengunjung</h3>
+      <p class="hint u-0006e5">Membatasi frekuensi permintaan per alamat IP. Pengunjung yang melebihi batas laju akan otomatis dialihkan ke <strong>Halaman Ruang Tunggu (Virtual Waiting Room: HTTP 429)</strong> dengan hitung mundur muat ulang otomatis (jeda acak 5-30 detik). Percobaan yang ditolak tidak ikut dihitung, jadi pengunjung lepas sendiri setelah trafiknya reda. Batas laju yang dibuat sebelum versi ini perlu disimpan ulang agar memakai aturan baru.</p>
     </div>
-    <div style="display:flex; gap:6px;">
-      <a href="/queue/waiting-room" target="_blank" class="btn" style="font-size:12px; padding:4px 10px; text-decoration:none;">
+    <div class="u-4a5d9a">
+      <a href="/queue/waiting-room" target="_blank" class="btn u-027e7b">
         Pratinjau Ruang Tunggu
       </a>
-      <a href="/config/error-pages?code=429" class="btn" style="font-size:12px; padding:4px 10px; text-decoration:none;">
+      <a href="/config/error-pages?code=429" class="btn u-027e7b">
         Kelola Halaman 429
       </a>
     </div>
   </div>
 
   {{if .Pool.RateLimit}}
-  <div class="panel" style="background:rgba(15, 23, 42, 0.5); border-left:4px solid var(--accent); margin-bottom:16px;">
-    <p style="margin:0; font-size:13px;">
+  <div class="panel u-053d9c">
+    <p class="u-7f8c6e">
       <strong>Status Batas Laju:</strong> Maksimum <strong>{{.Pool.RateLimit.RPS}} permintaan per 10 detik per IP</strong>.
       Pelanggar dialihkan ke ruang tunggu ({{if eq .Pool.RateLimit.Action "deny"}}Tolak langsung / Deny{{else}}Tunda koneksi / Tarpit{{end}}).
-      <span class="badge badge-up" style="margin-left:6px;">Ruang Tunggu Aktif</span>
+      <span class="badge badge-up u-6ec01b">Ruang Tunggu Aktif</span>
       {{if .Pool.RateLimit.IgnoreCloudflare}}
-      <span class="badge badge-up" style="margin-left:6px;">Cloudflare Bypass Aktif</span>
+      <span class="badge badge-up u-6ec01b">Cloudflare Bypass Aktif</span>
       {{end}}
       {{if .Pool.RateLimit.ExcludeStatic}}
-      <span class="badge badge-up" style="margin-left:6px;">File Statis Dikecualikan</span>
+      <span class="badge badge-up u-6ec01b">File Statis Dikecualikan</span>
       {{else}}
-      <span class="badge badge-maint" style="margin-left:6px;" title="Aturan ini dibuat sebelum fitur pengecualian. Simpan ulang dengan opsi dicentang.">File Statis Ikut Dihitung</span>
+      <span class="badge badge-maint u-6ec01b" title="Aturan ini dibuat sebelum fitur pengecualian. Simpan ulang dengan opsi dicentang.">File Statis Ikut Dihitung</span>
       {{end}}
     </p>
   </div>
-  <div class="row-actions" style="margin-bottom:16px;">
+  <div class="row-actions u-d32779">
     <button class="danger" hx-post="/api/pools/{{.Pool.Name}}/rate-limit/remove" hx-target="#pool-result" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Nonaktifkan batas laju di {{.Pool.Name}}? Semua alamat IP akan bisa mengirim permintaan tanpa batas lagi.">Nonaktifkan batas laju</button>
   </div>
   {{else}}
-  <p class="hint" style="margin-bottom:16px;">Belum ada batas laju aktif di kelompok ini. Aktifkan formulir di bawah untuk melindungi server dari lonjakan trafik dan bot spam.</p>
+  <p class="hint u-d32779">Belum ada batas laju aktif di kelompok ini. Aktifkan formulir di bawah untuk melindungi server dari lonjakan trafik dan bot spam.</p>
   {{end}}
 
   <form class="member-form" hx-post="/api/pools/{{.Pool.Name}}/rate-limit/preview" hx-target="#rate-limit-preview" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}'>
@@ -189,14 +189,14 @@
         <option value="tarpit" {{if and .Pool.RateLimit (eq .Pool.RateLimit.Action "tarpit")}}selected{{end}}>Tunda koneksi lalu alihkan ke Ruang Tunggu (HTTP 429 Tarpit)</option>
       </select>
     </label>
-    <div style="grid-column: 1 / -1; margin-top: 4px;">
-      <label class="check" style="display:flex; align-items:center; gap:8px;">
+    <div class="u-109e0d">
+      <label class="check u-bd9db1">
         <input type="checkbox" name="ignore_cf" value="1" {{if or (not .Pool.RateLimit) .Pool.RateLimit.IgnoreCloudflare}}checked{{end}}>
         <span><strong>Abaikan IP Proxy Cloudflare</strong> (Mengekstrak IP asli dari <code>CF-Connecting-IP</code> agar node CDN Cloudflare tidak terkena batas laju massal)</span>
       </label>
     </div>
-    <div style="grid-column: 1 / -1;">
-      <label class="check" style="display:flex; align-items:center; gap:8px;">
+    <div class="u-e86cdd">
+      <label class="check u-bd9db1">
         <input type="checkbox" name="exclude_static" value="1" {{if or (not .Pool.RateLimit) .Pool.RateLimit.ExcludeStatic}}checked{{end}}>
         <span><strong>Kecualikan file statis</strong> (CSS, JS, gambar, font, video: tidak dihitung dan tidak pernah ditolak, supaya satu muat halaman tidak langsung melewati batas)</span>
       </label>
@@ -287,7 +287,7 @@
   <p><strong>{{if $isEdit}}Baris baru untuk {{.CurrentName}} di {{.Pool}}:{{else}}Baris yang akan ditambahkan ke {{.Pool}}:{{end}}</strong></p>
   <pre>{{.Line}}</pre>
   {{if .Validation.OK}}
-  <p style="color:var(--ok)"><strong>Konfigurasi valid.</strong></p>
+  <p class="u-733461"><strong>Konfigurasi valid.</strong></p>
   <form hx-post="/api/pools/{{.Pool}}/members/{{if $isEdit}}edit/apply{{else}}add{{end}}" hx-target="#pool-result" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="{{if $isEdit}}Simpan perubahan {{.CurrentName}} di {{.Pool}} dan muat ulang HAProxy sekarang?{{else}}Tambahkan {{.Spec.Name}} ke {{.Pool}} dan muat ulang HAProxy sekarang?{{end}}">
     {{if $isEdit}}<input type="hidden" name="current_name" value="{{.CurrentName}}">{{end}}
     <input type="hidden" name="name" value="{{.Spec.Name}}">
@@ -301,7 +301,7 @@
     <button type="submit" class="primary">Terapkan</button>
   </form>
   {{else}}
-  <p style="color:var(--bad)"><strong>Konfigurasi hasil perubahan tidak valid, tidak bisa diterapkan.</strong></p>
+  <p class="u-a22b6a"><strong>Konfigurasi hasil perubahan tidak valid, tidak bisa diterapkan.</strong></p>
   <pre>{{.Validation.Output}}</pre>
   {{end}}
 </div>
@@ -312,7 +312,7 @@
   <p><strong>Yang akan ditambahkan/diganti di {{.Pool}}:</strong></p>
   <pre>{{.Block}}</pre>
   {{if .Validation.OK}}
-  <p style="color:var(--ok)"><strong>Konfigurasi valid.</strong></p>
+  <p class="u-733461"><strong>Konfigurasi valid.</strong></p>
   <form hx-post="/api/pools/{{.Pool}}/rate-limit/apply" hx-target="#pool-result" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Terapkan batas laju ini di {{.Pool}} dan muat ulang HAProxy sekarang?">
     <input type="hidden" name="rps" value="{{.Spec.RPS}}">
     <input type="hidden" name="action" value="{{.Spec.Action}}">
@@ -321,7 +321,7 @@
     <button type="submit" class="primary">Terapkan</button>
   </form>
   {{else}}
-  <p style="color:var(--bad)"><strong>Konfigurasi hasil perubahan tidak valid, tidak bisa diterapkan.</strong></p>
+  <p class="u-a22b6a"><strong>Konfigurasi hasil perubahan tidak valid, tidak bisa diterapkan.</strong></p>
   <pre>{{.Validation.Output}}</pre>
   {{end}}
 </div>
@@ -356,8 +356,8 @@
 {{define "pool_new.html"}}{{template "chrome_header" .}}{{template "pool_new_content" .}}{{template "chrome_footer" .}}{{end}}
 
 {{define "pool_new_content"}}
-<p class="muted" style="margin-bottom:6px"><a href="/pools">&larr; Semua pool</a></p>
-<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+<p class="muted u-1015ca"><a href="/pools">&larr; Semua pool</a></p>
+<div class="u-7d958f">
   <div>
     <h1>Buat Pool Baru</h1>
     <p class="hint">Pilih profil layanan di bawah untuk mengisi pengaturan rekomendasi secara otomatis, atau sesuaikan formulir sesuai kebutuhan arsitektur Anda.</p>
@@ -365,43 +365,43 @@
 </div>
 
 <!-- Preset Cards Selector -->
-<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; margin-bottom:20px;">
-  <div role="button" tabindex="0" data-profile="web" id="card-web" class="preset-card active-card" style="border:2px solid var(--accent); border-radius:8px; padding:14px; cursor:pointer; background:rgba(255,255,255,0.03); transition:all 0.2s;">
-    <div style="font-size:15px; font-weight:700; color:var(--ink); margin-bottom:2px;">Web Application</div>
-    <div style="font-size:12px; font-weight:600; color:var(--accent);">HTTP / HTTPS</div>
-    <div style="font-size:12px; color:var(--ink-muted); margin-top:4px;">Roundrobin, X-Forwarded-For, Cookie Sticky, HTTP Check</div>
+<div class="u-93b1cb">
+  <div role="button" tabindex="0" data-profile="web" id="card-web" class="preset-card active-card u-a7d04d">
+    <div class="u-ecbf05">Web Application</div>
+    <div class="u-c2d986">HTTP / HTTPS</div>
+    <div class="u-42ef63">Roundrobin, X-Forwarded-For, Cookie Sticky, HTTP Check</div>
   </div>
-  <div role="button" tabindex="0" data-profile="mysql" id="card-mysql" class="preset-card" style="border:1px solid var(--border); border-radius:8px; padding:14px; cursor:pointer; background:rgba(255,255,255,0.01); transition:all 0.2s;">
-    <div style="font-size:15px; font-weight:700; color:var(--ink); margin-bottom:2px;">MySQL / MariaDB</div>
-    <div style="font-size:12px; font-weight:600; color:var(--ink);">Database Cluster</div>
-    <div style="font-size:12px; color:var(--ink-muted); margin-top:4px;">Port 3306, Leastconn, Option mysql-check, Timeout 8h</div>
+  <div role="button" tabindex="0" data-profile="mysql" id="card-mysql" class="preset-card u-97d5f1">
+    <div class="u-ecbf05">MySQL / MariaDB</div>
+    <div class="u-93c0b4">Database Cluster</div>
+    <div class="u-42ef63">Port 3306, Leastconn, Option mysql-check, Timeout 8h</div>
   </div>
-  <div role="button" tabindex="0" data-profile="postgres" id="card-postgres" class="preset-card" style="border:1px solid var(--border); border-radius:8px; padding:14px; cursor:pointer; background:rgba(255,255,255,0.01); transition:all 0.2s;">
-    <div style="font-size:15px; font-weight:700; color:var(--ink); margin-bottom:2px;">PostgreSQL</div>
-    <div style="font-size:12px; font-weight:600; color:var(--ink);">Database Cluster</div>
-    <div style="font-size:12px; color:var(--ink-muted); margin-top:4px;">Port 5432, Leastconn, Option pgsql-check, Timeout 8h</div>
+  <div role="button" tabindex="0" data-profile="postgres" id="card-postgres" class="preset-card u-97d5f1">
+    <div class="u-ecbf05">PostgreSQL</div>
+    <div class="u-93c0b4">Database Cluster</div>
+    <div class="u-42ef63">Port 5432, Leastconn, Option pgsql-check, Timeout 8h</div>
   </div>
-  <div role="button" tabindex="0" data-profile="redis" id="card-redis" class="preset-card" style="border:1px solid var(--border); border-radius:8px; padding:14px; cursor:pointer; background:rgba(255,255,255,0.01); transition:all 0.2s;">
-    <div style="font-size:15px; font-weight:700; color:var(--ink); margin-bottom:2px;">Redis</div>
-    <div style="font-size:12px; font-weight:600; color:var(--ink);">Cache &amp; Key-Value</div>
-    <div style="font-size:12px; color:var(--ink-muted); margin-top:4px;">Port 6379, First / Leastconn, TCP Check (PING/PONG)</div>
+  <div role="button" tabindex="0" data-profile="redis" id="card-redis" class="preset-card u-97d5f1">
+    <div class="u-ecbf05">Redis</div>
+    <div class="u-93c0b4">Cache &amp; Key-Value</div>
+    <div class="u-42ef63">Port 6379, First / Leastconn, TCP Check (PING/PONG)</div>
   </div>
-  <div role="button" tabindex="0" data-profile="tcp" id="card-tcp" class="preset-card" style="border:1px solid var(--border); border-radius:8px; padding:14px; cursor:pointer; background:rgba(255,255,255,0.01); transition:all 0.2s;">
-    <div style="font-size:15px; font-weight:700; color:var(--ink); margin-bottom:2px;">TCP Stream</div>
-    <div style="font-size:12px; font-weight:600; color:var(--ink);">Generic TCP / Service</div>
-    <div style="font-size:12px; color:var(--ink-muted); margin-top:4px;">Layer 4 raw proxy, TCP Port Check</div>
+  <div role="button" tabindex="0" data-profile="tcp" id="card-tcp" class="preset-card u-97d5f1">
+    <div class="u-ecbf05">TCP Stream</div>
+    <div class="u-93c0b4">Generic TCP / Service</div>
+    <div class="u-42ef63">Layer 4 raw proxy, TCP Port Check</div>
   </div>
 </div>
 
 <form hx-post="/api/pools/new/preview" hx-target="#pool-new-preview" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}'>
 <input type="hidden" name="profile" id="input_profile" value="web">
 
-<div class="panel" style="padding:0;">
+<div class="panel u-b662f2">
   <div class="wizard-step">
     <div class="wizard-num">1</div>
     <div class="wizard-body">
       <h3>Identitas Pool &amp; Protokol</h3>
-      <p class="hint" style="margin-bottom:10px;">Tentukan nama pool dan metode pembagian koneksi.</p>
+      <p class="hint u-3301ea">Tentukan nama pool dan metode pembagian koneksi.</p>
       <div class="member-form">
         <label>Nama pool<input type="text" name="pool_name" id="pool_name" required maxlength="64" placeholder="misalnya http_app_backend"></label>
         <label id="label_domain">Domain Web Publik <span class="muted">(opsional, misal: app.cni.net.id)</span><input type="text" name="domain" id="pool_domain" placeholder="app.cni.net.id" title="Jika diisi, domain ini otomatis langsung diarahkan ke pool ini"></label>
@@ -423,27 +423,27 @@
       </div>
 
       <!-- Feature Toggles for Web -->
-      <div id="web-features" style="margin-top:14px; padding:12px; background:rgba(255,255,255,0.02); border-radius:6px; border:1px solid var(--border);">
-        <strong style="font-size:13px; display:block; margin-bottom:8px;">Opsi ACL &amp; Fitur Header (Layer 7):</strong>
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          <label class="check" style="display:flex; align-items:center; gap:8px;">
+      <div class="u-d5b581" id="web-features">
+        <strong class="u-19a308">Opsi ACL &amp; Fitur Header (Layer 7):</strong>
+        <div class="u-d7bb5f">
+          <label class="check u-bd9db1">
             <input type="checkbox" name="trust_cloudflare" value="1" checked>
             <span><strong>Dukungan Cloudflare:</strong> Teruskan dan percaya header <code>CF-Connecting-IP</code> ke <code>X-Forwarded-For</code> backend</span>
           </label>
-          <label class="check" style="display:flex; align-items:center; gap:8px;">
+          <label class="check u-bd9db1">
             <input type="checkbox" name="forwardfor" value="1" checked>
             <span><strong>Teruskan IP Asli Klien:</strong> Tambahkan <code>option forwardfor except 127.0.0.0/8</code></span>
           </label>
-          <label class="check" style="display:flex; align-items:center; gap:8px;">
+          <label class="check u-bd9db1">
             <input type="checkbox" name="cookie_sticky" value="1">
             <span><strong>Sesi Lengket (Cookie Sticky):</strong> Sisipkan cookie <code>SERVERID</code> otomatis ke browser</span>
           </label>
         </div>
       </div>
 
-      <details class="advanced-toggle" style="margin-top:12px;">
+      <details class="advanced-toggle u-65c1c0">
         <summary>Pengaturan Batas Waktu (Timeouts)</summary>
-        <div class="member-form" style="margin-top:8px;">
+        <div class="member-form u-68a09f">
           <label>Timeout Client<input type="text" name="timeout_client" id="timeout_client" placeholder="misal: 8h, 30s" size="8"></label>
           <label>Timeout Server<input type="text" name="timeout_server" id="timeout_server" placeholder="misal: 8h, 30s" size="8"></label>
         </div>
@@ -455,7 +455,7 @@
     <div class="wizard-num">2</div>
     <div class="wizard-body">
       <h3>Pemeriksaan Kesehatan (Health Check)</h3>
-      <p class="hint" style="margin-bottom:10px;">HAProxy akan memeriksa apakah backend aktif sebelum meneruskan traffic.</p>
+      <p class="hint u-3301ea">HAProxy akan memeriksa apakah backend aktif sebelum meneruskan traffic.</p>
       <div class="member-form">
         <label>Tipe Pemeriksaan
           <select name="health_check_type" id="health_check_type">
@@ -467,11 +467,11 @@
             <option value="none">Tanpa Pemeriksaan Khusus</option>
           </select>
         </label>
-        <div id="hc-http-fields" style="display:contents;">
+        <div class="u-886e55" id="hc-http-fields">
           <label>URI Path HTTP<input type="text" name="health_check_path" id="health_check_path" placeholder="/" value="/"></label>
           <label>Host Header <span class="muted">(opsional)</span><input type="text" name="health_check_host" id="health_check_host" placeholder="domain.com"></label>
         </div>
-        <div id="hc-user-fields" style="display:none;">
+        <div class="u-224b51" id="hc-user-fields">
           <label>User Check DB <span class="muted">(opsional)</span><input type="text" name="health_check_user" id="health_check_user" placeholder="haproxy_check"></label>
         </div>
       </div>
@@ -481,29 +481,29 @@
   <div class="wizard-step">
     <div class="wizard-num">3</div>
     <div class="wizard-body">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+      <div class="u-909cf8">
         <div>
-          <h3 style="margin:0;">Tambah Anggota / Node Server (Members)</h3>
-          <p class="hint" style="margin:2px 0 0 0;">Tentukan satu atau beberapa server node backend yang akan melayani trafik pool ini. Klik tombol di bawah untuk menambah lebih dari 1 server sekaligus.</p>
+          <h3 class="u-e2b74b">Tambah Anggota / Node Server (Members)</h3>
+          <p class="hint u-67b370">Tentukan satu atau beberapa server node backend yang akan melayani trafik pool ini. Klik tombol di bawah untuk menambah lebih dari 1 server sekaligus.</p>
         </div>
-        <button type="button" class="btn primary btn-add-member-row" id="btn-add-member-row" style="font-size:12px; padding:6px 14px; font-weight:600; display:inline-flex; align-items:center; gap:6px;">
+        <button type="button" class="btn primary btn-add-member-row u-b7a728" id="btn-add-member-row">
           + Tambah Node / Anggota
         </button>
       </div>
 
-      <div id="members-container" style="display:flex; flex-direction:column; gap:12px;">
-        <div class="member-row panel" style="margin-bottom:0; background:rgba(255,255,255,0.02); border:1px solid var(--border); padding:14px; border-radius:6px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <strong style="font-size:13px;" class="member-row-title">Node #1</strong>
-            <button type="button" class="btn danger btn-remove-member-row" style="display:none;">Hapus</button>
+      <div class="u-578b24" id="members-container">
+        <div class="member-row panel u-b7407a">
+          <div class="u-f20990">
+            <strong class="member-row-title u-766745">Node #1</strong>
+            <button type="button" class="btn danger btn-remove-member-row u-224b51">Hapus</button>
           </div>
           <div class="member-form">
             <label>Nama Server<input type="text" name="member_name" required maxlength="64" placeholder="node1" value="node1"></label>
             <label>Alamat Host (IP / Domain)<input type="text" name="member_host" required placeholder="192.168.200.120"></label>
             <label>Port Layanan<input type="text" name="member_port" id="member_port" required size="5" inputmode="numeric" placeholder="80" value="80"></label>
-            <details class="advanced-toggle" style="grid-column: 1 / -1;">
+            <details class="advanced-toggle u-e86cdd">
               <summary>Pengaturan Lanjutan Server</summary>
-              <div class="member-form" style="margin-top:8px;">
+              <div class="member-form u-68a09f">
                 <label>Bobot (Weight) <span class="muted">(0-256)</span><input type="text" name="member_weight" size="4" inputmode="numeric" placeholder="100"></label>
                 <label>Batas Maks Koneksi<input type="text" name="member_maxconn" size="6" inputmode="numeric" placeholder="1000"></label>
                 <label class="check"><input type="checkbox" name="member_backup" value="1"> Jadikan Server Cadangan (Backup)</label>
@@ -513,8 +513,8 @@
         </div>
       </div>
 
-      <div style="margin-top:12px;">
-        <button type="button" class="btn btn-add-member-row" style="font-size:12px; padding:6px 14px; font-weight:600; width:100%; border:1px dashed var(--accent); background:rgba(59, 130, 246, 0.05); color:var(--ink);">
+      <div class="u-65c1c0">
+        <button type="button" class="btn btn-add-member-row u-df24b3">
           + Tambah Node / Anggota Baru
         </button>
       </div>
@@ -524,7 +524,7 @@
   <div class="wizard-step">
     <div class="wizard-num">&check;</div>
     <div class="wizard-body">
-      <button type="submit" class="primary" style="padding:10px 24px; font-size:14px; font-weight:600;">Pratinjau &amp; Validasi Pool</button>
+      <button type="submit" class="primary u-5aea81">Pratinjau &amp; Validasi Pool</button>
     </div>
   </div>
 </div>
@@ -538,7 +538,7 @@
   <p><strong>Yang akan ditambahkan ke konfigurasi:</strong></p>
   <pre>{{.Block}}</pre>
   {{if .Validation.OK}}
-  <p style="color:var(--ok)"><strong>Konfigurasi valid dan siap diterapkan.</strong></p>
+  <p class="u-733461"><strong>Konfigurasi valid dan siap diterapkan.</strong></p>
   <form hx-post="/api/pools/new/apply" hx-target="#pool-result-new" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Buat pool {{.Spec.Name}} dan muat ulang HAProxy sekarang?">
     <input type="hidden" name="pool_name" value="{{.Spec.Name}}">
     <input type="hidden" name="profile" value="{{.Spec.Profile}}">
@@ -566,7 +566,7 @@
     <button type="submit" class="primary">Buat Pool &amp; Terapkan</button>
   </form>
   {{else}}
-  <p style="color:var(--bad)"><strong>Konfigurasi hasil perubahan tidak valid, tidak bisa diterapkan.</strong></p>
+  <p class="u-a22b6a"><strong>Konfigurasi hasil perubahan tidak valid, tidak bisa diterapkan.</strong></p>
   <pre>{{.Validation.Output}}</pre>
   {{end}}
 </div>
@@ -593,11 +593,11 @@
     <td><strong>{{.}}</strong></td>
     {{if $.CanAdmin}}
     <td>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <form hx-post="/api/pools/{{$.Pool}}/domains/preview" hx-target="#domain-result" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}' style="display:flex; gap:6px; align-items:center;">
+      <div class="u-6121e5">
+        <form class="u-3e22b6" hx-post="/api/pools/{{$.Pool}}/domains/preview" hx-target="#domain-result" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}'>
           <input type="hidden" name="op" value="rename">
           <input type="hidden" name="old" value="{{.}}">
-          <input type="text" name="new" placeholder="nama-baru.contoh.id" aria-label="Nama domain baru untuk {{.}}" required style="min-width:220px;">
+          <input class="u-ad9e48" type="text" name="new" placeholder="nama-baru.contoh.id" aria-label="Nama domain baru untuk {{.}}" required>
           <button type="submit">Ganti nama</button>
         </form>
         <form hx-post="/api/pools/{{$.Pool}}/domains/preview" hx-target="#domain-result" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}'>
@@ -613,11 +613,11 @@
 </table></div>
 {{end}}
 {{if .CanAdmin}}
-<form hx-post="/api/pools/{{.Pool}}/domains/preview" hx-target="#domain-result" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:12px;">
+<form class="u-835371" hx-post="/api/pools/{{.Pool}}/domains/preview" hx-target="#domain-result" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}'>
   <input type="hidden" name="op" value="add">
-  <input type="text" name="new" placeholder="domain-tambahan.contoh.id" aria-label="Domain tambahan" required style="min-width:260px;">
+  <input class="u-3a45c8" type="text" name="new" placeholder="domain-tambahan.contoh.id" aria-label="Domain tambahan" required>
   <button type="submit">Tambah domain</button>
-  <span class="hint" style="margin:0">Menambah tidak menghapus yang lama, jadi Anda bisa memindahkan DNS bertahap.</span>
+  <span class="hint u-e2b74b">Menambah tidak menghapus yang lama, jadi Anda bisa memindahkan DNS bertahap.</span>
 </form>
 {{end}}
 {{end}}
@@ -625,7 +625,7 @@
 {{define "pool_domain_preview.html"}}
 <div class="panel preview-box">
   {{if .Plan.Err}}
-  <p style="color:var(--bad)"><strong>{{.Plan.Err}}</strong></p>
+  <p class="u-a22b6a"><strong>{{.Plan.Err}}</strong></p>
   {{else}}
   <p><strong>Yang akan dilakukan:</strong> {{.Plan.Summary}}</p>
   {{if .Plan.MapOps}}<ul>{{range .Plan.MapOps}}<li>{{.}}</li>{{end}}</ul>{{end}}
@@ -642,7 +642,7 @@
   </div>
   {{end}}
   {{if .Validation.OK}}
-  {{if .Plan.Changes}}<p style="color:var(--ok)"><strong>Konfigurasi valid.</strong></p>{{end}}
+  {{if .Plan.Changes}}<p class="u-733461"><strong>Konfigurasi valid.</strong></p>{{end}}
   <form hx-post="/api/pools/{{.Plan.Pool}}/domains/apply" hx-target="#domain-result" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="{{.Plan.Summary}}? HAProxy akan dimuat ulang sekarang.">
     <input type="hidden" name="op" value="{{.Plan.Op}}">
     <input type="hidden" name="old" value="{{.Plan.Old}}">
@@ -650,7 +650,7 @@
     <button type="submit" class="primary">Terapkan</button>
   </form>
   {{else}}
-  <p style="color:var(--bad)"><strong>Konfigurasi hasil perubahan tidak valid, tidak bisa diterapkan.</strong></p>
+  <p class="u-a22b6a"><strong>Konfigurasi hasil perubahan tidak valid, tidak bisa diterapkan.</strong></p>
   <pre>{{.Validation.Output}}</pre>
   {{end}}
   {{end}}

@@ -1,16 +1,16 @@
 {{define "queue.html"}}{{template "chrome_header" .}}{{template "queue_content" .}}{{template "chrome_footer" .}}{{end}}
 
 {{define "queue_content"}}
-<div class="page-header" style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px;">
+<div class="page-header u-5bd12c">
   <div>
     <h1>{{t .Language "queue_mgmt_title"}}</h1>
     <p class="hint">{{t .Language "queue_desc"}}</p>
   </div>
-  <div style="display:flex; gap:8px;">
-    <a href="/queue/waiting-room" target="_blank" class="btn" style="display:inline-flex; align-items:center; gap:6px; text-decoration:none;">
+  <div class="u-13262f">
+    <a href="/queue/waiting-room" target="_blank" class="btn u-fcbce5">
       {{t .Language "queue_visitor_view_btn"}}
     </a>
-    <a href="/config/error-pages?code=429" class="btn" style="display:inline-flex; align-items:center; gap:6px; text-decoration:none;">
+    <a href="/config/error-pages?code=429" class="btn u-fcbce5">
       {{t .Language "queue_customize_btn"}}
     </a>
   </div>
@@ -23,7 +23,7 @@
 </div>
 {{else}}
 
-<div class="kpi-grid" style="margin-bottom:20px;">
+<div class="kpi-grid u-7002f9">
   <div class="kpi-card">
     <span class="label">{{t .Language "queue_total_events"}}</span>
     <span class="value" id="queue-depth-val">{{.Total}}</span>
@@ -43,23 +43,23 @@
 
 <!-- Queue Management Panel -->
 <div class="panel">
-  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
+  <div class="u-09b803">
     <div>
-      <h3 style="margin:0; font-size:16px;">{{t .Language "queue_events_list"}}</h3>
-      <span class="muted" style="font-size:12px;">{{t .Language "queue_events_sub"}}</span>
+      <h3 class="u-cf07f5">{{t .Language "queue_events_list"}}</h3>
+      <span class="muted u-345895">{{t .Language "queue_events_sub"}}</span>
     </div>
     
-    <div style="display:flex; gap:8px; align-items:center;">
-      <button type="button" class="btn" id="btn-refresh-queue" style="font-size:12px; padding:6px 12px;">
+    <div class="u-b13125">
+      <button type="button" class="btn u-6b230a" id="btn-refresh-queue">
         {{t .Language "queue_refresh_btn"}}
       </button>
-      <button type="button" class="btn danger" id="btn-clear-queue" style="font-size:12px; padding:6px 12px;">
+      <button type="button" class="btn danger u-6b230a" id="btn-clear-queue">
         {{t .Language "queue_clear_btn"}}
       </button>
     </div>
   </div>
 
-  <div id="queue-action-feedback" style="margin-bottom:12px;"></div>
+  <div class="u-7b754e" id="queue-action-feedback"></div>
 
   {{if not .Events}}
   <div class="empty-state">
@@ -76,16 +76,16 @@
           <th>{{t .Language "queue_col_pool"}}</th>
           <th>{{t .Language "status"}}</th>
           <th>{{t .Language "queue_col_detail"}}</th>
-          <th style="text-align:right;">{{t .Language "queue_col_actions"}}</th>
+          <th class="u-7851db">{{t .Language "queue_col_actions"}}</th>
         </tr>
       </thead>
       <tbody>
         {{range .Events}}
         <tr>
-          <td class="muted" style="white-space:nowrap; font-size:12px;">
+          <td class="muted u-8b6dde">
             {{if .Time.IsZero}}-{{else}}{{.Time.Format "2006-01-02 15:04:05"}}{{end}}
           </td>
-          <td style="font-weight:600; font-family:ui-monospace, monospace;">
+          <td class="u-0621ad">
             {{if .ClientIP}}{{ip .ClientIP}}{{else}}<span class="muted">-</span>{{end}}
           </td>
           <td>
@@ -104,12 +104,12 @@
               <span class="muted">-</span>
             {{end}}
           </td>
-          <td style="font: 12px/1.4 ui-monospace, monospace; word-break: break-all; max-width:320px;">
+          <td class="u-b54fdc">
             {{if .Raw}}{{.Raw}}{{else if .RawJSON}}{{.RawJSON}}{{else}}-{{end}}
           </td>
-          <td style="text-align:right; white-space:nowrap;">
+          <td class="u-1c7cd4">
             {{if .ClientIP}}
-            <div style="display:inline-flex; gap:6px;">
+            <div class="u-52839b">
               <button type="button" class="btn btn-release-ip" data-ip="{{ip .ClientIP}}" data-pool="{{.Pool}}">
                 {{t $.Language "queue_btn_release_ip"}}
               </button>
@@ -133,19 +133,19 @@
 </div>
 
 <!-- Virtual Waiting Room Live Preview Section -->
-<details class="panel" style="margin-top:24px;">
-  <summary style="cursor:pointer; font-weight:600;">{{t .Language "queue_preview_title"}}</summary>
-  <div style="display:flex; justify-content:space-between; align-items:center; margin:12px 0;">
+<details class="panel u-5c2918">
+  <summary class="u-bf64dd">{{t .Language "queue_preview_title"}}</summary>
+  <div class="u-31c5b6">
     <div>
-      <span class="muted" style="font-size:13px;">{{t .Language "queue_preview_desc"}}</span>
+      <span class="muted u-766745">{{t .Language "queue_preview_desc"}}</span>
     </div>
-    <a href="/config/error-pages?code=429" class="btn" style="font-size:12px; padding:6px 12px;">
+    <a href="/config/error-pages?code=429" class="btn u-6b230a">
       {{t .Language "queue_edit_template_btn"}}
     </a>
   </div>
 
-  <div style="border-radius:10px; overflow:hidden; border:1px solid var(--border); background:var(--surface);">
-    <iframe src="/queue/waiting-room" style="width:100%; height:450px; border:none;" sandbox="allow-scripts allow-same-origin"></iframe>
+  <div class="u-3edfc2">
+    <iframe class="u-36f967" src="/queue/waiting-room" sandbox="allow-scripts allow-same-origin"></iframe>
   </div>
 </details>
 {{end}}

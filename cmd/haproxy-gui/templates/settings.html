@@ -54,9 +54,9 @@
 {{end}}
 
 {{define "settings.html"}}{{template "chrome_header" .}}
-<div class="page-header" style="margin-bottom:16px;">
+<div class="page-header u-d32779">
   <h1>{{t .Language "settings_title"}}</h1>
-  <p class="hint" style="margin:0;">{{t .Language "settings_desc"}}</p>
+  <p class="hint u-e2b74b">{{t .Language "settings_desc"}}</p>
 </div>
 {{if .ShowSettings}}{{template "settings_sections" .}}{{end}}
 {{template "chrome_footer" .}}{{end}}

@@ -13,7 +13,7 @@
     <li>Isi salah satu: <code>KONSOLGW_OMNIROUTE_URL</code> (dan <code>KONSOLGW_OMNIROUTE_API_KEY</code>), <code>KONSOLGW_GEMINI_API_KEY</code>, atau <code>KONSOLGW_ANTHROPIC_API_KEY</code>.</li>
     <li>Restart layanan: <code>sudo systemctl restart haproxy-gui</code>.</li>
   </ol>
-  <p class="hint" style="margin:10px 0 0;">Ringkasan insiden dikirim ke penyedia AI tanpa password/token, tetapi alamat IP klien ikut terkirim.</p>
+  <p class="hint u-8003ca">Ringkasan insiden dikirim ke penyedia AI tanpa password/token, tetapi alamat IP klien ikut terkirim.</p>
 </div>
 {{end}}
 
@@ -46,8 +46,8 @@
 <div class="panel notice-bad" role="alert"><strong>{{.Error}}</strong></div>
 {{else if .Answer}}
 <div class="panel">
-  <h3 style="margin-top:0">Jawaban</h3>
-  <p style="white-space:pre-wrap">{{.Answer.Answer}}</p>
+  <h3 class="u-88aa25">Jawaban</h3>
+  <p class="u-4f5f61">{{.Answer.Answer}}</p>
   {{if .Answer.Timeline}}
   <h4>Linimasa korelasi</h4>
   <ol>{{range .Answer.Timeline}}<li>{{.}}</li>{{end}}</ol>
