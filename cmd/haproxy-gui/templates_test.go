@@ -327,6 +327,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"security_event.html", http.MethodGet, "/security/events/1", nil, "brute_force"},
 		{"security_ip.html", http.MethodGet, "/security/ip/10.0.0.9", nil, "10.0.0.9"},
 		{"incidents.html", http.MethodGet, "/incidents", nil, "Serangan Brute Force"},
+		{"incident_tiles", http.MethodGet, "/incidents", nil, `id="incident-tiles"`},
 		{"incident_new.html", http.MethodGet, "/incidents/new", nil, "Buat Insiden Baru"},
 		{"incident_detail.html", http.MethodGet, "/incidents/1", nil, "Serangan Brute Force"},
 		{"blocked.html", http.MethodGet, "/security/blocked", nil, "IP Diblok"},
