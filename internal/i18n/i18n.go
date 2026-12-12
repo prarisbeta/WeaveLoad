@@ -34,6 +34,10 @@ var idCatalog = map[string]string{
 	"nav_grp_selidiki": "Selidiki",
 	"nav_grp_tindak": "Tindak",
 	"nav_grp_atur": "Atur",
+	"hdr_connected": "Terhubung",
+	"hdr_disconnected": "Tidak terhubung",
+	"hdr_bell": "Perhatian",
+	"hdr_account": "Akun",
 	"nav_blocked": "IP Diblok",
 	"nav_events": "Kejadian",
 
@@ -515,6 +519,10 @@ var enCatalog = map[string]string{
 	"nav_grp_selidiki": "Investigate",
 	"nav_grp_tindak": "Act",
 	"nav_grp_atur": "Configure",
+	"hdr_connected": "Connected",
+	"hdr_disconnected": "Disconnected",
+	"hdr_bell": "Attention",
+	"hdr_account": "Account",
 	"nav_blocked": "Blocked IPs",
 	"nav_events": "Events",
 
@@ -996,6 +1004,10 @@ var zhCatalog = map[string]string{
 	"nav_grp_selidiki": "调查",
 	"nav_grp_tindak": "处置",
 	"nav_grp_atur": "设置",
+	"hdr_connected": "已连接",
+	"hdr_disconnected": "未连接",
+	"hdr_bell": "待处理",
+	"hdr_account": "账户",
 	"nav_blocked": "已封禁 IP",
 	"nav_events": "事件",
 
@@ -1477,6 +1489,10 @@ var jaCatalog = map[string]string{
 	"nav_grp_selidiki": "調査",
 	"nav_grp_tindak": "対処",
 	"nav_grp_atur": "設定",
+	"hdr_connected": "接続済み",
+	"hdr_disconnected": "未接続",
+	"hdr_bell": "要対応",
+	"hdr_account": "アカウント",
 	"nav_blocked": "ブロック済み IP",
 	"nav_events": "イベント",
 

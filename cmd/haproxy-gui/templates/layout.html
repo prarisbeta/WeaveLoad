@@ -96,7 +96,7 @@
   --accent: #1d4ed8;
   --accent-ink: #ffffff;
   --accent-soft: #e3ecfd;
-  --ok: #15803d;
+  --ok: #166534;
   --ok-soft: #e7f6ec;
   --warn: #b45309;
   --warn-soft: #fdf1e1;
@@ -168,6 +168,15 @@ a { color: var(--accent); }
 .user-meta { min-width: 0; }
 .user-email { font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 148px; }
 .user-role { font-size: 11.5px; color: var(--ink-muted); }
+.app-header { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 10px 24px 0; min-width: 0; }
+.status-badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); }
+.status-badge.bad { background: var(--bad-soft); color: var(--bad); }
+.bell { position: relative; text-decoration: none; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); }
+.bell-count { position: absolute; top: 4px; right: 4px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 11px; text-align: center; }
+.account-menu { position: relative; }
+.account-menu > summary { list-style: none; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
+.account-body { position: absolute; right: 0; top: 100%; z-index: 20; min-width: 220px; max-width: min(90vw, 320px); padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.account-email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-size: 13px; }
 .logout-form { margin: 6px 0 0; }
 .logout-btn {
   width: 100%; text-align: left; background: none; border: 0; color: var(--ink-muted);
@@ -550,6 +559,20 @@ code { font: 12.5px ui-monospace, "SFMono-Regular", Menlo, monospace; background
       <strong>{{t .Language "brand_name"}}</strong>
     </div>
     <a class="skip-link" href="#main-content">{{t .Language "skip_to_content"}}</a>
+    <header class="app-header">
+      {{if .Header.Known}}<span class="status-badge {{if .Header.Connected}}ok{{else}}bad{{end}}">{{if .Header.Connected}}{{t .Language "hdr_connected"}}{{else}}{{t .Language "hdr_disconnected"}}{{end}}</span>{{end}}
+      {{if .Header.ShowBell}}<a class="bell" href="/secops" aria-label="{{t .Language "hdr_bell"}}">&#128276;{{if .Header.Attention}}<span class="bell-count">{{.Header.Attention}}</span>{{end}}</a>{{end}}
+      <details class="account-menu">
+        <summary>{{t .Language "hdr_account"}}</summary>
+        <div class="account-body">
+          <div class="account-email">{{.User.Email}}</div>
+          <form method="post" action="/auth/logout">
+            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+            <button type="submit" class="logout-btn">{{t .Language "logout"}}</button>
+          </form>
+        </div>
+      </details>
+    </header>
     <main id="main-content">
 {{end}}
 

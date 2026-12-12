@@ -20,7 +20,7 @@ type Chrome struct {
 	Active   string
 	Language string
 	// Status feeds the header badge and bell; zero when no probe is set.
-	Status ChromeStatus
+	Header ChromeStatus
 }
 
 // NewChrome builds Chrome for the current request. Call once per handler,
@@ -51,5 +51,5 @@ func NewChrome(r *http.Request, active string) Chrome {
 	if p := currentChromeProbe(); p != nil {
 		status = p(r)
 	}
-	return Chrome{User: u, CSRFToken: sess.CSRFToken, Active: active, Language: lang, Status: status}
+	return Chrome{User: u, CSRFToken: sess.CSRFToken, Active: active, Language: lang, Header: status}
 }
