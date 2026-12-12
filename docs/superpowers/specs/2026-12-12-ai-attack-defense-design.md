@@ -67,7 +67,7 @@ Di setiap frontend publik, setelah `capture request header Host len 64` yang sud
 ```
 capture request header User-Agent len 128
 capture request header Accept-Language len 32
-http-request capture req.hdr_names(,),xxh32 len 10
+http-request capture req.hdr_names(:),xxh32 len 10
 ```
 
 httplog menulis tangkapan sebagai `{host|ua|al|hash}`. `haproxylog.Line` mendapat field

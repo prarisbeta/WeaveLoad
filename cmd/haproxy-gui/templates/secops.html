@@ -138,6 +138,17 @@
 </div>
 {{end}}{{end}}
 {{if eq .Tab "blocked"}}
+{{if .FPGaps}}
+<div class="panel notice-warn" role="note">
+  <strong>Sidik jari klien belum dicatat di: {{range $i, $g := .FPGaps}}{{if $i}}, {{end}}{{$g}}{{end}}.</strong>
+  <p>Tanpa ini log tidak memuat User-Agent, bahasa, dan urutan header, sehingga penyerang yang berganti-ganti IP tidak bisa dikelompokkan.</p>
+  {{if .CanConfig}}
+  <form method="post" action="/api/fingerprint/enable" data-confirm="Pasang pencatatan sidik jari klien di frontend publik? HAProxy akan dimuat ulang, dan dikembalikan otomatis bila konfigurasi gagal.">
+    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="return" value="/secops?tab=blocked"><button type="submit">Aktifkan sidik jari klien</button>
+  </form>
+  {{else}}<p class="muted">Minta admin dengan hak konfigurasi untuk mengaktifkannya.</p>{{end}}
+</div>
+{{end}}
 {{if .Gaps}}
 <div class="panel notice-bad" role="alert">
   <strong>Blokir belum ditegakkan di: {{range $i, $g := .Gaps}}{{if $i}}, {{end}}{{$g}}{{end}}.</strong>
