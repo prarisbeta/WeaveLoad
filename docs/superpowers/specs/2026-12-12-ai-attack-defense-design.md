@@ -114,7 +114,9 @@ File yang dikelola GUI di samping `blocklist_ip.lst`:
 - `ai_crawlers.map` — potongan UA → nama crawler (GPTBot, ChatGPT-User, OAI-SearchBot,
   ClaudeBot, Claude-User, anthropic-ai, CCBot, PerplexityBot, Bytespider, Google-Extended,
   Applebot-Extended, Meta-ExternalAgent, Amazonbot, dll.).
-- `ai_crawler_policy.map` — host → `allow` | `limit` | `block`; default `allow`.
+- `ai_crawler_policy.map` — host → `allow` | `limit` | `block`; default **`limit`**
+  (keputusan pengguna): crawler AI asli boleh masuk tetapi dibatasi, default 30 request
+  per menit per crawler per host, bisa diatur per host.
 
 Aturan HAProxy per frontend publik (dipasang dengan alur preview/apply yang sama):
 
@@ -122,7 +124,7 @@ Aturan HAProxy per frontend publik (dipasang dengan alur preview/apply yang sama
 acl kgw_trap path,lower -m beg -f /etc/haproxy/trap_paths.lst
 http-request return status 404 if kgw_trap
 acl kgw_ai_bot req.hdr(user-agent),map_sub(/etc/haproxy/ai_crawlers.map) -m found
-http-request deny deny_status 403 if kgw_ai_bot { req.hdr(host),lower,map(/etc/haproxy/ai_crawler_policy.map,allow) -m str block }
+http-request deny deny_status 403 if kgw_ai_bot { req.hdr(host),lower,map(/etc/haproxy/ai_crawler_policy.map,limit) -m str block }
 ```
 
 Kebijakan `limit` memakai stick-table terpisah dengan kunci nama crawler dan menjawab 429
@@ -142,7 +144,8 @@ Deteksi di engine:
 Policy engine sudah punya TTL, `ExpireDue`, kill switch, batas per jam, dan `ProtectedCIDRs`.
 Yang kurang adalah izin auto per sumber.
 
-- `policy.Config` mendapat `AutoRules []string` (default `["trap_hit"]`) dan
+- `policy.Config` mendapat `AutoRules []string` (default **semua rule yang diizinkan**:
+  `trap_hit`, `cluster_attack`, `cti_critical`, `fake_crawler`, keputusan pengguna) dan
   `AutoTTL time.Duration` (default 30 menit, batas 15–60 menit).
 - Detektor mengajukan aksi dengan `Source: "rule:<nama>"`. Bila nama rule ada di
   `AutoRules`, `MaxMode` dibiarkan kosong dan mode dinaikkan ke `auto` walau mode `block_ip`
@@ -174,15 +177,23 @@ Yang kurang adalah izin auto per sumber.
 - `Digest` mengelompokkan notice per frontend lalu per serangan, sehingga satu serangan
   menjadi satu blok pesan. Format contoh:
 
+  Pesan dibuat **ringkas, tiga baris** (keputusan pengguna); rincian lain (host, pool,
+  ASN, contoh path, jumlah request) ada di halaman detail:
+
 ```
-[haproxy-cni] SERANGAN TINGGI — frontend https_in
-Host: www.contoh.id → pool web_cni
-Jenis: pemindaian path, kelompok 37 IP (AS12345 Contoso; ID, US)
-10:02–10:07 WIB · 4.210 req · 92% 404
-Contoh: GET /.env, /wp-login.php
+[haproxy-cni] TINGGI · https_in · pemindaian path · 37 IP
 Tindakan: auto-block 30 mnt (s/d 10:37)
-Detail: https://103.31.159.8:9443/security/events/123
+Buka blokir: https://103.31.159.8:9443/a/7Kq2…  ·  Detail: https://103.31.159.8:9443/security/events/123
 ```
+
+- **Link aksi.** Notifikasi berisi link "Buka blokir" (untuk blok auto) atau "Setujui" /
+  "Tolak" (untuk usulan). Link berisi token acak sekali pakai yang berlaku 24 jam dan hanya
+  menunjuk satu aksi. Link **tidak** menjalankan apa pun: ia membuka halaman konfirmasi yang
+  mewajibkan login, memeriksa izin peran, dan meminta klik dengan token CSRF. Token disimpan
+  sebagai hash; pemakaian dan kegagalan masuk audit log.
+- **Ringkasan harian.** Pukul 08:00 WIB (bisa diatur) dikirim satu pesan: jumlah IP diblok
+  per sumber, frontend paling diserang (top 3), crawler AI teratas, blok yang masih aktif,
+  dan usulan yang menunggu. Ringkasan dikirim walau tidak ada serangan ("tidak ada serangan").
 
 - Path contoh dan nama host berasal dari penyerang: dibersihkan seperti 2.5, dipotong
   64 karakter, dan dikirim sebagai teks biasa (tanpa parse mode Markdown/HTML di Telegram).
@@ -225,11 +236,35 @@ Tool baru, semuanya baca-saja kecuali usulan yang tetap menunggu manusia:
 - `get_ai_crawler_activity(host?, since?)` — crawler AI per host: nama, terverifikasi atau
   palsu, jumlah request, kebijakan yang berlaku.
 - `propose_unblock(ip, reason)` — usulan membuka blokir, menunggu persetujuan manusia.
+- `propose_block_cluster(cluster_id, reason)` — usulan blok semua anggota satu kelompok
+  sekaligus (per IP, atau CIDR `/24` sesuai 2.2). Tetap menunggu persetujuan manusia dan
+  tunduk pada `ProtectedCIDRs` serta batas per jam.
+- `get_waf_top_rules(frontend?, since?)` — rule Coraza yang paling sering cocok: ID rule,
+  kelas serangan, jumlah, jumlah IP, frontend/host, contoh URI, dan berapa yang diblok vs
+  hanya terdeteksi. Untuk menyetel false positive.
+- `list_blocked_ips` menerima `format` = `json` (default) | `csv` | `ndjson`, agar hasilnya
+  bisa langsung dikirim ke SIEM. Format yang sama tersedia di `GET /api/v1/blocked?format=`.
 
 Tool lama diperbarui: `get_ip_profile` menyebut status blokir dan sumbernya;
 `list_security_events` menerima rule baru (`trap_hit`, `fake_crawler`, `cluster_attack`);
 `list_waf_events` membedakan "diblok" dan "hanya terdeteksi". Semua keluaran tool tetap
 melewati pembersihan 2.5. `docs/MCP_INTEGRATION.md` dan daftar di halaman MCP/AI diperbarui.
+
+### 2.9 GUI lebih sederhana
+
+Pengguna meminta GUI yang lebih sederhana, dengan mockup sebelum kode. Gelombang 1 mencakup:
+
+- **Navigasi** 19 tautan menjadi empat grup: **Pantau** (Dashboard, Trafik),
+  **Selidiki** (Pusat Keamanan, Tanya Gateway, Log), **Tindak** (Pools & Node, Konfigurasi),
+  **Atur** (Pengaturan, Pengguna, Audit). Sertifikat, ACL/Map, Error Pages, MCP/AI, Fleet,
+  Antrean dan WAF menjadi tab atau sub-halaman dari induknya, bukan menu sendiri.
+- **Pusat Keamanan** menjadi satu halaman dengan tiga bagian: kartu **Serangan aktif per
+  frontend** (jenis, jumlah IP, tindakan), tabel **IP Diblok** (2.7), dan **Menunggu
+  persetujuan**. Tab Kejadian, Insiden, Policy dan WAF tetap ada sebagai tab di halaman itu.
+- **Dashboard** ringkas: status gateway, trafik 1 jam, serangan aktif, blok aktif.
+
+Mockup dibuat dan disetujui pengguna sebelum template diubah. URL lama tetap berfungsi
+(redirect ke halaman baru) agar bookmark dan link notifikasi lama tidak rusak.
 
 ## 3. Alur data
 
@@ -266,5 +301,5 @@ AI copilot / investigate ◀── data dipagari + dibersihkan; usulan divalidas
 
 Rilis bertahap di 103.31.159.8: binary baru dulu (fitur tidak aktif sampai map dipasang),
 lalu pasang tangkapan header dan ukur hash selama minimal satu hari, lalu pasang trap dan
-kebijakan crawler, lalu aktifkan `AutoRules` (`trap_hit` dulu, rule lain setelah dilihat
-di mode shadow).
+kebijakan crawler, lalu aktifkan `AutoRules` (keempat rule aktif sejak awal sesuai keputusan
+pengguna; kill switch siap bila ada salah blok).
