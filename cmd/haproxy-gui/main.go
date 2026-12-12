@@ -38,6 +38,7 @@ import (
 	"haproxy-gui/internal/retention"
 	"haproxy-gui/internal/runtime"
 	"haproxy-gui/internal/security"
+	"haproxy-gui/internal/security/cluster"
 	"haproxy-gui/internal/signals"
 	"haproxy-gui/internal/stats"
 	"haproxy-gui/internal/store"
@@ -441,7 +442,7 @@ func run() error {
 	go sweeper.Run(retentionCtx, time.Hour)
 	go expirePolicyPeriodically(retentionCtx, policyEngine)
 	go pushRateLimitEventsPeriodically(s, cf, cfg.LogPath)
-	if err := runSecurityEnginePeriodically(s, cfg.LogPath, policyEngine, intel, notifier, hub, gate.Allows("anomaly"), wafConfig, whitelist, fileAllowlist); err != nil {
+	if err := runSecurityEnginePeriodically(s, cfg.LogPath, policyEngine, intel, notifier, hub, gate.Allows("anomaly"), wafConfig, whitelist, fileAllowlist, geo); err != nil {
 		log.Printf("security engine disabled: %v", err)
 	}
 
@@ -559,7 +560,7 @@ func (l *lazyTail) ReadNewRaw() ([]string, error) {
 	return l.t.ReadNewRaw()
 }
 
-func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.Engine, intel *threatintel.Service, nf *notify.Notifier, hub *signals.Hub, withAnomaly bool, wafConfig waf.Config, whitelist *security.Whitelist, allowlist *security.FileAllowlist) error {
+func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.Engine, intel *threatintel.Service, nf *notify.Notifier, hub *signals.Hub, withAnomaly bool, wafConfig waf.Config, whitelist *security.Whitelist, allowlist *security.FileAllowlist, geo *geoip.Locator) error {
 	tailer, err := haproxylog.NewTailerAtEnd(logPath)
 	if err != nil {
 		return err
@@ -579,6 +580,8 @@ func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.En
 		Anomaly:   tracker,
 		Whitelist: whitelist,
 		Allowlist: allowlist,
+		Cluster:   cluster.New(cluster.DefaultConfig()),
+		Geo:       geo,
 		Sources:   wafSources(wafConfig),
 		RedisOpts: func() (redisping.Options, bool) {
 			rs, err := s.GetRedisSettings()

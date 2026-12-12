@@ -12,6 +12,7 @@ import (
 	"haproxy-gui/internal/notify"
 	"haproxy-gui/internal/policy"
 	"haproxy-gui/internal/redisping"
+	"haproxy-gui/internal/security/cluster"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/threatintel"
 )
@@ -75,6 +76,12 @@ type Runner struct {
 	// Allowlist, when set, is the file HAProxy enforces as its allowlist.
 	// Detectors ignore its IPs just as they ignore Whitelist ones.
 	Allowlist *FileAllowlist
+
+	// Cluster, when set, groups IPs that trip detectors while sharing a client
+	// fingerprint, a network or an ASN, and raises cluster_attack for each
+	// group. Geo, when set, supplies the ASN.
+	Cluster *cluster.Aggregator
+	Geo     GeoLookup
 
 	// Now defaults to time.Now; overridable for tests.
 	Now func() time.Time
@@ -162,6 +169,7 @@ func (r *Runner) Tick() error {
 	}
 
 	detections := r.dropWhitelisted(r.Engine.Ingest(lines, t))
+	detections = append(detections, r.trackClusters(detections, t)...)
 	touchedIPs := map[string]bool{}
 	eventIDs := map[string]int64{} // fingerprint -> event id, for policy links
 	for _, d := range detections {

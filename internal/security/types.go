@@ -20,8 +20,9 @@ const (
 	RuleThreatIntel    Rule = "threat_intel"
 	RuleKnownBadIP     Rule = "known_bad_ip"
 	RuleTrafficAnomaly Rule = "traffic_anomaly"
-	RuleWAFBlock       Rule = "waf_block"   // the WAF's anomaly score exceeded its threshold
-	RuleWAFAnomaly     Rule = "waf_anomaly" // attack rules matched without reaching a verdict
+	RuleWAFBlock       Rule = "waf_block"      // the WAF's anomaly score exceeded its threshold
+	RuleWAFAnomaly     Rule = "waf_anomaly"    // attack rules matched without reaching a verdict
+	RuleClusterAttack  Rule = "cluster_attack" // many IPs sharing a fingerprint, network or ASN act alike
 )
 
 // Severity ranks how serious a Detection is. Higher severities contribute
@@ -51,6 +52,7 @@ type SubjectType string
 const (
 	SubjectIP      SubjectType = "ip"
 	SubjectBackend SubjectType = "backend"
+	SubjectCluster SubjectType = "cluster" // a group key such as "fp:3fa2c1d9" or "net:203.0.113.0/24"
 )
 
 // RiskState buckets a computed risk Score into a human-meaningful state.
@@ -77,6 +79,8 @@ type Detection struct {
 	SubjectType SubjectType
 	Subject     string // an IP address, or a backend name
 	Pool        string // the backend/pool name, when known, even for SubjectIP
+	Frontend    string // the frontend the client hit, when known
+	Host        string // the Host header the client asked for, when known
 	FirstSeen   time.Time
 	LastSeen    time.Time
 	Count       int

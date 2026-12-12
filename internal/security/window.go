@@ -33,6 +33,7 @@ type ipWindow struct {
 	lastActive time.Time
 	ewmaRate   float64 // requests/minute, only meaningful once warm
 	firstSeen  time.Time
+	meta       IPMeta // what the latest request from this IP looked like
 }
 
 // ipWindowCapacity is how many 1-minute buckets are retained per IP — 60

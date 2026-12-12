@@ -96,6 +96,7 @@ func (e *Engine) recordIP(l haproxylog.Line, now time.Time) {
 		e.ips[l.ClientIP] = w
 	}
 	w.lastActive = now
+	w.meta.update(l)
 	b := w.bucketFor(now)
 	b.req++
 	if strings.EqualFold(l.Method, "POST") {
@@ -226,7 +227,19 @@ func (e *Engine) detectIP(ip string, now time.Time) []Detection {
 	if d, ok := e.checkThreatIntel(ip, w, now); ok {
 		out = appendIfNew(out, e, d)
 	}
+	for i := range out {
+		w.meta.stamp(&out[i])
+	}
 	return out
+}
+
+// Meta returns what the engine last saw from ip: frontend, host and client
+// fingerprint. The zero value means the IP is unknown.
+func (e *Engine) Meta(ip string) IPMeta {
+	if w := e.ips[ip]; w != nil {
+		return w.meta
+	}
+	return IPMeta{}
 }
 
 // checkThreatIntel turns CTI signature hits (see internal/cti) in the window
