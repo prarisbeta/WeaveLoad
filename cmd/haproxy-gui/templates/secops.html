@@ -163,6 +163,17 @@
   {{else}}<p class="muted">Minta admin dengan hak konfigurasi untuk mengaktifkannya.</p>{{end}}
 </div>
 {{end}}
+{{if .TrapGaps}}
+<div class="panel notice-warn" role="note">
+  <strong>URL jebakan dan batas crawler AI belum dipasang di: {{range $i, $g := .TrapGaps}}{{if $i}}, {{end}}{{$g}}{{end}}.</strong>
+  <p>Jalur seperti /.env dibalas 404 lalu IP pemanggil ditandai, dan crawler AI dibatasi 30 permintaan per menit.</p>
+  {{if .CanConfig}}
+  <form method="post" action="/api/traps/enable" data-confirm="Pasang URL jebakan dan batas crawler AI di frontend publik? HAProxy akan dimuat ulang, dan dikembalikan otomatis bila konfigurasi gagal.">
+    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="return" value="/secops?tab=blocked"><button type="submit">Aktifkan URL jebakan</button>
+  </form>
+  {{else}}<p class="muted">Minta admin dengan hak konfigurasi untuk mengaktifkannya.</p>{{end}}
+</div>
+{{end}}
 {{if .Gaps}}
 <div class="panel notice-bad" role="alert">
   <strong>Blokir belum ditegakkan di: {{range $i, $g := .Gaps}}{{if $i}}, {{end}}{{$g}}{{end}}.</strong>

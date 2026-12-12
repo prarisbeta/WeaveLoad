@@ -198,11 +198,12 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	tab := pickTab(r.URL.Query().Get("tab"), a)
 	var blocked []blockedRow
 	logOK := false
-	var gaps, fpGaps []string
+	var gaps, fpGaps, trGaps []string
 	if tab == "blocked" { // the log scan only runs when someone looks at this tab
 		blocked, logOK = blockedRows(a.Blocked, h.LogPath, time.Now())
 		gaps = blocklistGaps(h.Config)
 		fpGaps = fingerprintGaps(h.Config)
+		trGaps = trapGaps(h.Config)
 	}
 	renderTemplate(w, h.Templates, "secops.html", struct {
 		Chrome
@@ -216,6 +217,7 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Notice     string
 		Gaps       []string
 		FPGaps     []string
+		TrapGaps   []string
 		CanConfig  bool
 		KillSwitch bool
 		WAFState   string
@@ -232,6 +234,7 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Notice:     takeFlash(w, r),
 		Gaps:       gaps,
 		FPGaps:     fpGaps,
+		TrapGaps:   trGaps,
 		CanConfig:  u.Role.Can(store.CapManageConfig),
 		KillSwitch: h.Policy != nil && h.Policy.Config().KillSwitch,
 		WAFState:   wafState(h.Config),

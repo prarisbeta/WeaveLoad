@@ -39,3 +39,23 @@ func (h *TrapsEnforce) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	redirectPolicy(w, r, "Jebakan URL aktif di: "+strings.Join(changed, ", ")+". Crawler AI dibatasi 30 permintaan per menit per IP.")
 }
+
+// trapGaps returns the public frontends that exist but do not carry the trap
+// URLs and crawler limit. Empty when the config cannot be read.
+func trapGaps(cfg ConfigStore) []string {
+	if cfg == nil {
+		return nil
+	}
+	content, err := cfg.Active()
+	if err != nil {
+		return nil
+	}
+	state := haproxycfg.TrapsEnabled(content, BlocklistFrontends)
+	var gaps []string
+	for _, f := range BlocklistFrontends {
+		if on, exists := state[f]; exists && !on {
+			gaps = append(gaps, f)
+		}
+	}
+	return gaps
+}
