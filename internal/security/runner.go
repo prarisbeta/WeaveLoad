@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"haproxy-gui/internal/actionlink"
 	"haproxy-gui/internal/anomaly"
 	"haproxy-gui/internal/haproxylog"
 	"haproxy-gui/internal/notify"
@@ -88,6 +89,12 @@ type Runner struct {
 	// Crawlers, when set, verifies requests that claim an AI crawler
 	// User-Agent and raises fake_crawler for the ones it cannot back.
 	Crawlers *crawler.Verifier
+
+	// Links, when set, lets a notice carry a one-click revert or approve link.
+	// PublicURL is the address operators reach the gateway on; without it no
+	// links are added.
+	Links     *actionlink.Links
+	PublicURL string
 
 	// Now defaults to time.Now; overridable for tests.
 	Now func() time.Time
@@ -414,9 +421,12 @@ func (r *Runner) proposeBlocks(detections []Detection, scores map[string]float64
 	for _, d := range detections {
 		if acts := ruleActions(d, eventIDs); len(acts) > 0 {
 			for _, a := range acts {
-				if _, _, err := r.Policy.Submit(a); err != nil {
+				rec, _, err := r.Policy.Submit(a)
+				if err != nil {
 					log.Printf("security: submit block for %s: %v", a.Target, err)
+					continue
 				}
+				r.announce(rec, d)
 			}
 			continue
 		}
@@ -454,10 +464,12 @@ func (r *Runner) proposeBlocks(detections []Detection, scores map[string]float64
 			action.Reason = fmt.Sprintf("WAF blocked %d requests (anomaly score exceeded)", d.Count)
 			action.Source, action.Confidence, action.MaxMode = "auto:waf", 0.7, policy.ModePropose
 		}
-		_, _, err := r.Policy.Submit(action)
+		rec, _, err := r.Policy.Submit(action)
 		if err != nil {
 			log.Printf("security: submit block for %s: %v", d.Subject, err)
+			continue
 		}
+		r.announce(rec, d)
 	}
 }
 

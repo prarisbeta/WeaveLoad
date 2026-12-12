@@ -38,6 +38,7 @@ import (
 	"haproxy-gui/internal/retention"
 	"haproxy-gui/internal/runtime"
 	"haproxy-gui/internal/security"
+	"haproxy-gui/internal/actionlink"
 	"haproxy-gui/internal/security/cluster"
 	"haproxy-gui/internal/security/crawler"
 	"haproxy-gui/internal/signals"
@@ -337,6 +338,7 @@ func run() error {
 	defer stopNotify()
 	if notifier != nil {
 		go notifier.Run(notifyCtx)
+		go notifier.RunDaily(notifyCtx, 8, time.Local, dailyStats(s))
 	}
 
 	// One hub turns detections, policy outcomes and canary rollbacks into
@@ -421,6 +423,7 @@ func run() error {
 		wafConfig:  wafConfig,
 		wafControl: &waf.Control{Script: "/usr/local/sbin/haproxy-gui-waf", SudoBin: cfg.SudoBin},
 		policy:     policyEngine,
+		actionLinks: &actionlink.Links{Store: s},
 		canary:     canaryWatcher,
 		templates:  tpl,
 		store:      s,
@@ -583,6 +586,8 @@ func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.En
 		Allowlist: allowlist,
 		Cluster:   cluster.New(cluster.DefaultConfig()),
 		Crawlers:  &crawler.Verifier{Resolver: crawler.SystemResolver{}},
+		Links:     &actionlink.Links{Store: s},
+		PublicURL: strings.TrimRight(os.Getenv("KONSOLGW_PUBLIC_URL"), "/"),
 		Geo:       geo,
 		Sources:   wafSources(wafConfig),
 		RedisOpts: func() (redisping.Options, bool) {
@@ -603,4 +608,31 @@ func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.En
 		}
 	}()
 	return nil
+}
+
+// dailyStats reads the figures for the once-a-day summary. A failed read
+// leaves that figure at zero rather than stopping the summary.
+func dailyStats(s *store.Store) func() notify.SummaryStats {
+	return func() notify.SummaryStats {
+		now := time.Now()
+		since := now.Add(-24 * time.Hour)
+		var out notify.SummaryStats
+		if _, total, err := s.ListSecurityEvents(store.SecurityFilter{Since: since, Limit: 1}); err == nil {
+			out.Attacks = total
+		}
+		if _, clusters, err := s.ListSecurityEvents(store.SecurityFilter{Rule: "cluster_attack", Since: since, Limit: 1}); err == nil {
+			out.Clusters = clusters
+		}
+		if execd, err := s.ListPolicyActions("executed", 500); err == nil {
+			for _, a := range execd {
+				if a.ExpiresAt != nil && a.ExpiresAt.After(now) {
+					out.Blocked++
+				}
+			}
+		}
+		if pending, err := s.ListPolicyActions("pending", 500); err == nil {
+			out.Pending = len(pending)
+		}
+		return out
+	}
 }

@@ -11,6 +11,7 @@ import (
 
 	"haproxy-gui/internal/ai"
 	"haproxy-gui/internal/appconfig"
+	"haproxy-gui/internal/actionlink"
 	"haproxy-gui/internal/auth"
 	"haproxy-gui/internal/canary"
 	"haproxy-gui/internal/certs"
@@ -66,6 +67,7 @@ type routeDeps struct {
 	sys       *sysinfo.Sampler
 	cfg       appconfig.Config
 	policy    *policy.Engine
+	actionLinks *actionlink.Links // nil disables /a/{token}
 	whitelist *security.Whitelist
 	canary    *canary.Watcher
 	intel     *threatintel.Service // nil unless feeds or an AbuseIPDB key are configured
@@ -328,6 +330,10 @@ func buildRoutes(d routeDeps) http.Handler {
 	if d.fleetHub != nil {
 		mux.Handle("POST /api/v1/fleet/report", d.fleetHub)
 		mux.Handle("GET /fleet", chain(&web.FleetPageHandler{Hub: d.fleetHub, Enabled: d.fleetHub.Token != "", Templates: d.templates}, requireAuth, requireViewSecurity))
+	}
+	if d.actionLinks != nil {
+		mux.Handle("GET /a/{token}", chain(&web.ActionLinkPage{Links: d.actionLinks, Engine: d.policy}, requireAuth, requireRuntimeControl))
+		mux.Handle("POST /a/{token}", chain(&web.ActionLinkPage{Links: d.actionLinks, Engine: d.policy}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
 	}
 	for _, verb := range []string{"approve", "reject", "revert"} {
 		mux.Handle("POST /api/policy/{id}/"+verb, chain(&web.PolicyDecisionAction{Engine: d.policy, Verb: verb}, requireAuth, requireRuntimeControl, auth.RequireCSRF))

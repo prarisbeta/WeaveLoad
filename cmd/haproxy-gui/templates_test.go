@@ -52,7 +52,12 @@ func (f fileConfig) DeleteBackup(name string) error            { return nil }
 // cannedProvider answers every copilot turn with a final answer.
 type cannedProvider struct{}
 
-func (cannedProvider) Analyze(context.Context, string, string) (string, error) {
+func (cannedProvider) Analyze(_ context.Context, _, user string) (string, error) {
+	// Fetch the IP first: recommendations are kept only when the target
+	// appeared in tool data.
+	if !strings.Contains(user, "<tool_result") {
+		return `{"tool":"ip_profile","args":{"ip":"203.0.113.77"}}`, nil
+	}
 	return `{"final":{"answer":"Lonjakan SQLi dari satu IP","timeline":["09:00 lonjakan","09:02 5xx"],"recommendations":[{"action":"block_ip","target":"203.0.113.77","reason":"SQLi","confidence":0.9}]}}`, nil
 }
 

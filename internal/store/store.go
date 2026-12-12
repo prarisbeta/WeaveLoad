@@ -237,6 +237,9 @@ func (s *Store) migrate() error {
 	if err := s.migrateLinks(); err != nil {
 		return err
 	}
+	if err := s.migrateActionLinks(); err != nil {
+		return err
+	}
 	return s.migrateTOTP()
 }
 

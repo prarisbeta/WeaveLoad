@@ -18,14 +18,26 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
-// Notice is one thing worth telling an operator.
+// Notice is one thing worth telling an operator. Fields after Detail are
+// optional; a Digest line is built from whichever are set. Text taken from
+// attackers (Title, Detail, Frontend, Host, Pool) is cleaned before it is
+// rendered.
 type Notice struct {
 	Severity string // low | medium | high | critical
 	Title    string
 	Detail   string
 	At       time.Time
+
+	Frontend string // the frontend the traffic hit
+	Host     string // the Host header the client asked for
+	Pool     string // the backend pool
+	Kind     string // the detection rule, e.g. trap_hit
+	Subjects int    // how many IPs or clusters this notice covers; 0 means one
+	Action   string // what the gateway did or proposed, in plain words
+	Link     string // one-click link to revert or decide, when one exists
 }
 
 // Channel delivers a rendered digest.
@@ -160,11 +172,15 @@ func (n *Notifier) Run(ctx context.Context) {
 	}
 }
 
-// Digest renders notices as plain text: counts by severity, then the most
-// severe first, capped at 15 lines.
+// Digest renders notices as plain text: a header with counts by severity,
+// then one block of three lines per notice, grouped by frontend and most
+// severe first. Blocks are capped at 15 notices.
 func Digest(host string, notices []Notice, dropped int) string {
 	sorted := append([]Notice(nil), notices...)
 	sort.SliceStable(sorted, func(i, j int) bool {
+		if sorted[i].Frontend != sorted[j].Frontend {
+			return sorted[i].Frontend < sorted[j].Frontend
+		}
 		return severityRank[sorted[i].Severity] > severityRank[sorted[j].Severity]
 	})
 	counts := map[string]int{}
@@ -186,23 +202,127 @@ func Digest(host string, notices []Notice, dropped int) string {
 		fmt.Fprintf(&b, " (%s)", strings.Join(parts, ", "))
 	}
 	b.WriteString("\n")
-	const maxLines = 15
+	const maxNotices = 15
 	for i, nt := range sorted {
-		if i == maxLines {
-			fmt.Fprintf(&b, "... dan %d lainnya\n", len(sorted)-maxLines+dropped)
+		if i == maxNotices {
+			fmt.Fprintf(&b, "... dan %d lainnya\n", len(sorted)-maxNotices+dropped)
 			dropped = 0
 			break
 		}
-		fmt.Fprintf(&b, "- [%s] %s", strings.ToUpper(nt.Severity), nt.Title)
-		if nt.Detail != "" {
-			fmt.Fprintf(&b, ": %s", oneLine(nt.Detail, 160))
-		}
-		b.WriteString("\n")
+		writeNotice(&b, nt)
 	}
 	if dropped > 0 {
 		fmt.Fprintf(&b, "... %d peringatan tambahan dibuang karena antrean penuh\n", dropped)
 	}
 	return b.String()
+}
+
+// writeNotice prints the three-line form:
+//
+//	[host] SEVERITY · frontend · kind · N IP: subject
+//	Tindakan: what happened or was proposed
+//	Buka blokir: link   (or Detail when there is no link)
+func writeNotice(b *strings.Builder, nt Notice) {
+	subjects := nt.Subjects
+	if subjects <= 0 {
+		subjects = 1
+	}
+	head := []string{strings.ToUpper(plain(nt.Severity, 16))}
+	if f := plain(nt.Frontend, 64); f != "" {
+		head = append(head, "frontend "+f)
+	}
+	if k := plain(nt.Kind, 48); k != "" {
+		head = append(head, k)
+	}
+	head = append(head, fmt.Sprintf("%d IP", subjects))
+	line := strings.Join(head, " · ") + ": " + plain(nt.Title, 120)
+	if h := plain(nt.Host, 96); h != "" {
+		line = "[" + h + "] " + line
+	}
+	fmt.Fprintf(b, "  %s\n", line)
+	if nt.Action != "" {
+		fmt.Fprintf(b, "  Tindakan: %s\n", plain(nt.Action, 160))
+	}
+	switch {
+	case nt.Link != "":
+		fmt.Fprintf(b, "  Buka blokir: %s\n", nt.Link)
+	case nt.Detail != "":
+		fmt.Fprintf(b, "  Detail: %s\n", oneLine(plain(nt.Detail, 200), 200))
+	}
+}
+
+// plain makes attacker-influenced text safe for a chat message: control and
+// invisible characters go, markup brackets are defanged, and the result is
+// cut to max runes.
+func plain(s string, max int) string {
+	var b strings.Builder
+	n := 0
+	for _, r := range s {
+		if n >= max {
+			break
+		}
+		switch {
+		case r == '\n' || r == '\r' || r == '\t':
+			r = ' '
+		case unicode.IsControl(r), r == 0x200B, r == 0x200C, r == 0x200D, r == 0xFEFF,
+			r >= 0x202A && r <= 0x202E, r >= 0x2066 && r <= 0x2069:
+			continue
+		case r == '<':
+			r = '‹'
+		case r == '>':
+			r = '›'
+		}
+		b.WriteRune(r)
+		n++
+	}
+	return strings.TrimSpace(b.String())
+}
+
+// SummaryStats is what the daily summary reports.
+type SummaryStats struct {
+	Attacks  int // detections in the last 24 hours
+	Blocked  int // IPs blocked and still in force
+	Pending  int // proposals waiting for a human
+	Clusters int // coordinated clusters seen
+}
+
+// DailySummary is the once-a-day message. It is sent even when nothing
+// happened, so silence can be told apart from a broken notifier.
+func DailySummary(host string, now time.Time, s SummaryStats) string {
+	if host == "" {
+		host = "Konsol Gateway"
+	}
+	return fmt.Sprintf("[%s] Ringkasan %s\n  Serangan 24 jam: %d · kelompok terkoordinasi: %d\n  Diblokir aktif: %d · usulan menunggu: %d\n",
+		host, now.Format("2006-01-02"), s.Attacks, s.Clusters, s.Blocked, s.Pending)
+}
+
+// RunDaily sends DailySummary to every channel once a day at hour in loc,
+// until ctx ends. stats is read at send time.
+func (n *Notifier) RunDaily(ctx context.Context, hour int, loc *time.Location, stats func() SummaryStats) {
+	if n == nil || len(n.Channels) == 0 || stats == nil {
+		return
+	}
+	if loc == nil {
+		loc = time.UTC
+	}
+	for {
+		now := n.now().In(loc)
+		next := time.Date(now.Year(), now.Month(), now.Day(), hour, 0, 0, 0, loc)
+		if !next.After(now) {
+			next = next.AddDate(0, 0, 1)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(next.Sub(now)):
+		}
+		text := DailySummary(n.Hostname, n.now().In(loc), stats())
+		for _, ch := range n.Channels {
+			if err := ch.Send(ctx, text); err != nil {
+				log.Printf("notify: daily summary via %s: %v", ch.Name(), err)
+			}
+		}
+	}
 }
 
 func oneLine(s string, max int) string {
