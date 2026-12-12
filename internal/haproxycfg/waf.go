@@ -14,13 +14,32 @@ const (
 	WAFEnd      = "# haproxy-gui:waf end"
 	WAFDenyMark = "# haproxy-gui:waf deny"
 
-	// WAFDenyCond fires only when the agent decided to deny, never for an IP
-	// on the allowlist, and never on the agent's error variable: a dead agent
-	// must let traffic through (fail-open), not answer 500 for every site.
-	WAFDenyCond = "{ var(txn.waf.action) -m str deny } !{ src -f /etc/haproxy/maps/allowlist_ip.lst }"
+	// WAFDenyBase fires only when the agent decided to deny, never for a
+	// directly connected IP on the allowlist, and never on the agent's error
+	// variable: a dead agent must let traffic through (fail-open), not answer
+	// 500 for every site.
+	WAFDenyBase = "{ var(txn.waf.action) -m str deny } !{ src -f /etc/haproxy/maps/allowlist_ip.lst }"
 
 	wafIndent = "        "
 )
+
+// WAFDenyCond is the deny condition for every site; see WAFDenyCondition.
+var WAFDenyCond = WAFDenyCondition(nil)
+
+// WAFDenyCondition is WAFDenyBase extended for traffic that arrives through
+// Cloudflare, where src is a Cloudflare address: such a request is exempt when
+// the client address Cloudflare forwards is on the allowlist. The forwarded
+// header is trusted only from Cloudflare's ranges, so a direct client cannot
+// set it to slip past the WAF. hosts, when given, limits both branches to
+// those Host names.
+func WAFDenyCondition(hosts []string) string {
+	only := ""
+	if len(hosts) > 0 {
+		only = " { hdr(host),lower,field(1,:) -m str " + strings.Join(hosts, " ") + " }"
+	}
+	return WAFDenyBase + " !{ src " + CloudflareCIDRs + " }" + only +
+		" || " + WAFDenyBase + " !{ req.hdr_ip(CF-Connecting-IP) -f " + allowlistFile + " }" + only
+}
 
 // ErrWAFNotConnected is returned when blocking is asked for before the WAF
 // has been connected to a frontend.
@@ -92,15 +111,12 @@ func SetWAFBlock(content string, on bool, hosts []string) (string, error) {
 	if !WAFConnected(content) {
 		return content, ErrWAFNotConnected
 	}
-	cond := WAFDenyCond
-	if len(hosts) > 0 {
-		for _, h := range hosts {
-			if !ValidDomain(h) {
-				return content, fmt.Errorf("%q is not a valid domain name", h)
-			}
+	for _, h := range hosts {
+		if !ValidDomain(h) {
+			return content, fmt.Errorf("%q is not a valid domain name", h)
 		}
-		cond += " { hdr(host),lower,field(1,:) -m str " + strings.Join(hosts, " ") + " }"
 	}
+	cond := WAFDenyCondition(hosts)
 	deny := wafIndent + "http-request deny deny_status 403 if " + cond + " " + WAFDenyMark
 	for i, l := range kept {
 		if strings.Contains(l, WAFEnd) {

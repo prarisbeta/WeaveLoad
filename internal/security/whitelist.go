@@ -142,12 +142,12 @@ func parseWhitelist(entries []string) ([]netip.Prefix, []string, error) {
 
 // dropWhitelisted removes detections about whitelisted IPs.
 func (r *Runner) dropWhitelisted(dets []Detection) []Detection {
-	if r.Whitelist == nil || len(dets) == 0 {
+	if (r.Whitelist == nil && r.Allowlist == nil) || len(dets) == 0 {
 		return dets
 	}
 	out := dets[:0:0]
 	for _, d := range dets {
-		if d.SubjectType == SubjectIP && r.Whitelist.Contains(d.Subject) {
+		if d.SubjectType == SubjectIP && (r.Whitelist.Contains(d.Subject) || r.Allowlist.Contains(d.Subject)) {
 			continue
 		}
 		out = append(out, d)

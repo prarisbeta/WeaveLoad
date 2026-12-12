@@ -72,6 +72,9 @@ type Runner struct {
 
 	// Whitelist, when set, lists IPs and ranges the detectors ignore.
 	Whitelist *Whitelist
+	// Allowlist, when set, is the file HAProxy enforces as its allowlist.
+	// Detectors ignore its IPs just as they ignore Whitelist ones.
+	Allowlist *FileAllowlist
 
 	// Now defaults to time.Now; overridable for tests.
 	Now func() time.Time

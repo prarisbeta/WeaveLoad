@@ -71,12 +71,18 @@ block)
   fi
   denying && { echo "already blocking (use detect to undo)"; exit 0; }
 
-  cond='{ var(txn.waf.action) -m str deny } !{ src -f /etc/haproxy/maps/allowlist_ip.lst }'
+  # Behind Cloudflare src is a Cloudflare address, so a request from Cloudflare is
+  # exempt when the client address it forwards is on the allowlist. The header is
+  # trusted only from Cloudflare's ranges. Keep in sync with haproxycfg.WAFDenyCondition.
+  cf_cidrs='173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32'
+  base='{ var(txn.waf.action) -m str deny } !{ src -f /etc/haproxy/maps/allowlist_ip.lst }'
+  only_cond=''
   if [ -n "$only" ]; then
     hosts=$(echo "$only" | tr ',' ' ')
     case "$hosts" in *[!A-Za-z0-9._\ -]*) echo "--only takes host names separated by commas" >&2; exit 2 ;; esac
-    cond="$cond { hdr(host),lower,field(1,:) -m str $hosts }"
+    only_cond=" { hdr(host),lower,field(1,:) -m str $hosts }"
   fi
+  cond="$base !{ src $cf_cidrs }$only_cond || $base !{ req.hdr_ip(CF-Connecting-IP) -f /etc/haproxy/maps/allowlist_ip.lst }$only_cond"
   line="        http-request deny deny_status 403 if $cond $DENY_MARK"
 
   echo "==> 1/2 agent: SecRuleEngine On"

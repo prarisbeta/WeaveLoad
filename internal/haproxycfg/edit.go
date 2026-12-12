@@ -424,7 +424,13 @@ const StaticExtensions = ".css .js .mjs .map .png .jpg .jpeg .gif .webp .avif .s
 // the rate. Otherwise a visitor on the waiting page keeps feeding the counter
 // with every retry and never drops back under the limit.
 func rateLimitLines(indent string, spec RateLimitSpec) []string {
-	const allow = "!{ src -f /etc/haproxy/maps/allowlist_ip.lst }"
+	// allow exempts a directly connected client on the allowlist. Behind
+	// Cloudflare src is a Cloudflare address, so the Cloudflare branch matches
+	// the forwarded client address instead (allowCF). That header is only
+	// trusted on the is_cloudflare branch: anyone can send it directly.
+	const allow = "!{ src -f " + allowlistFile + " }"
+	const allowCF = "!{ req.hdr_ip(CF-Connecting-IP) -f " + allowlistFile + " }"
+	const waitingRoom = "{ hdr(host) -i -f /etc/haproxy/maps/ratelimit_host.map }"
 	// notStatic is appended to every condition that counts or rejects requests.
 	notStatic, marker := "", ""
 	var staticACL []string
@@ -440,10 +446,10 @@ func rateLimitLines(indent string, spec RateLimitSpec) []string {
 		}
 		lines = append(lines, staticACL...)
 		return append(lines,
-			indent+"http-request deny deny_status 403 if { src -f /etc/haproxy/maps/blocklist_ip.lst } !is_cloudflare",
-			indent+"http-request deny deny_status 429 if { hdr(host) -i -f /etc/haproxy/maps/ratelimit_host.map }",
+			indent+"http-request deny deny_status 403 if { src -f /etc/haproxy/maps/blocklist_ip.lst } !is_cloudflare "+allow,
+			indent+"http-request deny deny_status 429 if "+waitingRoom+" !is_cloudflare "+allow+" || "+waitingRoom+" is_cloudflare "+allowCF,
 			indent+"stick-table type ip size 100k expire 30s store http_req_rate(10s)",
-			indent+fmt.Sprintf("http-request %s deny_status 429 if is_cloudflare%s { req.hdr(CF-Connecting-IP),table_http_req_rate() gt %d } %s || !is_cloudflare%s { src,table_http_req_rate() gt %d } %s", spec.Action, notStatic, spec.RPS, allow, notStatic, spec.RPS, allow),
+			indent+fmt.Sprintf("http-request %s deny_status 429 if is_cloudflare%s { req.hdr(CF-Connecting-IP),table_http_req_rate() gt %d } %s || !is_cloudflare%s { src,table_http_req_rate() gt %d } %s", spec.Action, notStatic, spec.RPS, allowCF, notStatic, spec.RPS, allow),
 			indent+"http-request track-sc0 req.hdr(CF-Connecting-IP) if is_cloudflare { req.hdr(CF-Connecting-IP) -m found }"+notStatic,
 			indent+"http-request track-sc0 src if !is_cloudflare"+notStatic,
 		)
@@ -451,8 +457,8 @@ func rateLimitLines(indent string, spec RateLimitSpec) []string {
 	lines := []string{indent + fmt.Sprintf("# haproxy-gui:rate-limit rps=%d action=%s%s", spec.RPS, spec.Action, marker)}
 	lines = append(lines, staticACL...)
 	return append(lines,
-		indent+"http-request deny deny_status 403 if { src -f /etc/haproxy/maps/blocklist_ip.lst }",
-		indent+"http-request deny deny_status 429 if { hdr(host) -i -f /etc/haproxy/maps/ratelimit_host.map }",
+		indent+"http-request deny deny_status 403 if { src -f /etc/haproxy/maps/blocklist_ip.lst } "+allow,
+		indent+"http-request deny deny_status 429 if "+waitingRoom+" "+allow,
 		indent+"stick-table type ip size 100k expire 30s store http_req_rate(10s)",
 		indent+fmt.Sprintf("http-request %s deny_status 429 if%s { src,table_http_req_rate() gt %d } %s", spec.Action, notStatic, spec.RPS, allow),
 		indent+"http-request track-sc0 src"+func() string {

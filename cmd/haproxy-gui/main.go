@@ -54,6 +54,10 @@ var templatesFS embed.FS
 // (the same "Blocklist IP" list the ACL page manages).
 const blocklistPath = "/etc/haproxy/maps/blocklist_ip.lst"
 
+// allowlistPath is the "Allowlist IP" list HAProxy exempts from its limits and
+// blocks. The detectors and the Policy Engine honour it too.
+const allowlistPath = "/etc/haproxy/maps/allowlist_ip.lst"
+
 // newIntelService builds the threat-intelligence service from the environment,
 // or returns nil when neither blocklist feeds nor an AbuseIPDB key are set, so
 // a default install makes no outbound calls.
@@ -318,10 +322,12 @@ func run() error {
 		return err
 	}
 
+	fileAllowlist := security.NewFileAllowlist(allowlistPath)
 	policyEngine := &policy.Engine{
-		Repo:  s,
-		Exec:  &policy.HAProxyExecutor{ACL: rt, Servers: rt, BlocklistPath: blocklistPath},
-		Audit: s,
+		Repo:        s,
+		Exec:        &policy.HAProxyExecutor{ACL: rt, Servers: rt, BlocklistPath: blocklistPath},
+		Audit:       s,
+		Allowlisted: fileAllowlist.Contains,
 	}
 
 	notifier := newNotifier()
@@ -404,25 +410,25 @@ func run() error {
 	}
 
 	mux := buildRoutes(routeDeps{
-		whitelist: whitelist,
-		gate:      gate,
-		fleetHub:  fleetHub,
-		intel:     intel,
-		geo:       geo,
-		wafClient: wafClient,
-		wafConfig: wafConfig,
+		whitelist:  whitelist,
+		gate:       gate,
+		fleetHub:   fleetHub,
+		intel:      intel,
+		geo:        geo,
+		wafClient:  wafClient,
+		wafConfig:  wafConfig,
 		wafControl: &waf.Control{Script: "/usr/local/sbin/haproxy-gui-waf", SudoBin: cfg.SudoBin},
-		policy:    policyEngine,
-		canary:    canaryWatcher,
-		templates: tpl,
-		store:     s,
-		runtime:   rt,
-		cfgfile:   cf,
-		certs:     certStore,
-		provider:  provider,
-		dir:       dirClient,
-		sys:       sysSampler,
-		cfg:       cfg,
+		policy:     policyEngine,
+		canary:     canaryWatcher,
+		templates:  tpl,
+		store:      s,
+		runtime:    rt,
+		cfgfile:    cf,
+		certs:      certStore,
+		provider:   provider,
+		dir:        dirClient,
+		sys:        sysSampler,
+		cfg:        cfg,
 	})
 
 	srv := &http.Server{
@@ -435,7 +441,7 @@ func run() error {
 	go sweeper.Run(retentionCtx, time.Hour)
 	go expirePolicyPeriodically(retentionCtx, policyEngine)
 	go pushRateLimitEventsPeriodically(s, cf, cfg.LogPath)
-	if err := runSecurityEnginePeriodically(s, cfg.LogPath, policyEngine, intel, notifier, hub, gate.Allows("anomaly"), wafConfig, whitelist); err != nil {
+	if err := runSecurityEnginePeriodically(s, cfg.LogPath, policyEngine, intel, notifier, hub, gate.Allows("anomaly"), wafConfig, whitelist, fileAllowlist); err != nil {
 		log.Printf("security engine disabled: %v", err)
 	}
 
@@ -553,7 +559,7 @@ func (l *lazyTail) ReadNewRaw() ([]string, error) {
 	return l.t.ReadNewRaw()
 }
 
-func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.Engine, intel *threatintel.Service, nf *notify.Notifier, hub *signals.Hub, withAnomaly bool, wafConfig waf.Config, whitelist *security.Whitelist) error {
+func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.Engine, intel *threatintel.Service, nf *notify.Notifier, hub *signals.Hub, withAnomaly bool, wafConfig waf.Config, whitelist *security.Whitelist, allowlist *security.FileAllowlist) error {
 	tailer, err := haproxylog.NewTailerAtEnd(logPath)
 	if err != nil {
 		return err
@@ -563,16 +569,17 @@ func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.En
 		tracker = anomaly.NewTracker(anomaly.DefaultConfig(), s)
 	}
 	r := &security.Runner{
-		Store:    s,
-		Engine:   security.NewEngine(security.DefaultThresholds()),
-		Tailer:   tailer,
-		Policy:   pe,
-		Intel:    intelOrNil(intel),
-		Notifier: notifierOrNil(nf),
-		Signals:  hub,
-		Anomaly:  tracker,
+		Store:     s,
+		Engine:    security.NewEngine(security.DefaultThresholds()),
+		Tailer:    tailer,
+		Policy:    pe,
+		Intel:     intelOrNil(intel),
+		Notifier:  notifierOrNil(nf),
+		Signals:   hub,
+		Anomaly:   tracker,
 		Whitelist: whitelist,
-		Sources:  wafSources(wafConfig),
+		Allowlist: allowlist,
+		Sources:   wafSources(wafConfig),
 		RedisOpts: func() (redisping.Options, bool) {
 			rs, err := s.GetRedisSettings()
 			if err != nil || rs.Host == "" {

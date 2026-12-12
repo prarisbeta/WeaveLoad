@@ -173,6 +173,9 @@ type Engine struct {
 	Now func() time.Time
 	// Observer, when set, is told about every outcome.
 	Observer Observer
+	// Allowlisted, when set, reports whether an IP is on the operator's
+	// allowlist. Such an IP is never blocked, whatever asked for it.
+	Allowlisted func(ip string) bool
 }
 
 func (e *Engine) observe(rec store.PolicyAction) {
@@ -299,6 +302,8 @@ func (e *Engine) validate(a *Action, c Config) []string {
 			why = append(why, "target is not an IP address")
 		case ip.IsLoopback() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() || ip.IsMulticast():
 			why = append(why, "refusing to block a loopback, unspecified, link-local or multicast address")
+		case e.Allowlisted != nil && e.Allowlisted(ip.String()):
+			why = append(why, "target is on the allowlist")
 		default:
 			for _, cidr := range c.ProtectedCIDRs {
 				if _, n, err := net.ParseCIDR(cidr); err == nil && n.Contains(ip) {

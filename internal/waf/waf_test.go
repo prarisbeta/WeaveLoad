@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"haproxy-gui/internal/haproxycfg"
+
 	"haproxy-gui/internal/security"
 )
 
@@ -261,8 +263,8 @@ func TestModeScriptDenyLineMatchesThePage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const cond = "{ var(txn.waf.action) -m str deny } !{ src -f /etc/haproxy/maps/allowlist_ip.lst }"
-	if !strings.Contains(string(raw), cond) {
+	cond := haproxycfg.WAFDenyCond
+	if !strings.Contains(string(raw), "cf_cidrs='"+haproxycfg.CloudflareCIDRs+"'") || !strings.Contains(string(raw), "base='"+haproxycfg.WAFDenyBase+"'") {
 		t.Errorf("waf-mode.sh does not use the deny condition %q", cond)
 	}
 	if !strings.Contains(DefaultConfig().HAProxySnippet(), "#http-request deny deny_status 403 if "+cond) {
