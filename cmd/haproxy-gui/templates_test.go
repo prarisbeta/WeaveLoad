@@ -284,6 +284,8 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"policy.html", http.MethodGet, "/policy", nil, "Kill switch"},
 		{"waf.html", http.MethodGet, "/waf", nil, "<h1>WAF</h1>"},
 		{"integrations_status", http.MethodGet, "/waf", nil, "OWASP_CRS 4.25.0"},
+		{"waf_tiles", http.MethodGet, "/waf", nil, `id="waf-tiles"`},
+		{"waf_tiles_hitrate", http.MethodGet, "/waf", nil, "Diblokir (2.00%)"},
 		{"integrations_snippet", http.MethodGet, "/waf", nil, "filter spoe engine waf"},
 		{"policy_pending_is_a_pointer", http.MethodGet, "/policy", nil, "usulan menunggu keputusan."},
 		{"secops_bulk_form", http.MethodGet, "/secops", nil, `action="/api/policy/bulk"`},
