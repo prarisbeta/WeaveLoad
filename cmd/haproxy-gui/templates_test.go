@@ -307,6 +307,8 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"secops_other_blocks", http.MethodGet, "/secops?tab=blocked", nil, "198.51.100.7"},
 		{"secops_security_trend", http.MethodGet, "/secops", nil, `id="security-trend"`},
 		{"secops_tiles", http.MethodGet, "/secops", nil, `class="stat-tile"`},
+		{"policy_summary_panel", http.MethodGet, "/policy", nil, "Ringkasan kebijakan"},
+		{"policy_tabs", http.MethodGet, "/policy", nil, `href="#riwayat"`},
 		{"secops_events_tile", http.MethodGet, "/secops", nil, "Kejadian 24 jam"},
 		{"secops_trend_legend", http.MethodGet, "/secops", nil, `class="chart-legend"`},
 		{"secops_recent_alerts", http.MethodGet, "/secops", nil, `id="recent-alerts"`},

@@ -69,6 +69,7 @@ func (h *PolicyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Protected    string
 		Notice       string
 		Edition      string
+		Summary      policySummary
 	}{
 		Chrome: NewChrome(r, "policy"), Config: cfg, Types: policy.Types,
 		Pending: pending, History: history,
@@ -80,7 +81,42 @@ func (h *PolicyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Protected: strings.Join(cfg.ProtectedCIDRs, "\n"),
 		Notice:    takeFlash(w, r),
 		Edition:   h.Edition,
+		Summary:   policySummaryOf(cfg, policy.Types),
 	})
+}
+
+// policyModeRow is one action type with its current mode, for the summary.
+type policyModeRow struct {
+	Type   policy.ActionType
+	Mode   policy.Mode
+	Max    int
+	Active bool // mode is anything but off
+}
+
+// policySummary counts the action types the engine will act on.
+type policySummary struct {
+	Total, Active, Off int
+	Rows               []policyModeRow
+}
+
+// policySummaryOf lists each action type with its mode and hourly cap. A type
+// with no configured mode counts as off, matching the engine's own default.
+func policySummaryOf(c policy.Config, types []policy.ActionType) policySummary {
+	s := policySummary{Total: len(types), Rows: make([]policyModeRow, 0, len(types))}
+	for _, t := range types {
+		m, ok := c.Modes[t]
+		if !ok || m == "" {
+			m = policy.ModeOff
+		}
+		row := policyModeRow{Type: t, Mode: m, Max: c.MaxPerHour[t], Active: m != policy.ModeOff}
+		if row.Active {
+			s.Active++
+		} else {
+			s.Off++
+		}
+		s.Rows = append(s.Rows, row)
+	}
+	return s
 }
 
 // historyOnly keeps decided actions (anything but "pending", which belongs to

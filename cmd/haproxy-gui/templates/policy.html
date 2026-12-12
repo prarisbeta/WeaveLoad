@@ -11,26 +11,65 @@
 <div class="panel notice-ok" role="status"><strong>{{len .Pending}} usulan menunggu keputusan.</strong> <a href="/secops?tab=pending">Buka Pusat Keamanan</a></div>
 {{end}}
 
-<div class="panel{{if .Config.KillSwitch}} notice-bad{{end}}">
+<div class="panel kill-switch{{if .Config.KillSwitch}} notice-bad{{end}}">
   <div class="split-row">
     <div>
-      <h3 class="h-zero">Kill switch</h3>
-      <p class="hint hint-tight">
-        {{if .Config.KillSwitch}}<span class="badge badge-down">AKTIF</span> Semua aksi ditolak, termasuk usulan baru.
-        {{else}}<span class="badge badge-up">MATI</span> Policy Engine berjalan sesuai mode di bawah.{{end}}
-      </p>
+      {{if .Config.KillSwitch}}
+      <h3 class="h-zero kill-title">Kill Switch AKTIF</h3>
+      <p class="hint hint-tight">Semua aksi otomatis dihentikan, termasuk usulan baru, sampai dinonaktifkan oleh operator.</p>
+      {{else}}
+      <h3 class="h-zero">Kill switch <span class="status-pill ok">Mati</span></h3>
+      <p class="hint hint-tight">Policy Engine berjalan sesuai mode di bawah.</p>
+      {{end}}
     </div>
     {{if .CanDecide}}
     <form method="POST" action="/api/policy/kill-switch"{{if not .Config.KillSwitch}} data-confirm="Hentikan semua aksi otomatis? Usulan baru ditolak dan usulan yang menunggu tidak bisa disetujui sampai kill switch dimatikan lagi."{{end}}>
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <input type="hidden" name="on" value="{{if .Config.KillSwitch}}0{{else}}1{{end}}">
-      <button type="submit" class="{{if .Config.KillSwitch}}primary{{else}}danger{{end}}">{{if .Config.KillSwitch}}Matikan kill switch{{else}}Aktifkan kill switch{{end}}</button>
+      <button type="submit" class="{{if .Config.KillSwitch}}primary{{else}}danger{{end}}">{{if .Config.KillSwitch}}Nonaktifkan{{else}}Aktifkan kill switch{{end}}</button>
     </form>
     {{end}}
   </div>
 </div>
 
-<div class="panel">
+<nav class="pill-tabs" aria-label="Aturan dan riwayat">
+  <a class="pill-tab current" href="#kebijakan">Kebijakan</a>
+  <a class="pill-tab" href="#riwayat">Riwayat</a>
+  <a class="pill-tab" href="/secops?tab=pending">Approval{{if .Pending}} <span class="badge badge-warn">{{len .Pending}}</span>{{end}}</a>
+</nav>
+
+<div class="two-col two-col-wide" id="kebijakan">
+  <div class="panel">
+    <h3 class="h-zero">Kebijakan utama</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th scope="col">Aksi</th><th scope="col">Mode</th><th scope="col">Batas per jam</th></tr></thead>
+        <tbody>
+        {{range .Summary.Rows}}
+        <tr>
+          <td>{{actionLabel (printf "%s" .Type)}}</td>
+          <td title="{{.Mode}}">{{if .Active}}<span class="status-pill ok">{{modeLabel (printf "%s" .Mode)}}</span>{{else}}<span class="status-pill">{{modeLabel (printf "%s" .Mode)}}</span>{{end}}</td>
+          <td>{{.Max}}</td>
+        </tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="panel">
+    <h3 class="h-zero">Ringkasan kebijakan</h3>
+    <table>
+      <tbody>
+        <tr><th scope="row">Total aturan</th><td>{{.Summary.Total}}</td></tr>
+        <tr><th scope="row">Aktif</th><td>{{.Summary.Active}}</td></tr>
+        <tr><th scope="row">Nonaktif</th><td>{{.Summary.Off}}</td></tr>
+      </tbody>
+    </table>
+    <p class="hint"><a href="#pengaturan">Kelola kebijakan</a></p>
+  </div>
+</div>
+
+<div class="panel" id="riwayat">
   <h3>Riwayat</h3>
   {{if not .History}}
   <p class="muted">Belum ada aksi.</p>
@@ -60,7 +99,7 @@
   </table></div>
   {{end}}
 </div>
-<details class="panel">
+<details class="panel" id="pengaturan">
   <summary class="pointer"><strong>Pengaturan otomatisasi</strong> <span class="muted">{{range $t := .Types}} &middot; {{actionLabel (printf "%s" $t)}}: {{modeLabel (index $.Config.Modes $t)}}{{end}}</span></summary>
   <p class="hint hint-gap">Untuk tiap jenis aksi pilih seberapa mandiri sistem: <strong>Mati</strong> (semua ditolak), <strong>Catat saja</strong> (dicatat, tidak dijalankan), <strong>Minta persetujuan</strong> (menunggu klik Setujui), atau <strong>Jalankan otomatis</strong>. Usulan dari token API dan AI paling jauh sampai "Minta persetujuan".</p>
   <form method="POST" action="/api/policy/config" class="member-form">
