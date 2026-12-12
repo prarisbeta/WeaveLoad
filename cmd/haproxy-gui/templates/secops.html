@@ -30,7 +30,7 @@
   <a role="tab" class="sub-tab{{if eq .Tab "pending"}} current{{end}}" aria-selected="{{if eq .Tab "pending"}}true{{else}}false{{end}}" href="/secops?tab=pending">Aksi menunggu persetujuan <span class="badge badge-warn">{{len .Attention.Pending}}</span></a>
   <a role="tab" class="sub-tab{{if eq .Tab "alerts"}} current{{end}}" aria-selected="{{if eq .Tab "alerts"}}true{{else}}false{{end}}" href="/secops?tab=alerts">Peringatan aktif <span class="badge badge-warn">{{len .Attention.Alerts}}</span></a>
   <a role="tab" class="sub-tab{{if eq .Tab "incidents"}} current{{end}}" aria-selected="{{if eq .Tab "incidents"}}true{{else}}false{{end}}" href="/secops?tab=incidents">Insiden terbuka <span class="badge badge-warn">{{len .Attention.Incidents}}</span></a>
-  <a role="tab" class="sub-tab{{if eq .Tab "blocked"}} current{{end}}" aria-selected="{{if eq .Tab "blocked"}}true{{else}}false{{end}}" href="/secops?tab=blocked">IP diblokir <span class="badge">{{len .Attention.Blocked}}</span></a>
+  <a role="tab" class="sub-tab{{if eq .Tab "blocked"}} current{{end}}" aria-selected="{{if eq .Tab "blocked"}}true{{else}}false{{end}}" href="/secops?tab=blocked">IP diblokir <span class="badge">{{.BlockedAll}}</span></a>
 </nav>
 
 {{if and (eq .AttnTotal 0) (ne .Tab "blocked")}}
@@ -152,6 +152,21 @@
 </div>
 {{end}}{{end}}
 {{if eq .Tab "blocked"}}
+{{if .OtherBlocks}}
+<div class="panel" id="other-blocks">
+  <h3 class="attn-title">Dari jebakan, cluster, crawler palsu, WAF dan blocklist <span class="badge">{{len .OtherBlocks}}</span></h3>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th scope="col">Target</th><th scope="col">Sumber</th><th scope="col">Frontend</th><th scope="col">Terakhir</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {{range .OtherBlocks}}<tr><td>{{.Target}}</td><td>{{range .Sources}}{{.}} {{end}}</td><td>{{.Frontend}}</td><td>{{.LastSeen.Format "2 Jan 2006 15:04"}}</td><td>{{if .Enforced}}ditolak{{else}}terdeteksi, belum ditolak{{end}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+  <p class="hint"><a href="/security/blocked">Buka daftar lengkap dan ekspor</a></p>
+</div>
+{{end}}
 {{if .FPGaps}}
 <div class="panel notice-warn" role="note">
   <strong>Sidik jari klien belum dicatat di: {{range $i, $g := .FPGaps}}{{if $i}}, {{end}}{{$g}}{{end}}.</strong>

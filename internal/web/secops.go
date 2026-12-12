@@ -37,6 +37,9 @@ type SecopsHandler struct {
 	Config ConfigStore
 	// Policy, when set, tells the pending tab whether the kill switch is on.
 	Policy interface{ Config() policy.Config }
+	// Blocked, when set, makes the blocked-IP tab count and list every source
+	// (blocklist, trap hits, clusters, fake crawlers, WAF), like Selidiki -> IP Diblok.
+	Blocked *blocked.Deps
 }
 
 // blockedRow is one line of the blocked-IP tab: the block plus the proof from
@@ -171,6 +174,18 @@ func frontendAttacks(s any, now time.Time) []frontendRow {
 	return rows
 }
 
+// otherBlocks keeps the entries that no executed policy block explains: trap
+// hits, clusters, fake crawlers, WAF verdicts and blocklist lines.
+func otherBlocks(all []blocked.Entry) []blocked.Entry {
+	var out []blocked.Entry
+	for _, e := range all {
+		if !containsStr(e.Sources, blocked.SourcePolicy) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 // pickTab returns the requested tab, or the first one with something in it.
 func pickTab(want string, a attention) string {
 	switch want {
@@ -196,48 +211,59 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	u, _ := auth.UserFromContext(r.Context())
 	tab := pickTab(r.URL.Query().Get("tab"), a)
-	var blocked []blockedRow
+	var blockedRowsOut []blockedRow
 	logOK := false
 	var gaps, fpGaps, trGaps []string
 	if tab == "blocked" { // the log scan only runs when someone looks at this tab
-		blocked, logOK = blockedRows(a.Blocked, h.LogPath, time.Now())
+		blockedRowsOut, logOK = blockedRows(a.Blocked, h.LogPath, time.Now())
 		gaps = blocklistGaps(h.Config)
 		fpGaps = fingerprintGaps(h.Config)
 		trGaps = trapGaps(h.Config)
 	}
+	var others []blocked.Entry
+	blockedCount := len(a.Blocked)
+	if h.Blocked != nil {
+		all := blocked.Collect(*h.Blocked, blocked.Query{}, time.Now())
+		blockedCount = len(all)
+		others = otherBlocks(all)
+	}
 	renderTemplate(w, h.Templates, "secops.html", struct {
 		Chrome
-		Attention  attention
-		CanAck     bool
-		CanDecide  bool
-		AttnTotal  int
-		Tab        string
-		Blocked    []blockedRow
-		LogOK      bool
-		Notice     string
-		Gaps       []string
-		FPGaps     []string
-		TrapGaps   []string
-		CanConfig  bool
-		KillSwitch bool
-		WAFState   string
-		Frontends  []frontendRow
+		Attention   attention
+		CanAck      bool
+		CanDecide   bool
+		AttnTotal   int
+		Tab         string
+		Blocked     []blockedRow
+		LogOK       bool
+		Notice      string
+		Gaps        []string
+		FPGaps      []string
+		TrapGaps    []string
+		CanConfig   bool
+		KillSwitch  bool
+		WAFState    string
+		Frontends   []frontendRow
+		BlockedAll  int
+		OtherBlocks []blocked.Entry
 	}{
-		Chrome:     NewChrome(r, "secops"),
-		Attention:  a,
-		CanAck:     u.Role.Can(store.CapManageIncidents),
-		CanDecide:  u.Role.Can(store.CapRuntimeControl),
-		AttnTotal:  a.Total(),
-		Tab:        tab,
-		Blocked:    blocked,
-		LogOK:      logOK,
-		Notice:     takeFlash(w, r),
-		Gaps:       gaps,
-		FPGaps:     fpGaps,
-		TrapGaps:   trGaps,
-		CanConfig:  u.Role.Can(store.CapManageConfig),
-		KillSwitch: h.Policy != nil && h.Policy.Config().KillSwitch,
-		WAFState:   wafState(h.Config),
-		Frontends:  frontendAttacks(h.Store, time.Now()),
+		Chrome:      NewChrome(r, "secops"),
+		Attention:   a,
+		CanAck:      u.Role.Can(store.CapManageIncidents),
+		CanDecide:   u.Role.Can(store.CapRuntimeControl),
+		AttnTotal:   a.Total(),
+		Tab:         tab,
+		Blocked:     blockedRowsOut,
+		LogOK:       logOK,
+		Notice:      takeFlash(w, r),
+		Gaps:        gaps,
+		FPGaps:      fpGaps,
+		TrapGaps:    trGaps,
+		CanConfig:   u.Role.Can(store.CapManageConfig),
+		KillSwitch:  h.Policy != nil && h.Policy.Config().KillSwitch,
+		WAFState:    wafState(h.Config),
+		Frontends:   frontendAttacks(h.Store, time.Now()),
+		BlockedAll:  blockedCount,
+		OtherBlocks: others,
 	})
 }

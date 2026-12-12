@@ -276,7 +276,8 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("GET /traffic", chain(&web.TrafficHandler{LogPath: d.cfg.LogPath, Templates: d.templates}, requireAuth))
 	// Alerts live on the Perhatian tab of the Pusat Keamanan; the old page
 	// name keeps working for bookmarks and notification links.
-	mux.Handle("GET /secops", chain(&web.SecopsHandler{Store: d.store, Templates: d.templates, LogPath: d.cfg.LogPath, Config: pools.Config, Policy: d.policy}, requireAuth, requireViewSecurity))
+	secopsPage := &web.SecopsHandler{Store: d.store, Templates: d.templates, LogPath: d.cfg.LogPath, Config: pools.Config, Policy: d.policy}
+	mux.Handle("GET /secops", chain(secopsPage, requireAuth, requireViewSecurity))
 	mux.Handle("GET /alerts", http.RedirectHandler("/secops", http.StatusMovedPermanently))
 	mux.Handle("POST /api/alerts/{id}/ack", chain(&web.AlertAckHandler{Store: d.store, Audit: d.store}, requireAuth, requireManageIncidents, auth.RequireCSRF))
 
@@ -375,6 +376,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	}
 	mux.Handle("GET /api/v1/security/ip/{ip}", chain(ipProfile, requireAPI, requireViewSecurity))
 	mux.Handle("GET /api/v1/waf/top-rules", chain(&web.APIV1WAFTopRulesHandler{Store: d.store}, requireAPI, requireViewSecurity))
+	secopsPage.Blocked = &blockedDeps
 	mux.Handle("GET /api/v1/blocked", chain(&web.APIV1BlockedHandler{Deps: blockedDeps}, requireAPI, requireViewSecurity))
 	mux.Handle("POST /api/v1/attacks/clusters/propose", chain(&web.APIV1ClusterProposeHandler{Events: d.store, Policy: d.policy}, requireAPI, requireViewSecurity, auth.RequireCSRF))
 	mux.Handle("GET /api/v1/blocked/{ip}", chain(&web.APIV1BlockedIPHandler{Deps: blockedDeps}, requireAPI, requireViewSecurity))

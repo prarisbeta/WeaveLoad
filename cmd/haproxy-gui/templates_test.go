@@ -240,7 +240,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 	mux.Handle("POST /api/certs/remove", &web.CertRemoveHandler{Remover: fixedCerts{}, Audit: noopAudit{}, Templates: realTemplates(t)})
 	mux.Handle("POST /api/certs/install", &web.CertInstallHandler{Installer: fixedCerts{}, Audit: noopAudit{}, Templates: realTemplates(t)})
 	mux.Handle("GET /queue", &web.QueueHandler{Store: fixedSettings{}, Templates: realTemplates(t)})
-	mux.Handle("GET /secops", &web.SecopsHandler{Store: ps, Templates: realTemplates(t)})
+	mux.Handle("GET /secops", &web.SecopsHandler{Store: ps, Templates: realTemplates(t), Blocked: &blocked.Deps{Policy: ps, Events: ps}})
 	mux.Handle("GET /security", &web.SecurityHandler{Store: fixedSecurity{}, Templates: realTemplates(t)})
 	mux.Handle("GET /security/events/{id}", &web.SecurityEventDetail{Store: fixedSecurity{}, Templates: realTemplates(t)})
 	mux.Handle("GET /security/ip/{ip}", &web.SecurityIPHandler{Store: fixedSecurity{}, Templates: realTemplates(t)})
@@ -304,6 +304,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"nav_group_atur", http.MethodGet, "/secops", nil, `>Atur</div>`},
 		{"secops_attacks_per_frontend", http.MethodGet, "/secops", nil, "fe_oms_public"},
 		{"dashboard_needs_attention", http.MethodGet, "/", nil, "aksi menunggu persetujuan"},
+		{"secops_other_blocks", http.MethodGet, "/secops?tab=blocked", nil, "198.51.100.7"},
 		{"nav_blocked_link", http.MethodGet, "/secops", nil, `href="/security/blocked"`},
 		{"secops_pending_target", http.MethodGet, "/secops", nil, "9.9.9.9"},
 		{"secops_tabs_on_security", http.MethodGet, "/security", nil, `href="/secops"`},
