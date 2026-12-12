@@ -63,6 +63,8 @@ func (h *PolicyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		CanDecide    bool
 		CanConfigure bool
 		DefaultMin   int
+		AutoRules    []autoRuleView
+		AutoTTLMin   int
 		MaxMin       int
 		Protected    string
 		Notice       string
@@ -72,6 +74,8 @@ func (h *PolicyHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Pending: pending, History: history,
 		CanDecide:    u.Role.Can(store.CapRuntimeControl),
 		CanConfigure: u.Role.Can(store.CapManageSettings),
+		AutoRules:    autoRuleViews(cfg),
+		AutoTTLMin:   autoTTLMinutes(cfg),
 		DefaultMin:   int(cfg.DefaultTTL / time.Minute), MaxMin: int(cfg.MaxTTL / time.Minute),
 		Protected: strings.Join(cfg.ProtectedCIDRs, "\n"),
 		Notice:    takeFlash(w, r),
@@ -310,6 +314,22 @@ func (h *PolicyConfigAction) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		c.CanaryMinutes = n
 	}
+	if r.FormValue("auto_present") == "1" {
+		c.AutoRules = nil
+		for _, name := range policy.AutoEligible {
+			if r.FormValue("auto_"+name) == "1" {
+				c.AutoRules = append(c.AutoRules, name)
+			}
+		}
+		if v := r.FormValue("auto_ttl_min"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 15 || n > 60 {
+				redirectPolicy(w, r, "Gagal: lama blokir otomatis harus 15-60 menit")
+				return
+			}
+			c.AutoTTL = time.Duration(n) * time.Minute
+		}
+	}
 	c.ProtectedCIDRs = nil
 	for _, line := range strings.FieldsFunc(r.FormValue("protected_cidrs"), func(r rune) bool { return r == '\n' || r == ',' || r == ' ' || r == '\r' }) {
 		c.ProtectedCIDRs = append(c.ProtectedCIDRs, line)
@@ -357,4 +377,30 @@ func takeFlash(w http.ResponseWriter, r *http.Request) string {
 		return ""
 	}
 	return v
+}
+
+type autoRuleView struct {
+	Name string
+	On   bool
+}
+
+func autoRuleViews(c policy.Config) []autoRuleView {
+	out := make([]autoRuleView, 0, len(policy.AutoEligible))
+	for _, n := range policy.AutoEligible {
+		on := false
+		for _, r := range c.AutoRules {
+			if r == n {
+				on = true
+			}
+		}
+		out = append(out, autoRuleView{Name: n, On: on})
+	}
+	return out
+}
+
+func autoTTLMinutes(c policy.Config) int {
+	if c.AutoTTL <= 0 {
+		return int(policy.DefaultAutoTTL / time.Minute)
+	}
+	return int(c.AutoTTL / time.Minute)
 }

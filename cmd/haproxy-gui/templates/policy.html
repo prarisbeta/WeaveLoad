@@ -77,6 +77,13 @@
     <label>Lama blokir maksimum (menit)<input type="number" min="1" name="max_ttl_min" value="{{.MaxMin}}" {{if not .CanConfigure}}disabled{{end}}></label>
     <label>Pantau setelah perubahan konfigurasi (menit; 0 = mati)<input type="number" min="0" max="60" name="canary_min" value="{{.Config.CanaryMinutes}}" {{if not .CanConfigure}}disabled{{end}}></label>
     <p class="hint">Setelah "Simpan &amp; Terapkan", gateway memantau log selama menit ini; bila lebih dari 25% permintaan menjadi 5xx (minimal 20 permintaan), konfigurasi sebelumnya dipulihkan otomatis dan alert dibuat.</p>
+    <fieldset id="auto-rules"{{if not .CanConfigure}} disabled{{end}}>
+      <legend>Blokir otomatis (tanpa persetujuan manusia)</legend>
+      <input type="hidden" name="auto_present" value="1">
+      {{range .AutoRules}}<label><input type="checkbox" name="auto_{{.Name}}" value="1"{{if .On}} checked{{end}}> {{.Name}}</label>
+      {{end}}
+      <label>Lama blokir otomatis (menit, 15-60)<input type="number" min="15" max="60" name="auto_ttl_min" value="{{.AutoTTLMin}}"></label>
+    </fieldset>
     <label>IP yang tidak boleh diblokir (satu per baris, boleh rentang seperti 10.0.0.0/8)<textarea name="protected_cidrs" rows="3" {{if not .CanConfigure}}disabled{{end}}>{{.Protected}}</textarea></label>
     {{if .CanConfigure}}<div class="row-actions"><button type="submit" class="primary" onclick="return confirm('Simpan konfigurasi policy? Mode auto menjalankan aksi tanpa persetujuan manusia.')">Simpan</button></div>
     {{else}}<p class="muted">Mengubah pengaturan ini butuh peran Admin.</p>{{end}}

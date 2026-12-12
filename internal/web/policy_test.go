@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"haproxy-gui/internal/auth"
 	"haproxy-gui/internal/policy"
@@ -160,3 +161,23 @@ func TestPolicyFlashCannotBeSpoofedFromTheURL(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+func TestPolicyConfig_SavesAutoRulesAndTTL(t *testing.T) {
+	e, _, _ := policyHarness(t, policy.ModePropose)
+	form := url.Values{"auto_present": {"1"}, "auto_trap_hit": {"1"}, "auto_fake_crawler": {"1"}, "auto_ttl_min": {"45"}}
+	req := httptest.NewRequest("POST", "/api/policy/config", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	(&PolicyConfigAction{Engine: e}).ServeHTTP(httptest.NewRecorder(), asUser(req))
+	c := e.Config()
+	if len(c.AutoRules) != 2 || c.AutoTTL != 45*time.Minute {
+		t.Fatalf("auto settings not saved: %v %v", c.AutoRules, c.AutoTTL)
+	}
+
+	bad := url.Values{"auto_present": {"1"}, "auto_ttl_min": {"5"}}
+	req = httptest.NewRequest("POST", "/api/policy/config", strings.NewReader(bad.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	(&PolicyConfigAction{Engine: e}).ServeHTTP(httptest.NewRecorder(), asUser(req))
+	if e.Config().AutoTTL != 45*time.Minute {
+		t.Fatal("out-of-range TTL must be rejected")
+	}
+}
