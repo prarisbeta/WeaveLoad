@@ -25,14 +25,42 @@
     <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M3.5 12.5 12.5 3.5"/></svg></span>
     <div class="stat-value">{{.Tiles.Blocked}}</div><div class="stat-label">IP diblokir</div>
   </div>
+  <div class="stat-tile">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12 6 7l3 3 5-6"/></svg></span>
+    <div class="stat-value">{{.Tiles.Events}}</div><div class="stat-label">Kejadian 24 jam</div>
+  </div>
 </div>
 
 <div class="panel" id="security-trend">
-  <h3 class="attn-title">Kejadian keamanan per jam <span class="badge">24 jam</span></h3>
+  <h3 class="attn-title">Tren keamanan <span class="badge">24 jam</span></h3>
   {{if .Trend.Points}}
-  <svg viewBox="0 0 600 80" preserveAspectRatio="none" role="img" aria-label="Kejadian keamanan per jam, 24 jam terakhir" width="100%" height="80"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="{{.Trend.Points}}"/></svg>
+  <p class="chart-legend"><span class="legend-dot" aria-hidden="true"></span>Kejadian per jam</p>
+  <svg viewBox="0 0 600 80" preserveAspectRatio="none" role="img" aria-label="Kejadian keamanan per jam, 24 jam terakhir" width="100%" height="80"><polygon fill="var(--accent)" fill-opacity="0.15" points="{{.Trend.Points}} 600,80 0,80"/><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="{{.Trend.Points}}"/></svg>
+  <p class="chart-axis"><span>24 jam lalu</span><span>sekarang</span></p>
   <p class="hint">Puncak {{.Trend.Max}} kejadian per jam, total {{.Trend.Total}}.</p>
   {{else}}<p class="muted">Belum ada kejadian dalam 24 jam terakhir.</p>{{end}}
+</div>
+
+<div class="panel" id="recent-alerts">
+  <h3 class="attn-title">Peringatan terbaru <span class="badge badge-warn">{{len .Attention.Alerts}}</span></h3>
+  {{if .Recent}}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col">Waktu</th><th scope="col">Tingkat</th><th scope="col">Subjek</th><th scope="col">Pesan</th><th scope="col">Aksi</th></tr></thead>
+      <tbody>
+      {{range .Recent}}
+      <tr>
+        <td>{{.CreatedAt.Format "15:04"}}</td>
+        <td>{{if eq .Severity "critical"}}<span class="status-pill bad">Kritis</span>{{else if eq .Severity "high"}}<span class="status-pill bad">Tinggi</span>{{else if eq .Severity "low"}}<span class="status-pill info">Rendah</span>{{else}}<span class="status-pill warn">Sedang</span>{{end}}</td>
+        <td>{{ip .Subject}}</td>
+        <td>{{.Message}}</td>
+        <td>{{if .EventID}}<a href="/security/events/{{.EventID}}">Detail</a>{{else}}<a href="/secops?tab=alerts">Detail</a>{{end}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}<p class="muted">Tidak ada peringatan aktif.</p>{{end}}
 </div>
 
 <div class="panel" id="frontend-attacks">

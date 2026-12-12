@@ -6,7 +6,7 @@
     <h1>{{t .Language "cfg_gateway_title"}}</h1>
     <p class="hint" style="margin:0;">{{t .Language "cfg_gateway_desc"}}</p>
   </div>
-  <div style="display:flex; gap:8px;">
+  <div class="header-actions">
     {{if .User.Role.Can "manage_settings"}}
     <a href="/ai-integrations" class="btn" style="text-decoration:none; font-weight:600;">MCP / AI</a>
     <a href="/settings" class="btn" style="text-decoration:none; font-weight:600;">{{t .Language "nav_settings"}}</a>

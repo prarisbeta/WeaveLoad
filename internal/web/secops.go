@@ -227,6 +227,7 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		blockedCount = len(all)
 		others = otherBlocks(all)
 	}
+	trend := securityTrend(h.Store, time.Now())
 	renderTemplate(w, h.Templates, "secops.html", struct {
 		Chrome
 		Attention   attention
@@ -248,6 +249,7 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		OtherBlocks []blocked.Entry
 		Trend       requestChart
 		Tiles       secopsTiles
+		Recent      []store.Alert
 	}{
 		Chrome:      NewChrome(r, "secops"),
 		Attention:   a,
@@ -267,16 +269,30 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Frontends:   frontendAttacks(h.Store, time.Now()),
 		BlockedAll:  blockedCount,
 		OtherBlocks: others,
-		Trend:       securityTrend(h.Store, time.Now()),
-		Tiles:       secopsTiles{Alerts: len(a.Alerts), Incidents: len(a.Incidents), Blocked: blockedCount},
+		Trend:       trend,
+		Tiles:       secopsTiles{Alerts: len(a.Alerts), Incidents: len(a.Incidents), Blocked: blockedCount, Events: trend.Total},
+		Recent:      recentAlerts(a, recentAlertsLimit),
 	})
 }
 
-// secopsTiles are the three headline counts above the Pusat Keamanan tabs.
+// secopsTiles are the headline counts above the Pusat Keamanan tabs.
 type secopsTiles struct {
 	Alerts    int
 	Incidents int
 	Blocked   int
+	Events    int // security events in the last 24 hours
+}
+
+// recentAlertsLimit caps the "Peringatan terbaru" panel.
+const recentAlertsLimit = 5
+
+// recentAlerts returns at most n active alerts, in the order the store lists
+// them. It never returns more than the attention list holds.
+func recentAlerts(a attention, n int) []store.Alert {
+	if len(a.Alerts) <= n {
+		return a.Alerts
+	}
+	return a.Alerts[:n]
 }
 
 // securityTrend draws the last 24 hours of security events, one point per

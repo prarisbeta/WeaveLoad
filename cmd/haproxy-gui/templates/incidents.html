@@ -55,6 +55,7 @@
   {{if not .Incidents}}
   <p class="muted empty-line">{{t .Language "inc_empty_msg"}}</p>
   {{else}}
+  <div class="table-scroll">
   <table>
     <thead>
       <tr>
@@ -98,6 +99,7 @@
       {{end}}
     </tbody>
   </table>
+  </div>
   {{end}}
 </div>
 {{end}}
