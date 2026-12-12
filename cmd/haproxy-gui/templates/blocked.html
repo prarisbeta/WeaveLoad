@@ -1,0 +1,63 @@
+{{define "blocked.html"}}{{template "chrome_header" .}}{{template "blocked_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "blocked_content"}}
+{{template "flow_strip" .}}
+<h1>IP Diblok</h1>
+<p class="hint">Semua target yang sedang ditolak: blocklist, blokir Policy Engine yang masih berlaku, dan deteksi jebakan, kelompok, crawler palsu, atau WAF.</p>
+
+<div class="panel">
+  <form method="get" action="/security/blocked" style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+    <div>
+      <label class="hint" style="margin:0 0 4px; display:block;" for="f-source">Sumber</label>
+      <select id="f-source" name="source">
+        <option value="" {{if eq .Raw.source ""}}selected{{end}}>Semua</option>
+        <option value="blocklist" {{if eq .Raw.source "blocklist"}}selected{{end}}>Blocklist</option>
+        <option value="policy" {{if eq .Raw.source "policy"}}selected{{end}}>Policy Engine</option>
+        <option value="trap_hit" {{if eq .Raw.source "trap_hit"}}selected{{end}}>Jebakan URL</option>
+        <option value="cluster_attack" {{if eq .Raw.source "cluster_attack"}}selected{{end}}>Kelompok</option>
+        <option value="fake_crawler" {{if eq .Raw.source "fake_crawler"}}selected{{end}}>Crawler palsu</option>
+        <option value="waf_block" {{if eq .Raw.source "waf_block"}}selected{{end}}>WAF</option>
+      </select>
+    </div>
+    <div>
+      <label class="hint" style="margin:0 0 4px; display:block;" for="f-frontend">Frontend</label>
+      <input type="text" id="f-frontend" name="frontend" value="{{.Raw.frontend}}">
+    </div>
+    <div>
+      <label class="hint" style="margin:0 0 4px; display:block;" for="f-since">Sejak</label>
+      <select id="f-since" name="since">
+        <option value="all" {{if eq .Raw.since "all"}}selected{{end}}>Semua</option>
+        <option value="1h" {{if eq .Raw.since "1h"}}selected{{end}}>1 jam</option>
+        <option value="24h" {{if eq .Raw.since "24h"}}selected{{end}}>24 jam</option>
+        <option value="7d" {{if eq .Raw.since "7d"}}selected{{end}}>7 hari</option>
+      </select>
+    </div>
+    <button type="submit">Terapkan</button>
+    <a class="btn" href="/api/v1/blocked?format=csv&amp;source={{.Raw.source}}&amp;frontend={{.Raw.frontend}}&amp;since={{.Raw.since}}">Ekspor CSV</a>
+  </form>
+</div>
+
+<div class="panel">
+  {{if not .Entries}}
+  <div class="empty-state"><h3>Tidak ada IP yang diblok</h3><p>Tidak ada target yang cocok dengan filter.</p></div>
+  {{else}}
+  <div class="table-scroll">
+  <table>
+    <tr><th>Target</th><th>Sumber</th><th>Frontend</th><th>Host</th><th>Dihitung</th><th>Terakhir</th><th>Berakhir</th><th>Status</th></tr>
+    {{range .Entries}}
+    <tr>
+      <td>{{.Target}}</td>
+      <td>{{range .Sources}}{{.}} {{end}}</td>
+      <td>{{.Frontend}}</td>
+      <td>{{.Host}}</td>
+      <td>{{.Denied}}</td>
+      <td>{{.LastSeen.Format "2 Jan 2006 15:04"}}</td>
+      <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2 Jan 2006 15:04"}}{{else}}-{{end}}</td>
+      <td>{{if .Enforced}}ditolak{{else}}terdeteksi, belum ditolak{{end}}</td>
+    </tr>
+    {{end}}
+  </table>
+  </div>
+  {{end}}
+</div>
+{{end}}

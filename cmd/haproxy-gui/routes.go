@@ -12,6 +12,8 @@ import (
 	"haproxy-gui/internal/ai"
 	"haproxy-gui/internal/appconfig"
 	"haproxy-gui/internal/actionlink"
+	"haproxy-gui/internal/haproxycfg"
+	"haproxy-gui/internal/blocked"
 	"haproxy-gui/internal/auth"
 	"haproxy-gui/internal/canary"
 	"haproxy-gui/internal/certs"
@@ -363,6 +365,17 @@ func buildRoutes(d routeDeps) http.Handler {
 	}
 	mux.Handle("GET /api/v1/security/ip/{ip}", chain(ipProfile, requireAPI, requireViewSecurity))
 	mux.Handle("GET /api/v1/security/events", chain(apiSecEvents, requireAPI, requireViewSecurity))
+	blockedDeps := blocked.Deps{
+		Policy:    d.store,
+		Events:    d.store,
+		Blocklist: blocked.FileBlocklist{Path: blocklistPath},
+		WAF: blocked.WAFFunc(func() bool {
+			c, err := d.cfgfile.Active()
+			return err == nil && haproxycfg.WAFBlocking(c)
+		}),
+	}
+	mux.Handle("GET /api/v1/blocked", chain(&web.APIV1BlockedHandler{Deps: blockedDeps}, requireAPI, requireViewSecurity))
+	mux.Handle("GET /security/blocked", chain(&web.BlockedPage{Deps: blockedDeps, Templates: d.templates}, requireAuth, requireViewSecurity))
 	mux.Handle("GET /api/v1/security/events/{id}", chain(apiSecEvent, requireAPI, requireViewSecurity))
 	mux.Handle("GET /api/v1/traffic", chain(&web.APIV1TrafficHandler{LogPath: d.cfg.LogPath}, requireAPI))
 	mux.Handle("GET /api/v1/incidents", chain(&web.APIV1IncidentsHandler{Store: d.store}, requireAPI, requireViewSecurity))

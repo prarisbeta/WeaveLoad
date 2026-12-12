@@ -19,6 +19,7 @@ import (
 	"haproxy-gui/internal/policy"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/waf"
+	"haproxy-gui/internal/blocked"
 	"haproxy-gui/internal/web"
 )
 
@@ -209,6 +210,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 	mux.Handle("GET /fleet", &web.FleetPageHandler{Hub: &fleet.Hub{Repo: ps, Token: "t"}, Enabled: true, Templates: realTemplates(t)})
 	mux.Handle("GET /reports/weekly", &web.WeeklyReportHandler{Store: ps, Templates: realTemplates(t)})
 	mux.Handle("GET /ask", &web.CopilotPageHandler{Templates: realTemplates(t), Enabled: true})
+	mux.Handle("GET /security/blocked", &web.BlockedPage{Deps: blocked.Deps{Policy: ps, Events: ps}, Templates: realTemplates(t)})
 	mux.Handle("POST /api/ai/ask", &web.CopilotAskHandler{
 		Provider: cannedProvider{}, Toolbox: &web.CopilotToolbox{Store: ps}, Engine: pe, Audit: ps, Templates: realTemplates(t),
 	})
@@ -302,6 +304,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"incidents.html", http.MethodGet, "/incidents", nil, "Serangan Brute Force"},
 		{"incident_new.html", http.MethodGet, "/incidents/new", nil, "Buat Insiden Baru"},
 		{"incident_detail.html", http.MethodGet, "/incidents/1", nil, "Serangan Brute Force"},
+		{"blocked.html", http.MethodGet, "/security/blocked", nil, "IP Diblok"},
 	}
 	for _, p := range pages {
 		var req *http.Request
