@@ -13,6 +13,7 @@ import (
 	"haproxy-gui/internal/policy"
 	"haproxy-gui/internal/redisping"
 	"haproxy-gui/internal/security/cluster"
+	"haproxy-gui/internal/security/crawler"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/threatintel"
 )
@@ -82,6 +83,10 @@ type Runner struct {
 	// group. Geo, when set, supplies the ASN.
 	Cluster *cluster.Aggregator
 	Geo     GeoLookup
+
+	// Crawlers, when set, verifies requests that claim an AI crawler
+	// User-Agent and raises fake_crawler for the ones it cannot back.
+	Crawlers *crawler.Verifier
 
 	// Now defaults to time.Now; overridable for tests.
 	Now func() time.Time
@@ -170,6 +175,7 @@ func (r *Runner) Tick() error {
 
 	detections := r.dropWhitelisted(r.Engine.Ingest(lines, t))
 	detections = append(detections, r.trackClusters(detections, t)...)
+	detections = append(detections, r.checkCrawlers(lines, t)...)
 	touchedIPs := map[string]bool{}
 	eventIDs := map[string]int64{} // fingerprint -> event id, for policy links
 	for _, d := range detections {

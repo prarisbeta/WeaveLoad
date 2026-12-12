@@ -87,6 +87,12 @@ type Thresholds struct {
 	// medium finding to high.
 	CTIWindow       time.Duration
 	CTIEscalateHits int
+
+	// TrapPaths are URL path prefixes (case-insensitive) that no legitimate
+	// client requests. Any hit is critical. TrapWindow must not exceed the
+	// one-hour window the IP keeps (ipWindowCapacity minutes).
+	TrapPaths  []string
+	TrapWindow time.Duration
 }
 
 // DefaultThresholds returns reasonable starting values. All are meant to be
@@ -135,6 +141,12 @@ func DefaultThresholds() Thresholds {
 		BackendAbuseQueueFloorMillis: 500,
 		BackendAbuseTimeouts:         20,
 		BackendAbuse5xxRatio:         0.05,
+
+		TrapPaths: []string{
+			"/.env", "/.git/", "/.aws/", "/.ssh/", "/.svn/",
+			"/.ds_store", "/.htpasswd", "/wp-config.php.bak",
+		},
+		TrapWindow: 10 * time.Minute,
 
 		RateLimitedWindow:    5 * time.Minute,
 		RateLimitedThreshold: 20,

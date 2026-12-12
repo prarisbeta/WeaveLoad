@@ -122,6 +122,12 @@ func (e *Engine) recordIP(l haproxylog.Line, now time.Time) {
 	if pat := e.matchedSensitivePattern(l.Path); pat != "" {
 		b.patternsHit[pat] = struct{}{}
 	}
+	if pat := e.matchedTrap(l.Path); pat != "" {
+		if b.trapHits == nil {
+			b.trapHits = map[string]int{}
+		}
+		b.trapHits[pat]++
+	}
 	for _, m := range cti.Detect(l.Target) {
 		if b.threats == nil {
 			b.threats = map[string]int{}
@@ -177,6 +183,34 @@ func (e *Engine) matchedSensitivePattern(path string) string {
 	return ""
 }
 
+// matchedTrap returns the trap prefix path starts with, or "".
+func (e *Engine) matchedTrap(path string) string {
+	lower := strings.ToLower(path)
+	for _, pat := range e.thr.TrapPaths {
+		if strings.HasPrefix(lower, strings.ToLower(pat)) {
+			return pat
+		}
+	}
+	return ""
+}
+
+// checkTrapHit fires critical on any request for a trap path inside TrapWindow.
+func (e *Engine) checkTrapHit(ip string, w *ipWindow, now time.Time) (Detection, bool) {
+	total := 0
+	names := map[string]int{}
+	for _, b := range w.since(now, e.thr.TrapWindow) {
+		for p, n := range b.trapHits {
+			total += n
+			names[p] += n
+		}
+	}
+	if total == 0 {
+		return Detection{}, false
+	}
+	return e.newDetection(RuleTrapHit, SeverityCritical, SubjectIP, ip, "", w.firstSeen, now, total,
+		map[string]any{"traps": names, "hits": total}, e.thr.TrapWindow, now), true
+}
+
 func (e *Engine) recordBackend(l haproxylog.Line, now time.Time) {
 	w, ok := e.backends[l.Backend]
 	if !ok {
@@ -225,6 +259,9 @@ func (e *Engine) detectIP(ip string, now time.Time) []Detection {
 		out = appendIfNew(out, e, d)
 	}
 	if d, ok := e.checkThreatIntel(ip, w, now); ok {
+		out = appendIfNew(out, e, d)
+	}
+	if d, ok := e.checkTrapHit(ip, w, now); ok {
 		out = appendIfNew(out, e, d)
 	}
 	for i := range out {

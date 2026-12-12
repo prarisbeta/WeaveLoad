@@ -313,6 +313,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	}
 	mux.Handle("POST /api/blocklist/enforce", chain(&web.BlocklistEnforce{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/fingerprint/enable", chain(&web.FingerprintEnforce{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("POST /api/traps/enable", chain(&web.TrapsEnforce{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/waf/connect", chain(&web.WAFConnect{WAFActions: wafActions}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/waf/disconnect", chain(&web.WAFDisconnect{WAFActions: wafActions}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/waf/mode", chain(&web.WAFMode{WAFActions: wafActions}, requireAuth, requireManageConfig, auth.RequireCSRF))

@@ -11,6 +11,17 @@ func testThresholds() Thresholds {
 	return DefaultThresholds()
 }
 
+// onlyRule keeps the detections of one rule; /.env now also raises trap_hit.
+func onlyRule(ds []Detection, r Rule) []Detection {
+	var out []Detection
+	for _, d := range ds {
+		if d.Rule == r {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
 func line(ip, method, path string, status int) haproxylog.Line {
 	return haproxylog.Line{ClientIP: ip, Method: method, Path: path, StatusCode: status, Backend: "http_test"}
 }
@@ -115,8 +126,8 @@ func TestEngine_SensitiveProbe_SingleHitIsLowSeverity(t *testing.T) {
 	e := NewEngine(testThresholds())
 	now := time.Now()
 
-	got := e.Ingest([]haproxylog.Line{line("7.7.7.7", "GET", "/.env", 404)}, now)
-	if len(got) != 1 || got[0].Rule != RuleSensitiveProbe || got[0].Severity != SeverityLow {
+	got := onlyRule(e.Ingest([]haproxylog.Line{line("7.7.7.7", "GET", "/.env", 404)}, now), RuleSensitiveProbe)
+	if len(got) != 1 || got[0].Severity != SeverityLow {
 		t.Fatalf("got %+v, want one low-severity sensitive_probe detection", got)
 	}
 }
@@ -131,7 +142,7 @@ func TestEngine_SensitiveProbe_MultipleDistinctPatternsEscalateToHigh(t *testing
 		line("8.8.8.8", "GET", "/.env", 404),
 		line("8.8.8.8", "GET", "/wp-admin/setup.php", 404),
 	}
-	got := e.Ingest(lines, now)
+	got := onlyRule(e.Ingest(lines, now), RuleSensitiveProbe)
 	if len(got) != 1 || got[0].Severity != SeverityHigh {
 		t.Fatalf("got %+v, want escalated high-severity sensitive_probe", got)
 	}

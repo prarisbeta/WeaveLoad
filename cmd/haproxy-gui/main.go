@@ -39,6 +39,7 @@ import (
 	"haproxy-gui/internal/runtime"
 	"haproxy-gui/internal/security"
 	"haproxy-gui/internal/security/cluster"
+	"haproxy-gui/internal/security/crawler"
 	"haproxy-gui/internal/signals"
 	"haproxy-gui/internal/stats"
 	"haproxy-gui/internal/store"
@@ -581,6 +582,7 @@ func runSecurityEnginePeriodically(s *store.Store, logPath string, pe *policy.En
 		Whitelist: whitelist,
 		Allowlist: allowlist,
 		Cluster:   cluster.New(cluster.DefaultConfig()),
+		Crawlers:  &crawler.Verifier{Resolver: crawler.SystemResolver{}},
 		Geo:       geo,
 		Sources:   wafSources(wafConfig),
 		RedisOpts: func() (redisping.Options, bool) {

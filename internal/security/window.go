@@ -14,6 +14,7 @@ type bucket struct {
 	loginFail   int
 	paths       map[string]struct{} // capped, see maxPathsPerBucket
 	patternsHit map[string]struct{} // sensitive-pattern hits this bucket
+	trapHits    map[string]int      // trap-path prefix -> requests this bucket, allocated on first hit
 	burst       []time.Time         // request timestamps, for sub-minute bursts
 	threats     map[string]int      // CTI signature ID -> hits this bucket, allocated on first hit
 }

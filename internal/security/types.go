@@ -23,6 +23,8 @@ const (
 	RuleWAFBlock       Rule = "waf_block"      // the WAF's anomaly score exceeded its threshold
 	RuleWAFAnomaly     Rule = "waf_anomaly"    // attack rules matched without reaching a verdict
 	RuleClusterAttack  Rule = "cluster_attack" // many IPs sharing a fingerprint, network or ASN act alike
+	RuleTrapHit        Rule = "trap_hit"       // a request for a trap path no legitimate client asks for
+	RuleFakeCrawler    Rule = "fake_crawler"   // a request claims an AI crawler User-Agent it cannot prove
 )
 
 // Severity ranks how serious a Detection is. Higher severities contribute
