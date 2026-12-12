@@ -27,12 +27,18 @@ type Line struct {
 
 	ClientIP string
 	Host     string // first captured request header ("{host|...}"), if any
-	Frontend string
-	Backend  string
-	Server   string
-	Method   string
-	Path     string
-	Target   string // raw request target, query string included (Path has it stripped)
+	// UserAgent, AcceptLanguage and HeaderHash are the next captured headers
+	// (see haproxycfg.SetFingerprint). They are empty for logs written before
+	// the capture was installed. UserAgent is cut at 128 characters.
+	UserAgent      string
+	AcceptLanguage string
+	HeaderHash     string
+	Frontend       string
+	Backend        string
+	Server         string
+	Method         string
+	Path           string
+	Target         string // raw request target, query string included (Path has it stripped)
 
 	// Timers, in milliseconds, as HAProxy's httplog reports them:
 	// Tq/Tw/Tc/Tr/Tt. -1 means "not applicable" per HAProxy's own convention.
@@ -114,7 +120,8 @@ func parseLine(raw string) Line {
 		l.Tr, _ = strconv.Atoi(m[9])
 		l.Tt, _ = strconv.Atoi(m[10])
 		l.Termination = m[12]
-		l.Host = firstHeader(m[13])
+		h := splitHeaders(m[13])
+		l.Host, l.UserAgent, l.AcceptLanguage, l.HeaderHash = h[0], h[1], h[2], h[3]
 		l.Method = m[14]
 		l.Target = m[15]
 		l.Path = normalizePath(m[15])
@@ -134,13 +141,45 @@ func CanonicalIP(s string) string {
 	return a.Unmap().String()
 }
 
-// firstHeader returns the first "|"-separated value of a captured-header
-// block, which in this deployment is the Host header.
-func firstHeader(block string) string {
-	if i := strings.IndexByte(block, '|'); i >= 0 {
-		block = block[:i]
+// maxUserAgent bounds the stored User-Agent; clients control its length.
+const maxUserAgent = 128
+
+// splitHeaders splits a captured-header block into its first four "|"
+// separated values (Host, User-Agent, Accept-Language, header hash); missing
+// values are empty. HAProxy writes "{", "|" and "}" inside a value as #7B, #7C
+// and #7D, so a client cannot move the separators; values are decoded here.
+func splitHeaders(block string) [4]string {
+	var out [4]string
+	for i, part := range strings.SplitN(block, "|", 5) {
+		if i == 4 {
+			break
+		}
+		out[i] = strings.TrimSpace(unescapeCapture(part))
 	}
-	return strings.TrimSpace(block)
+	if len(out[1]) > maxUserAgent {
+		out[1] = strings.ToValidUTF8(out[1][:maxUserAgent], "")
+	}
+	return out
+}
+
+// unescapeCapture decodes HAProxy's #XX escapes (two hex digits) in a
+// captured header value.
+func unescapeCapture(s string) string {
+	if !strings.Contains(s, "#") {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '#' && i+2 < len(s) {
+			if v, err := strconv.ParseUint(s[i+1:i+3], 16, 8); err == nil {
+				b.WriteByte(byte(v))
+				i += 2
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }
 
 // normalizePath reduces a request-line target to just its path, stripping

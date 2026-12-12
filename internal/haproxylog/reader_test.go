@@ -1,8 +1,10 @@
 package haproxylog
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -222,5 +224,43 @@ func TestCanonicalIP(t *testing.T) {
 		if got := CanonicalIP(in); got != want {
 			t.Errorf("CanonicalIP(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+const fpLine = `::ffff:3.111.138.44:39516 [26/Sep/2026:08:21:10.602] https_in~ https_oms/node02 0/0/3/13/16 200 1045 - - --NI 3/2/0/0/0 0/0 {%s} "GET /x HTTP/1.1"`
+
+func TestParseLine_CapturedHeaders(t *testing.T) {
+	l := parseLine(fmt.Sprintf(fpLine, "www.contoh.id|Mozilla/5.0 (X11)|id-ID|3fa2c1d9"))
+	if l.Host != "www.contoh.id" || l.UserAgent != "Mozilla/5.0 (X11)" || l.AcceptLanguage != "id-ID" || l.HeaderHash != "3fa2c1d9" {
+		t.Errorf("got host=%q ua=%q al=%q hash=%q", l.Host, l.UserAgent, l.AcceptLanguage, l.HeaderHash)
+	}
+	if l.Method != "GET" || l.Path != "/x" {
+		t.Errorf("request line shifted: %q %q", l.Method, l.Path)
+	}
+}
+
+func TestParseLine_OldFormatHostOnly(t *testing.T) {
+	l := parseLine(fmt.Sprintf(fpLine, "oms.cni.net.id"))
+	if l.Host != "oms.cni.net.id" || l.UserAgent != "" || l.AcceptLanguage != "" || l.HeaderHash != "" {
+		t.Errorf("old format: %+v", l)
+	}
+}
+
+// HAProxy writes "{", "|" and "}" inside a captured header as #7B, #7C, #7D,
+// so a hostile User-Agent cannot split the field block or end it early.
+func TestParseLine_EncodedSeparatorsInUserAgent(t *testing.T) {
+	l := parseLine(fmt.Sprintf(fpLine, "h.id|a#7Cb#7D#7Bc|en|abcd1234"))
+	if l.UserAgent != "a|b}{c" || l.AcceptLanguage != "en" || l.HeaderHash != "abcd1234" {
+		t.Errorf("ua=%q al=%q hash=%q", l.UserAgent, l.AcceptLanguage, l.HeaderHash)
+	}
+	if l.Method != "GET" || l.Path != "/x" {
+		t.Errorf("request line shifted: %q %q", l.Method, l.Path)
+	}
+}
+
+func TestParseLine_LongUserAgentIsTruncated(t *testing.T) {
+	l := parseLine(fmt.Sprintf(fpLine, "h.id|"+strings.Repeat("A", 500)+"|en|abcd1234"))
+	if len(l.UserAgent) != 128 {
+		t.Errorf("ua length = %d, want 128", len(l.UserAgent))
 	}
 }
