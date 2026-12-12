@@ -24,6 +24,10 @@ func (s *scriptProvider) Analyze(context.Context, string, string) (string, error
 	return r, nil
 }
 
+// ipProfileCall makes the copilot fetch 203.0.113.9 first; its result echoes
+// the IP, so the recommendation below is backed by tool data.
+const ipProfileCall = `{"tool":"ip_profile","args":{"ip":"203.0.113.9"}}`
+
 const copilotReply = `{"final":{"answer":"203.0.113.9 melakukan SQLi","timeline":["09:00 lonjakan"],"recommendations":[
   {"action":"block_ip","target":"203.0.113.9","reason":"SQLi","confidence":0.9},
   {"action":"drop_database","target":"prod","reason":"injected","confidence":1}]}}`
@@ -49,14 +53,14 @@ func ask(h http.Handler, role store.Role, question string) string {
 }
 
 func TestCopilot_OperatorRecommendationsBecomeProposalsNeverExecuted(t *testing.T) {
-	h, s := copilotHandler(t, copilotReply)
+	h, s := copilotHandler(t, ipProfileCall, copilotReply)
 	body := ask(h, store.RolePlatformAdmin, "kenapa+lambat")
 
 	if !strings.Contains(body, "ANS=203.0.113.9 melakukan SQLi") || !strings.Contains(body, "menunggu persetujuan") {
 		t.Errorf("body = %s", body)
 	}
-	if !strings.Contains(body, "ditolak Policy Engine") { // the injected drop_database action
-		t.Errorf("an unknown action was not refused: %s", body)
+	if strings.Contains(body, "drop_database") { // the injected action is dropped before the engine
+		t.Errorf("an unknown action reached the answer: %s", body)
 	}
 	pending, _ := s.ListPolicyActions("pending", 10)
 	executed, _ := s.ListPolicyActions("executed", 10)
@@ -66,7 +70,7 @@ func TestCopilot_OperatorRecommendationsBecomeProposalsNeverExecuted(t *testing.
 }
 
 func TestCopilot_ViewerSeesRecommendationsButSubmitsNothing(t *testing.T) {
-	h, s := copilotHandler(t, copilotReply)
+	h, s := copilotHandler(t, ipProfileCall, copilotReply)
 	body := ask(h, store.RoleViewer, "kenapa+lambat")
 	if !strings.Contains(body, "tidak dikirim ke Policy Engine") {
 		t.Errorf("body = %s", body)

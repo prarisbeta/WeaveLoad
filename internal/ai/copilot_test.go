@@ -88,13 +88,15 @@ func TestAsk_ToolOutputIsFencedRedactedAndBounded(t *testing.T) {
 }
 
 func TestAsk_RecommendationsAreBoundedAndCleaned(t *testing.T) {
-	p := &scriptedProvider{replies: []string{`{"final":{"answer":"a","recommendations":[
+	// The targets must appear in tool data, or ValidateRecommendations drops them.
+	tb := &fakeToolbox{results: map[string]string{"top_risk_ips": "1.1.1.1 2.2.2.2 3.3.3.3 4.4.4.4 5.5.5.5"}}
+	p := &scriptedProvider{replies: []string{`{"tool":"top_risk_ips","args":{}}`, `{"final":{"answer":"a","recommendations":[
 		{"action":"block_ip","target":"1.1.1.1","reason":"r","confidence":7},
 		{"action":"","target":"2.2.2.2","reason":"no action"},
 		{"action":"block_ip","target":"3.3.3.3","reason":"r","confidence":-2},
 		{"action":"block_ip","target":"4.4.4.4","reason":"r"},
 		{"action":"block_ip","target":"5.5.5.5","reason":"r"}]}}`}}
-	ans, err := Ask(context.Background(), p, &fakeToolbox{}, "q")
+	ans, err := Ask(context.Background(), p, tb, "q")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -83,6 +83,7 @@ func Ask(ctx context.Context, p Provider, tb Toolbox, question string) (Answer, 
 
 	var transcript strings.Builder
 	var steps []Step
+	seen := map[string]bool{}
 	fmt.Fprintf(&transcript, "Alat yang tersedia:\n%s\n\nPertanyaan operator: %s\n", describeTools(tb.Tools()), question)
 
 	badReplies := 0
@@ -110,6 +111,7 @@ func Ask(ctx context.Context, p Provider, tb Toolbox, question string) (Answer, 
 
 		if reply.Final != nil {
 			ans := sanitize(*reply.Final)
+			ans.Recommendations = ValidateRecommendations(ans.Recommendations, actionTypes, seen)
 			ans.Steps = steps
 			return ans, nil
 		}
@@ -122,6 +124,7 @@ func Ask(ctx context.Context, p Provider, tb Toolbox, question string) (Answer, 
 		if err != nil {
 			result = "ERROR: " + err.Error()
 		}
+		collectTargets(result, seen)
 		fmt.Fprintf(&transcript, "\nAnda memanggil %s.\n%s\n", reply.Tool, wrapUntrusted(reply.Tool, result))
 	}
 	return Answer{}, errors.New("model tidak memberi jawaban akhir dalam batas langkah")
@@ -144,6 +147,7 @@ func describeTools(tools []Tool) string {
 func wrapUntrusted(name, data string) string {
 	data = RedactSensitive(data)
 	data = strings.ReplaceAll(data, "</tool_result>", "[/tool_result]")
+	data = stripInvisible(data)
 	if len(data) > maxToolResultLen {
 		data = data[:maxToolResultLen] + "\n...[dipotong]"
 	}
@@ -163,7 +167,7 @@ func sanitize(a Answer) Answer {
 			continue
 		}
 		if len(r.Reason) > maxRecReasonLen {
-			r.Reason = r.Reason[:maxRecReasonLen]
+			r.Reason = CleanUntrusted(r.Reason, maxRecReasonLen)
 		}
 		switch {
 		case r.Confidence < 0:
