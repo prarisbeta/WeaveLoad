@@ -210,6 +210,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
+	mux.Handle("GET /{$}", &web.DashboardHandler{Stats: fixedStats(previewStats), Templates: realTemplates(t), Attention: ps})
 	mux.Handle("GET /fleet", &web.FleetPageHandler{Hub: &fleet.Hub{Repo: ps, Token: "t"}, Enabled: true, Templates: realTemplates(t)})
 	mux.Handle("GET /reports/weekly", &web.WeeklyReportHandler{Store: ps, Templates: realTemplates(t)})
 	mux.Handle("GET /ask", &web.CopilotPageHandler{Templates: realTemplates(t), Enabled: true})
@@ -302,6 +303,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"nav_group_tindak", http.MethodGet, "/secops", nil, `>Tindak</div>`},
 		{"nav_group_atur", http.MethodGet, "/secops", nil, `>Atur</div>`},
 		{"secops_attacks_per_frontend", http.MethodGet, "/secops", nil, "fe_oms_public"},
+		{"dashboard_needs_attention", http.MethodGet, "/", nil, "aksi menunggu persetujuan"},
 		{"nav_blocked_link", http.MethodGet, "/secops", nil, `href="/security/blocked"`},
 		{"secops_pending_target", http.MethodGet, "/secops", nil, "9.9.9.9"},
 		{"secops_tabs_on_security", http.MethodGet, "/security", nil, `href="/secops"`},

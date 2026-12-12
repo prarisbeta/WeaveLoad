@@ -44,6 +44,7 @@ type dashboardData struct {
 	CanOperate bool
 	CanAdmin   bool
 	Sys        sysinfo.Snapshot
+	Attn       *attention // pending actions, alerts, incidents; nil when not shown
 }
 
 // DashboardHandler renders the live frontend/backend/server table plus host
@@ -53,6 +54,9 @@ type DashboardHandler struct {
 	Sys       SysSampler
 	DiskPaths []string
 	Templates *template.Template
+	// Attention, when set, adds the "Perlu perhatian" panel for users who may
+	// view security data.
+	Attention SecopsStore
 }
 
 // statusError pairs a user-facing message with the HTTP status it should
@@ -82,12 +86,19 @@ func (h *DashboardHandler) buildData(r *http.Request) (dashboardData, *statusErr
 	if h.Sys != nil {
 		sys = h.Sys.Read(h.DiskPaths)
 	}
+	var attn *attention
+	if h.Attention != nil && u.Role.Can(store.CapViewSecurity) {
+		if a, err := collectAttention(h.Attention); err == nil {
+			attn = &a
+		}
+	}
 	return dashboardData{
 		Chrome:     NewChrome(r, "dashboard"),
 		Snapshot:   snap,
 		CanOperate: u.Role.Can(store.CapRuntimeControl),
 		CanAdmin:   u.Role.Can(store.CapManageConfig),
 		Sys:        sys,
+		Attn:       attn,
 	}, nil
 }
 
