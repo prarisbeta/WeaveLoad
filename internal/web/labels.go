@@ -42,7 +42,10 @@ var serverStateLabels = map[string]string{
 	"NOLB": "Tidak menerima trafik", "STOP": "Berhenti", "OPEN": "Terbuka", "FULL": "Penuh",
 }
 
-var sourceLabels = map[string]string{"auto:threat_intel": "Otomatis: daftar ancaman"}
+var sourceLabels = map[string]string{
+	"rule:cti_critical":   "Otomatis: daftar ancaman",
+	"auto:threat_intel": "Otomatis: daftar ancaman", // actions recorded before the rule: prefix
+}
 
 // ageLabel says how long ago t was, in words ("3 hari lalu").
 func ageLabel(t time.Time) string {

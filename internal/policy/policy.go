@@ -30,6 +30,41 @@ const (
 // Types lists every supported ActionType.
 var Types = []ActionType{BlockIP, DrainServer}
 
+// AutoEligible lists the detection rules allowed to act without a human when
+// the operator enables them in AutoRules. Anything else, including AI, API
+// and UI sources, always stops at a proposal.
+var AutoEligible = []string{"trap_hit", "cluster_attack", "cti_critical", "fake_crawler"}
+
+// DefaultAutoTTL is how long an automatic block stays in force before it is
+// lifted again; SaveConfig accepts 15 to 60 minutes.
+const DefaultAutoTTL = 30 * time.Minute
+
+// autoRule reports whether a was raised by an enabled automatic rule. Such an
+// action runs immediately for BlockIP in propose mode, with the auto TTL.
+func autoRule(a Action, c Config) bool {
+	name, ok := strings.CutPrefix(a.Source, "rule:")
+	return ok && containsString(c.AutoRules, name)
+}
+
+func containsString(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
+// withAutoRule applies the auto-rule settings to a: the auto TTL, and no
+// MaxMode cap so the action can reach auto.
+func withAutoRule(a Action, c Config) Action {
+	if autoRule(a, c) {
+		a.TTL = c.AutoTTL
+		a.MaxMode = ""
+	}
+	return a
+}
+
 // Mode is how the engine treats an action type.
 type Mode string
 
@@ -102,6 +137,10 @@ type Config struct {
 	// CanaryMinutes is how long after a config apply the gateway watches the
 	// 5xx rate and rolls the change back on a spike. 0 turns the canary off.
 	CanaryMinutes int `json:"canary_minutes"`
+	// AutoRules are the AutoEligible rules whose blocks run without a human,
+	// and AutoTTL is how long those blocks last.
+	AutoRules []string      `json:"auto_rules"`
+	AutoTTL   time.Duration `json:"auto_ttl"`
 }
 
 // DefaultConfig is the safe starting policy: nothing runs without a human.
@@ -111,6 +150,8 @@ func DefaultConfig() Config {
 		MaxPerHour: map[ActionType]int{BlockIP: 50, DrainServer: 3},
 		DefaultTTL: time.Hour,
 		MaxTTL:     24 * time.Hour,
+		AutoRules:  append([]string(nil), AutoEligible...),
+		AutoTTL:    DefaultAutoTTL,
 	}
 }
 
@@ -221,6 +262,12 @@ func (e *Engine) Config() Config {
 	}
 	c.ProtectedCIDRs = stored.ProtectedCIDRs
 	c.CanaryMinutes = stored.CanaryMinutes
+	if stored.AutoRules != nil {
+		c.AutoRules = stored.AutoRules
+	}
+	if stored.AutoTTL > 0 {
+		c.AutoTTL = stored.AutoTTL
+	}
 	return c
 }
 
@@ -255,6 +302,20 @@ func (e *Engine) SaveConfig(c Config, actor string) error {
 	if c.DefaultTTL <= 0 || c.MaxTTL <= 0 || c.DefaultTTL > c.MaxTTL {
 		return errors.New("default TTL must be positive and not exceed max TTL")
 	}
+	if c.AutoTTL == 0 {
+		c.AutoTTL = DefaultAutoTTL
+	}
+	if c.AutoTTL < 15*time.Minute || c.AutoTTL > time.Hour {
+		return errors.New("auto TTL must be between 15 and 60 minutes")
+	}
+	if c.AutoRules == nil {
+		c.AutoRules = []string{} // stored as [] so "none" survives a reload
+	}
+	for _, r := range c.AutoRules {
+		if !containsString(AutoEligible, r) {
+			return fmt.Errorf("auto rule %q is not eligible for automatic blocking", r)
+		}
+	}
 	b, err := json.Marshal(c)
 	if err != nil {
 		return err
@@ -287,6 +348,9 @@ func (e *Engine) validate(a *Action, c Config) []string {
 	var why []string
 	if !validType(a.Type) {
 		return []string{"unknown action type " + string(a.Type)}
+	}
+	if a.Type == BlockIP && strings.Contains(a.Target, "/") {
+		return append(why, blockRangeReasons(a, c)...)
 	}
 	if a.TTL <= 0 {
 		a.TTL = c.DefaultTTL
@@ -321,6 +385,26 @@ func (e *Engine) validate(a *Action, c Config) []string {
 	return why
 }
 
+// blockRangeReasons checks a CIDR block, which only the cluster path asks
+// for: IPv4 must be /24 and IPv6 /48, and it must not touch a protected range.
+func blockRangeReasons(a *Action, c Config) []string {
+	pfx, err := netip.ParsePrefix(a.Target)
+	if err != nil {
+		return []string{"target is not an IP address or CIDR"}
+	}
+	pfx = pfx.Masked()
+	if !((pfx.Addr().Is4() && pfx.Bits() == 24) || (pfx.Addr().Is6() && pfx.Bits() == 48)) {
+		return []string{"a block range must be /24 (IPv4) or /48 (IPv6)"}
+	}
+	a.Target = pfx.String()
+	for _, cidr := range c.ProtectedCIDRs {
+		if p, err := netip.ParsePrefix(cidr); err == nil && (p.Contains(pfx.Addr()) || pfx.Contains(p.Addr())) {
+			return []string{"target overlaps protected range " + cidr}
+		}
+	}
+	return nil
+}
+
 // capReason returns a refusal reason when running a now would exceed the
 // hourly blast-radius cap for its type.
 func (e *Engine) capReason(a Action, c Config) string {
@@ -343,9 +427,13 @@ func (e *Engine) capReason(a Action, c Config) string {
 func (e *Engine) Check(a Action) Decision {
 	canonicalTarget(&a)
 	c := e.Config()
+	a = withAutoRule(a, c)
 	mode := c.mode(a.Type)
 	if c.KillSwitch {
 		return Decision{Mode: ModeOff, Reasons: []string{"kill switch is on"}}
+	}
+	if autoRule(a, c) && mode == ModePropose {
+		mode = ModeAuto
 	}
 	if a.MaxMode != "" && modeRank(mode) > modeRank(a.MaxMode) {
 		mode = a.MaxMode
@@ -375,6 +463,7 @@ func (e *Engine) Check(a Action) Decision {
 // recorded (the Decision explains why); every other outcome leaves a record.
 func (e *Engine) Submit(a Action) (store.PolicyAction, Decision, error) {
 	canonicalTarget(&a)
+	a = withAutoRule(a, e.Config())
 	d := e.Check(a)
 	if !d.Allowed {
 		if e.Observer != nil {

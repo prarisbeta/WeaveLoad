@@ -18,7 +18,7 @@ type PolicyAction struct {
 	TTLSeconds int
 	Reason     string
 	Evidence   string
-	Source     string // e.g. "auto:threat_intel", "api:<token name>", "ui:<email>"
+	Source     string // e.g. "rule:cti_critical", "api:<token name>", "ui:<email>"
 	Confidence float64
 	// Status: pending | shadow | executed | failed | rejected | expired | lapsed
 	// (lapsed: a proposal nobody decided in time; never counts toward caps)

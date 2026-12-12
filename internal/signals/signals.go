@@ -114,7 +114,7 @@ func (h *Hub) PolicyAction(rec store.PolicyAction) {
 	incidentID := rec.IncidentID
 	// DecidedBy is the source itself only when the engine ran the action on
 	// its own; a human approval of the same proposal opens no incident.
-	if rec.Status == "executed" && strings.HasPrefix(rec.DecidedBy, "auto:") && incidentID == 0 {
+	if rec.Status == "executed" && (strings.HasPrefix(rec.DecidedBy, "auto:") || strings.HasPrefix(rec.DecidedBy, "rule:")) && incidentID == 0 {
 		incidentID = h.incidentForAutoBlock(rec)
 	}
 
@@ -198,7 +198,7 @@ func (h *Hub) raise(a store.Alert, evidence map[string]any) (store.Alert, bool) 
 func (h *Hub) incidentForAutoBlock(rec store.PolicyAction) int64 {
 	subject := haproxylog.CanonicalIP(rec.Target)
 	var eventIDs []int64
-	severity, rule := "high", strings.TrimPrefix(rec.Source, "auto:")
+	severity, rule := "high", strings.TrimPrefix(strings.TrimPrefix(rec.Source, "auto:"), "rule:")
 	if rec.EventID > 0 {
 		eventIDs = []int64{rec.EventID}
 		if ev, err := h.Store.GetSecurityEvent(rec.EventID); err == nil {

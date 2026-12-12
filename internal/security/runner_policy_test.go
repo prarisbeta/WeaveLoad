@@ -35,7 +35,7 @@ func TestProposeBlocks_CTIWithScoreAndHighSeverityAsProposal(t *testing.T) {
 		}
 	}
 	a := sub.got[0]
-	if a.Type != policy.BlockIP || a.Target != "9.9.9.1" || a.Source != "auto:threat_intel" || a.Evidence == "" {
+	if a.Type != policy.BlockIP || a.Target != "9.9.9.1" || a.Source != "rule:cti_critical" || a.Evidence == "" {
 		t.Errorf("action = %+v", a)
 	}
 	if a.MaxMode != "" {

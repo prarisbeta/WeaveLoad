@@ -85,9 +85,14 @@ func TestPolicy_ProposeThenApproveAcksPendingAlert(t *testing.T) {
 	st, hub, _ := newHub(t)
 	exec := &nopExec{}
 	eng := &policy.Engine{Repo: st, Exec: exec, Audit: st, Observer: hub}
+	c := eng.Config()
+	c.AutoRules = []string{} // this test is about the proposal, not auto-blocking
+	if err := eng.SaveConfig(c, "test"); err != nil {
+		t.Fatal(err)
+	}
 	ev := event(t, st, "fp-ti", "threat_intel", "critical", "198.51.100.7")
 
-	rec, d, err := eng.Submit(policy.Action{Type: policy.BlockIP, Target: "::ffff:198.51.100.7", Reason: "critical threat-intel detection", Source: "auto:threat_intel", EventID: ev.ID})
+	rec, d, err := eng.Submit(policy.Action{Type: policy.BlockIP, Target: "::ffff:198.51.100.7", Reason: "critical threat-intel detection", Source: "rule:cti_critical", EventID: ev.ID})
 	if err != nil || !d.Allowed || rec.Status != "pending" {
 		t.Fatalf("submit = %+v %+v %v, want a pending proposal (default mode propose)", rec, d, err)
 	}
@@ -130,7 +135,7 @@ func TestPolicy_AutoExecutedBlockOpensThenJoinsIncident(t *testing.T) {
 	}
 
 	ev := event(t, st, "fp-ti-1", "threat_intel", "critical", "198.51.100.8")
-	rec, _, err := eng.Submit(policy.Action{Type: policy.BlockIP, Target: "198.51.100.8", Reason: "x", Source: "auto:threat_intel", EventID: ev.ID})
+	rec, _, err := eng.Submit(policy.Action{Type: policy.BlockIP, Target: "198.51.100.8", Reason: "x", Source: "rule:cti_critical", EventID: ev.ID})
 	if err != nil || rec.Status != "executed" {
 		t.Fatalf("submit = %+v %v, want executed", rec, err)
 	}
@@ -154,7 +159,7 @@ func TestPolicy_AutoExecutedBlockOpensThenJoinsIncident(t *testing.T) {
 		t.Fatal(err)
 	}
 	ev2 := event(t, st, "fp-ti-2", "threat_intel", "critical", "198.51.100.8")
-	rec2, _, _ := eng.Submit(policy.Action{Type: policy.BlockIP, Target: "198.51.100.8", Reason: "y", Source: "auto:threat_intel", EventID: ev2.ID})
+	rec2, _, _ := eng.Submit(policy.Action{Type: policy.BlockIP, Target: "198.51.100.8", Reason: "y", Source: "rule:cti_critical", EventID: ev2.ID})
 	if s2, _ := st.GetPolicyAction(rec2.ID); s2.IncidentID != stored.IncidentID {
 		t.Errorf("second auto-block incident = %d, want the open incident %d", s2.IncidentID, stored.IncidentID)
 	}
@@ -169,7 +174,7 @@ func TestPolicy_RefusedLeavesOneAlertAndAuditPerDay(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 3; i++ {
-		if _, d, _ := eng.Submit(policy.Action{Type: policy.BlockIP, Target: "192.0.2.10", Reason: "r", Source: "auto:threat_intel"}); d.Allowed {
+		if _, d, _ := eng.Submit(policy.Action{Type: policy.BlockIP, Target: "192.0.2.10", Reason: "r", Source: "rule:cti_critical"}); d.Allowed {
 			t.Fatal("kill switch must refuse")
 		}
 	}
@@ -193,7 +198,7 @@ func TestPolicy_DuplicateRefusalIsNotAnAlert(t *testing.T) {
 	if _, err := st.CreatePolicyAction(store.PolicyAction{Type: "block_ip", Target: "::ffff:192.0.2.20", Status: "executed"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, d, _ := eng.Submit(policy.Action{Type: policy.BlockIP, Target: "192.0.2.20", Reason: "r", Source: "auto:threat_intel"}); d.Allowed {
+	if _, d, _ := eng.Submit(policy.Action{Type: policy.BlockIP, Target: "192.0.2.20", Reason: "r", Source: "rule:cti_critical"}); d.Allowed {
 		t.Fatal("a block already in force (mapped spelling) must not be duplicated")
 	}
 	if got := alerts(t, st); len(got) != 0 {

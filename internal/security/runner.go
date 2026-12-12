@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"haproxy-gui/internal/anomaly"
@@ -364,6 +365,45 @@ func (r *Runner) checkIntel(ip string, now time.Time, live bool) bool {
 // detection asks the Policy Engine to block it.
 const autoBlockScore = 60
 
+// ruleActions turns a detection from an automatic rule (trap_hit,
+// fake_crawler, cluster_attack) into block actions. The Source is
+// "rule:<name>", which the policy engine matches against AutoRules. A
+// cluster is blocked only as CIDR (net, /24 or /48) or member by member
+// (fp); ASN clusters are never blocked.
+func ruleActions(d Detection, eventIDs map[string]int64) []policy.Action {
+	evidence, _ := json.Marshal(d.Evidence)
+	base := func(target, reason string, conf float64) policy.Action {
+		return policy.Action{
+			Type: policy.BlockIP, Target: target, Reason: reason, Evidence: string(evidence),
+			Source: "rule:" + string(d.Rule), Confidence: conf, EventID: eventIDs[d.Fingerprint],
+		}
+	}
+	switch {
+	case d.Rule == RuleTrapHit && d.SubjectType == SubjectIP:
+		return []policy.Action{base(d.Subject, fmt.Sprintf("requested a trap path (%d hits)", d.Count), 0.95)}
+	case d.Rule == RuleFakeCrawler && d.SubjectType == SubjectIP:
+		return []policy.Action{base(d.Subject, "claims an AI crawler it cannot prove", 0.9)}
+	case d.Rule == RuleClusterAttack && d.SubjectType == SubjectCluster:
+		if blockable, _ := d.Evidence["blockable"].(bool); !blockable {
+			return nil
+		}
+		kind, _ := d.Evidence["kind"].(string)
+		switch kind {
+		case "net":
+			return []policy.Action{base(strings.TrimPrefix(d.Subject, "net:"),
+				fmt.Sprintf("%d clients in one network act alike", d.Count), 0.85)}
+		case "fp":
+			members, _ := d.Evidence["members"].([]string)
+			var out []policy.Action
+			for _, ip := range members {
+				out = append(out, base(ip, "client shares a fingerprint with a coordinated cluster", 0.85))
+			}
+			return out
+		}
+	}
+	return nil
+}
+
 // proposeBlocks hands critical threat-intel detections to the Policy Engine.
 // The engine, not this code, decides whether that means nothing (off),
 // a logged "would block" (shadow), a queued proposal or an automatic block.
@@ -372,6 +412,14 @@ func (r *Runner) proposeBlocks(detections []Detection, scores map[string]float64
 		return
 	}
 	for _, d := range detections {
+		if acts := ruleActions(d, eventIDs); len(acts) > 0 {
+			for _, a := range acts {
+				if _, _, err := r.Policy.Submit(a); err != nil {
+					log.Printf("security: submit block for %s: %v", a.Target, err)
+				}
+			}
+			continue
+		}
 		isCTI := d.Rule == RuleThreatIntel && d.Severity == SeverityCritical
 		isWAF := d.Rule == RuleWAFBlock && (d.Severity == SeverityHigh || d.Severity == SeverityCritical)
 		isHigh := (d.Severity == SeverityHigh || d.Severity == SeverityCritical) && d.Rule != RuleWAFBlock && d.Rule != RuleWAFAnomaly
@@ -391,7 +439,7 @@ func (r *Runner) proposeBlocks(detections []Detection, scores map[string]float64
 			Target:     d.Subject,
 			Reason:     fmt.Sprintf("critical threat-intel detection (%d hits)", d.Count),
 			Evidence:   string(evidence),
-			Source:     "auto:threat_intel",
+			Source:     "rule:cti_critical",
 			Confidence: 0.9,
 			EventID:    eventIDs[d.Fingerprint],
 		}
