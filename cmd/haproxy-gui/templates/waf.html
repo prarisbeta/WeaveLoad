@@ -5,16 +5,16 @@
 <h1>WAF</h1>
 <p class="hint">Firewall web memeriksa setiap pengunjung sebelum masuk ke situs Anda dan mencatat yang mencurigakan (injeksi SQL, XSS, dan sejenisnya). Semua pengaturan ada di halaman ini: tidak ada berkas yang perlu disunting dan layanan dijalankan ulang otomatis bila perlu.</p>
 
-{{range .Warnings}}<div class="panel" style="border:1px solid var(--danger, #dc2626);"><strong>Perhatian:</strong> {{.}}</div>{{end}}
+{{range .Warnings}}<div class="panel notice-bad"><strong>Perhatian:</strong> {{.}}</div>{{end}}
 
 {{if not .Enabled}}
 <div class="panel">
-  <h3 style="margin-top:0">Firewall web dimatikan di server ini</h3>
+  <h3 class="mt-0">Firewall web dimatikan di server ini</h3>
   <p class="muted">Fitur ini dimatikan lewat pengaturan layanan atau belum termasuk dalam lisensi Anda. Hubungi administrator server untuk mengaktifkannya.</p>
 </div>
 {{else}}
 <div class="panel">
-  <h3 style="margin-top:0">Status agen
+  <h3 class="mt-0">Status agen
     {{if .Status.Reachable}}{{if .Status.Healthy}}<span class="badge badge-up">sehat</span>{{else}}<span class="badge badge-warn">tidak sehat</span>{{end}}
     {{else}}<span class="badge badge-down">tidak terjangkau</span>{{end}}
   </h3>
@@ -40,7 +40,7 @@
 </div>
 
 <div class="panel">
-  <h3 style="margin-top:0">Perlindungan
+  <h3 class="mt-0">Perlindungan
     {{if not .InstallKnow}}<span class="badge badge-warn">tidak diketahui</span>
     {{else if not .Connected}}<span class="badge badge-warn">belum tersambung</span>
     {{else if .Blocking}}<span class="badge badge-down">memblokir{{if .BlockHosts}} ({{len .BlockHosts}} domain){{else}} (semua domain){{end}}</span>
@@ -57,34 +57,34 @@
   <p>{{if .Blocking}}Serangan yang dikenali <strong>ditolak</strong> dengan kode 403. Alamat di daftar putih tidak pernah diblokir.{{else}}Serangan <strong>dicatat tetapi tidak diblokir</strong>. Tinjau kejadian di bawah dulu, lalu aktifkan pemblokiran bila yakin tidak ada pengunjung sah yang ikut tercatat.{{end}}</p>
   {{if .CanAdmin}}
   <form hx-post="/api/waf/mode" hx-target="#waf-result" hx-swap="innerHTML" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Terapkan pengaturan ini? HAProxy dan agen dijalankan ulang otomatis.">
-    <fieldset style="border:0;padding:0;margin:0 0 12px">
+    <fieldset class="fieldset-plain">
       <legend><strong>Apa yang dilakukan terhadap serangan?</strong></legend>
       <label><input type="radio" name="mode" value="detect"{{if not .Blocking}} checked{{end}}> Hanya catat (aman untuk memulai)</label><br>
       <label><input type="radio" name="mode" value="block"{{if .Blocking}} checked{{end}}> Blokir</label>
     </fieldset>
-    <fieldset style="border:0;padding:0;margin:0 0 12px">
+    <fieldset class="fieldset-plain">
       <legend><strong>Blokir untuk situs mana?</strong> <span class="muted">(hanya bila memilih Blokir)</span></legend>
       <label><input type="radio" name="scope" value="all"{{if not .BlockHosts}} checked{{end}}> Semua domain</label><br>
       <label><input type="radio" name="scope" value="selected"{{if .BlockHosts}} checked{{end}}> Hanya domain yang saya centang</label>
-      {{if .Sites}}<div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0 22px">
+      {{if .Sites}}<div class="check-row">
         {{range $s := .Sites}}<label><input type="checkbox" name="host" value="{{$s}}"{{range $.BlockHosts}}{{if eq . $s}} checked{{end}}{{end}}> {{$s}}</label>{{end}}
       </div>{{end}}
     </fieldset>
     <label class="muted"><input type="checkbox" name="force" value="1"> Tetap blokir walau agen belum memeriksa satu pun request</label><br>
-    <button type="submit" class="primary" style="margin-top:8px">Terapkan</button>
+    <button type="submit" class="primary mt-8">Terapkan</button>
   </form>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+  <div class="actions-row">
     <button hx-post="/api/waf/restart" hx-target="#waf-result" hx-swap="innerHTML" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Jalankan ulang agen firewall web? Pemeriksaan terhenti sebentar, trafik tetap lewat.">Jalankan ulang agen</button>
     <button class="danger" hx-post="/api/waf/disconnect" hx-target="#waf-result" hx-swap="innerHTML" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Lepas firewall web? Pengunjung tidak lagi diperiksa.">Lepas firewall web</button>
   </div>
   {{else}}<p class="muted">Hanya admin yang dapat mengubah pengaturan ini.</p>{{end}}
   {{end}}
-  <div id="waf-result" style="margin-top:12px"></div>
-  <details style="margin-top:12px"><summary>Lihat pengaturan teknis</summary><pre>{{.HAProxy}}</pre></details>
+  <div id="waf-result" class="mt-12"></div>
+  <details class="mt-12"><summary>Lihat pengaturan teknis</summary><pre>{{.HAProxy}}</pre></details>
 </div>
 
 <div class="panel">
-  <h3 style="margin-top:0">Kejadian WAF (7 hari terakhir)</h3>
+  <h3 class="mt-0">Kejadian WAF (7 hari terakhir)</h3>
   {{if not .Events}}
   <p class="muted">Belum ada kejadian WAF. Log dibaca dari <code>{{.Config.LogPath}}</code>; agen harus memakai <code>log_format: json</code>.</p>
   {{else}}
@@ -92,7 +92,7 @@
     <tr><th>Terakhir</th><th>Rule</th><th>Tingkat</th><th>IP</th><th>Jumlah</th><th></th></tr>
     {{range .Events}}
     <tr>
-      <td class="muted" style="white-space:nowrap">{{.LastSeen.Format "2006-01-02 15:04:05"}}</td>
+      <td class="muted nowrap">{{.LastSeen.Format "2006-01-02 15:04:05"}}</td>
       <td title="{{.Rule}}">{{ruleLabel .Rule}}</td>
       <td><span class="badge{{if or (eq .Severity "high") (eq .Severity "critical")}} badge-down{{end}}" title="{{.Severity}}">{{sevLabel .Severity}}</span></td>
       <td><a href="/security/ip/{{ip .Subject}}">{{ip .Subject}}</a></td>

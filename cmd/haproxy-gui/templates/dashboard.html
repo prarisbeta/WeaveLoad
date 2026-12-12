@@ -11,18 +11,22 @@
 {{$sum := .Snapshot.Summary}}
 <div class="stat-row">
   <div class="stat-tile {{if eq $sum.FrontendsUp $sum.FrontendsTotal}}ok{{else}}bad{{end}}">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="10" rx="2"/></svg></span>
     <div class="stat-value">{{$sum.FrontendsUp}}/{{$sum.FrontendsTotal}}</div>
     <div class="stat-label">{{t $.Language "dash_frontends_up"}}</div>
   </div>
   <div class="stat-tile {{if eq $sum.BackendsUp $sum.BackendsTotal}}ok{{else}}bad{{end}}">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 5h12M2 11h12"/></svg></span>
     <div class="stat-value">{{$sum.BackendsUp}}/{{$sum.BackendsTotal}}</div>
     <div class="stat-label">{{t $.Language "dash_backends_up"}}</div>
   </div>
   <div class="stat-tile {{if eq $sum.ServersDown 0}}ok{{else}}bad{{end}}">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2v7M4 6l4 4 4-4M3 13h10"/></svg></span>
     <div class="stat-value">{{$sum.ServersDown}}</div>
     <div class="stat-label">{{t $.Language "dash_servers_down"}}</div>
   </div>
   <div class="stat-tile">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="3"/><path d="M1.5 13c.5-2.5 2.2-4 4.5-4s4 1.5 4.5 4"/></svg></span>
     <div class="stat-value">{{$sum.Sessions}}</div>
     <div class="stat-label">{{t $.Language "dash_active_conns"}}</div>
   </div>

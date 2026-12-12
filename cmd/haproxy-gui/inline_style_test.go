@@ -21,13 +21,13 @@ var inlineStyleBaseline = map[string]int{
 	"error_pages.html":         43,
 	"incident_detail.html":     52,
 	"incident_new.html":        16,
-	"incidents.html":           27,
+	"incidents.html":           0,
 	"integrations.html":        48,
 	"layout.html":              0,
 	"login.html":               1,
-	"logs.html":                8,
+	"logs.html":                0,
 	"nodes.html":               4,
-	"policy.html":              8,
+	"policy.html":              0,
 	"pools.html":               99,
 	"queue.html":               25,
 	"report_weekly.html":       7,
@@ -40,7 +40,7 @@ var inlineStyleBaseline = map[string]int{
 	"traffic.html":             16,
 	"user_search_results.html": 3,
 	"users.html":               12,
-	"waf.html":                 13,
+	"waf.html":                 0,
 }
 
 // TestTemplates_NoNewInlineStyle is a ratchet: each template's style=

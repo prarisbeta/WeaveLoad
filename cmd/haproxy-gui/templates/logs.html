@@ -4,15 +4,37 @@
 <h1>{{t .Language "logs_title"}}</h1>
 <p class="hint">{{t .Language "logs_desc"}}</p>
 
+{{if .Lines}}
+<div class="stat-row">
+  <div class="stat-tile">
+    <div class="stat-value">{{.Tiles.Requests}}</div><div class="stat-label">Permintaan</div>
+  </div>
+  {{if .Tiles.HasP95}}<div class="stat-tile">
+    <div class="stat-value">{{.Tiles.P95Ms}} ms</div><div class="stat-label">P95 waktu total</div>
+  </div>{{end}}
+  {{if .Tiles.HasError}}<div class="stat-tile {{if gt .Tiles.ErrorPct 5.0}}bad{{else}}ok{{end}}">
+    <div class="stat-value">{{printf "%.1f" .Tiles.ErrorPct}}%</div><div class="stat-label">Galat 5xx</div>
+  </div>{{end}}
+</div>
+{{end}}
+
+<div class="panel" id="request-chart">
+  <h3 class="attn-title">Traffic per Jam <span class="badge">60 menit</span></h3>
+  {{if .Chart.Points}}
+  <svg viewBox="0 0 600 80" preserveAspectRatio="none" role="img" aria-label="Jumlah permintaan per menit, 60 menit terakhir" width="100%" height="80"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="{{.Chart.Points}}"/></svg>
+  <p class="hint">Puncak {{.Chart.Max}} permintaan per menit.</p>
+  {{else}}<p class="muted">Belum ada data trafik</p>{{end}}
+</div>
+
 <div class="panel">
-  <form method="get" action="/logs" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+  <form method="get" action="/logs" class="filter-form">
     <div>
-      <label class="hint" style="margin:0 0 4px; display:block;" for="log-date">{{t .Language "logs_filter_date"}}</label>
+      <label class="hint field-label" for="log-date">{{t .Language "logs_filter_date"}}</label>
       <input type="date" id="log-date" name="date" value="{{.Date}}" max="{{.Today}}">
     </div>
     <div>
-      <label class="hint" style="margin:0 0 4px; display:block;" for="log-q">{{t .Language "logs_filter_keyword"}}</label>
-      <input type="text" id="log-q" name="q" value="{{.Keyword}}" placeholder="{{t .Language "logs_search_ph"}}" style="min-width: 220px;">
+      <label class="hint field-label" for="log-q">{{t .Language "logs_filter_keyword"}}</label>
+      <input type="text" id="log-q" name="q" value="{{.Keyword}}" placeholder="{{t .Language "logs_search_ph"}}" class="input-wide">
     </div>
     <div>
       <button type="submit" class="primary">{{t .Language "logs_btn_apply"}}</button>
@@ -23,7 +45,7 @@
     </div>
     {{end}}
     <div>
-      <label class="hint" style="margin:0 0 4px; display:block;" for="log-auto-refresh">{{t .Language "logs_auto_refresh"}}</label>
+      <label class="hint field-label" for="log-auto-refresh">{{t .Language "logs_auto_refresh"}}</label>
       <select id="log-auto-refresh">
         <option value="0">{{t .Language "disabled"}}</option>
         <option value="5">5 {{t .Language "seconds"}}</option>
@@ -38,19 +60,19 @@
   {{if not .Lines}}
   <div class="empty-state"><h3>{{t .Language "logs_empty_title"}}</h3><p>{{t .Language "logs_empty_desc"}}</p></div>
   {{else}}
-  <p class="hint" style="margin-bottom:10px">{{t .Language "logs_showing_count" (len .Lines)}}</p>
+  <p class="hint mb-10">{{t .Language "logs_showing_count" (len .Lines)}}</p>
   <div class="table-scroll">
   <table>
     <tr><th>{{t .Language "time"}}</th><th>{{t .Language "status"}}</th><th>{{t .Language "logs_col_logline"}}</th></tr>
     {{range .Lines}}
     <tr>
-      <td class="muted" style="white-space:nowrap">{{if .Time.IsZero}}-{{else}}{{.Time.Format "15:04:05"}}{{end}}</td>
+      <td class="muted nowrap">{{if .Time.IsZero}}-{{else}}{{.Time.Format "15:04:05"}}{{end}}</td>
       <td>
         {{if .StatusCode}}
         <span class="badge {{if lt .StatusCode 300}}badge-up{{else if lt .StatusCode 400}}badge-nocheck{{else if lt .StatusCode 500}}badge-maint{{else}}badge-down{{end}}">{{.StatusCode}}</span>
         {{else}}<span class="muted">-</span>{{end}}
       </td>
-      <td style="font: 12px/1.4 ui-monospace, monospace; word-break: break-all;">{{.Raw}}</td>
+      <td class="log-line">{{.Raw}}</td>
     </tr>
     {{end}}
   </table>

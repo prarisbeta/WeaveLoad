@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"haproxy-gui/internal/haproxylog"
+	"haproxy-gui/internal/traffic"
 )
 
 // LogHandler serves the traffic log viewer: the raw HAProxy access log,
@@ -50,11 +51,15 @@ func (h *LogHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Date    string
 		Keyword string
 		Today   string
+		Tiles   logTileValues
+		Chart   requestChart
 	}{
 		Chrome:  NewChrome(r, "logs"),
 		Lines:   lines,
 		Date:    dateParam,
 		Keyword: keyword,
 		Today:   time.Now().Format("2006-01-02"),
+		Tiles:   logTiles(lines),
+		Chart:   buildRequestChart(traffic.Timeseries(lines, time.Now(), chartMinutes*time.Minute, time.Minute, "")),
 	})
 }

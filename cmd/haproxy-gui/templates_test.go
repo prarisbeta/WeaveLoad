@@ -305,6 +305,8 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"secops_attacks_per_frontend", http.MethodGet, "/secops", nil, "fe_oms_public"},
 		{"dashboard_needs_attention", http.MethodGet, "/", nil, "aksi menunggu persetujuan"},
 		{"secops_other_blocks", http.MethodGet, "/secops?tab=blocked", nil, "198.51.100.7"},
+		{"secops_security_trend", http.MethodGet, "/secops", nil, `id="security-trend"`},
+		{"secops_tiles", http.MethodGet, "/secops", nil, `class="stat-tile"`},
 		{"theme_default_dark", http.MethodGet, "/secops", nil, `getItem("gateway_theme") || "dark"`},
 		{"theme_light_selector", http.MethodGet, "/secops", nil, `[data-theme="light"] {`},
 		{"header_account_menu", http.MethodGet, "/secops", nil, `class="account-menu"`},

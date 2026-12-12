@@ -246,6 +246,8 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Frontends   []frontendRow
 		BlockedAll  int
 		OtherBlocks []blocked.Entry
+		Trend       requestChart
+		Tiles       secopsTiles
 	}{
 		Chrome:      NewChrome(r, "secops"),
 		Attention:   a,
@@ -265,5 +267,28 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Frontends:   frontendAttacks(h.Store, time.Now()),
 		BlockedAll:  blockedCount,
 		OtherBlocks: others,
+		Trend:       securityTrend(h.Store, time.Now()),
+		Tiles:       secopsTiles{Alerts: len(a.Alerts), Incidents: len(a.Incidents), Blocked: blockedCount},
 	})
+}
+
+// secopsTiles are the three headline counts above the Pusat Keamanan tabs.
+type secopsTiles struct {
+	Alerts    int
+	Incidents int
+	Blocked   int
+}
+
+// securityTrend draws the last 24 hours of security events, one point per
+// hour. It stays empty when the store cannot list events.
+func securityTrend(s any, now time.Time) requestChart {
+	src, ok := s.(blocked.Events)
+	if !ok {
+		return requestChart{}
+	}
+	evs, _, err := src.ListSecurityEvents(store.SecurityFilter{Since: now.Add(-24 * time.Hour), Limit: 5000})
+	if err != nil {
+		return requestChart{}
+	}
+	return chartFromCounts(eventTrend(evs, now, 24))
 }

@@ -12,6 +12,29 @@
 <div class="panel notice-bad" role="alert"><strong>WAF belum tersambung ke HAProxy: permintaan tidak diperiksa.</strong> <a href="/waf">Sambungkan WAF</a></div>
 {{end}}
 
+<div class="stat-row">
+  <div class="stat-tile {{if .Tiles.Alerts}}warn{{end}}">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2 14.5 13.5h-13z"/></svg></span>
+    <div class="stat-value">{{.Tiles.Alerts}}</div><div class="stat-label">Peringatan aktif</div>
+  </div>
+  <div class="stat-tile {{if .Tiles.Incidents}}bad{{end}}">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M8 5v4M8 11v.5"/></svg></span>
+    <div class="stat-value">{{.Tiles.Incidents}}</div><div class="stat-label">Insiden terbuka</div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M3.5 12.5 12.5 3.5"/></svg></span>
+    <div class="stat-value">{{.Tiles.Blocked}}</div><div class="stat-label">IP diblokir</div>
+  </div>
+</div>
+
+<div class="panel" id="security-trend">
+  <h3 class="attn-title">Kejadian keamanan per jam <span class="badge">24 jam</span></h3>
+  {{if .Trend.Points}}
+  <svg viewBox="0 0 600 80" preserveAspectRatio="none" role="img" aria-label="Kejadian keamanan per jam, 24 jam terakhir" width="100%" height="80"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="{{.Trend.Points}}"/></svg>
+  <p class="hint">Puncak {{.Trend.Max}} kejadian per jam, total {{.Trend.Total}}.</p>
+  {{else}}<p class="muted">Belum ada kejadian dalam 24 jam terakhir.</p>{{end}}
+</div>
+
 <div class="panel" id="frontend-attacks">
   <h3 class="attn-title">Serangan aktif per frontend <span class="badge">24 jam</span></h3>
   {{if .Frontends}}
@@ -26,11 +49,11 @@
   {{else}}<p class="muted">Tidak ada serangan tercatat dalam 24 jam terakhir.</p>{{end}}
 </div>
 
-<nav class="sub-tabs" aria-label="Perhatian" role="tablist">
-  <a role="tab" class="sub-tab{{if eq .Tab "pending"}} current{{end}}" aria-selected="{{if eq .Tab "pending"}}true{{else}}false{{end}}" href="/secops?tab=pending">Aksi menunggu persetujuan <span class="badge badge-warn">{{len .Attention.Pending}}</span></a>
-  <a role="tab" class="sub-tab{{if eq .Tab "alerts"}} current{{end}}" aria-selected="{{if eq .Tab "alerts"}}true{{else}}false{{end}}" href="/secops?tab=alerts">Peringatan aktif <span class="badge badge-warn">{{len .Attention.Alerts}}</span></a>
-  <a role="tab" class="sub-tab{{if eq .Tab "incidents"}} current{{end}}" aria-selected="{{if eq .Tab "incidents"}}true{{else}}false{{end}}" href="/secops?tab=incidents">Insiden terbuka <span class="badge badge-warn">{{len .Attention.Incidents}}</span></a>
-  <a role="tab" class="sub-tab{{if eq .Tab "blocked"}} current{{end}}" aria-selected="{{if eq .Tab "blocked"}}true{{else}}false{{end}}" href="/secops?tab=blocked">IP diblokir <span class="badge">{{.BlockedAll}}</span></a>
+<nav class="pill-tabs" aria-label="Perhatian" role="tablist">
+  <a role="tab" class="pill-tab{{if eq .Tab "pending"}} current{{end}}" aria-selected="{{if eq .Tab "pending"}}true{{else}}false{{end}}" href="/secops?tab=pending">Aksi menunggu persetujuan <span class="badge badge-warn">{{len .Attention.Pending}}</span></a>
+  <a role="tab" class="pill-tab{{if eq .Tab "alerts"}} current{{end}}" aria-selected="{{if eq .Tab "alerts"}}true{{else}}false{{end}}" href="/secops?tab=alerts">Peringatan aktif <span class="badge badge-warn">{{len .Attention.Alerts}}</span></a>
+  <a role="tab" class="pill-tab{{if eq .Tab "incidents"}} current{{end}}" aria-selected="{{if eq .Tab "incidents"}}true{{else}}false{{end}}" href="/secops?tab=incidents">Insiden terbuka <span class="badge badge-warn">{{len .Attention.Incidents}}</span></a>
+  <a role="tab" class="pill-tab{{if eq .Tab "blocked"}} current{{end}}" aria-selected="{{if eq .Tab "blocked"}}true{{else}}false{{end}}" href="/secops?tab=blocked">IP diblokir <span class="badge">{{.BlockedAll}}</span></a>
 </nav>
 
 {{if and (eq .AttnTotal 0) (ne .Tab "blocked")}}

@@ -2,29 +2,29 @@
 
 {{define "incidents_page"}}
 {{template "flow_strip" .}}
-<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; flex-wrap:wrap; gap:12px;">
+<div class="split-row mb-16">
   <div>
-    <h1 style="margin:0">{{t .Language "nav_incidents"}}</h1>
-    <p class="hint" style="margin:4px 0 0 0">{{t .Language "inc_desc"}}</p>
+    <h1 class="h-zero">{{t .Language "nav_incidents"}}</h1>
+    <p class="hint hint-tight">{{t .Language "inc_desc"}}</p>
   </div>
   {{if .CanManage}}
-  <a href="/incidents/new" class="btn primary" style="font-weight:600; padding:8px 16px; border-radius:6px; text-decoration:none; box-shadow:0 1px 2px rgba(0,0,0,0.15);">
+  <a href="/incidents/new" class="btn primary btn-create">
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
     {{t .Language "inc_btn_new"}}
   </a>
   {{end}}
 </div>
 
-<div class="panel" style="margin-bottom:16px">
-  <div style="display:flex; gap:8px; margin-bottom:12px; border-bottom:1px solid var(--border); padding-bottom:10px; flex-wrap:wrap;">
-    <a href="/incidents" class="button {{if and (eq .Status "") (eq .Severity "") (eq .Search "")}}primary{{end}}" style="font-size:12px; padding:4px 10px; text-decoration:none;">{{t .Language "all"}} ({{.Total}})</a>
-    <a href="/incidents?status=open" class="button {{if eq .Status "open"}}primary{{end}}" style="font-size:12px; padding:4px 10px; text-decoration:none;">{{t .Language "inc_status_open"}} ({{.OpenCount}})</a>
-    <a href="/incidents?status=investigating" class="button {{if eq .Status "investigating"}}primary{{end}}" style="font-size:12px; padding:4px 10px; text-decoration:none;">{{t .Language "inc_status_investigating"}} ({{.InvestigatingCount}})</a>
-    <a href="/incidents?status=mitigated" class="button {{if eq .Status "mitigated"}}primary{{end}}" style="font-size:12px; padding:4px 10px; text-decoration:none;">{{t .Language "inc_status_mitigated"}} ({{.MitigatedCount}})</a>
-    <a href="/incidents?status=resolved" class="button {{if eq .Status "resolved"}}primary{{end}}" style="font-size:12px; padding:4px 10px; text-decoration:none;">{{t .Language "inc_status_resolved"}} ({{.ResolvedCount}})</a>
+<div class="panel mb-16">
+  <div class="filter-bar">
+    <a href="/incidents" class="button btn-compact {{if and (eq .Status "") (eq .Severity "") (eq .Search "")}}primary{{end}}">{{t .Language "all"}} ({{.Total}})</a>
+    <a href="/incidents?status=open" class="button btn-compact {{if eq .Status "open"}}primary{{end}}">{{t .Language "inc_status_open"}} ({{.OpenCount}})</a>
+    <a href="/incidents?status=investigating" class="button btn-compact {{if eq .Status "investigating"}}primary{{end}}">{{t .Language "inc_status_investigating"}} ({{.InvestigatingCount}})</a>
+    <a href="/incidents?status=mitigated" class="button btn-compact {{if eq .Status "mitigated"}}primary{{end}}">{{t .Language "inc_status_mitigated"}} ({{.MitigatedCount}})</a>
+    <a href="/incidents?status=resolved" class="button btn-compact {{if eq .Status "resolved"}}primary{{end}}">{{t .Language "inc_status_resolved"}} ({{.ResolvedCount}})</a>
   </div>
 
-  <form method="get" action="/incidents" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end">
+  <form method="get" action="/incidents" class="filter-form">
     <label>{{t .Language "sec_filter_severity"}}
       <select name="severity">
         <option value="">{{t .Language "all"}}</option>
@@ -46,26 +46,26 @@
     <label>{{t .Language "search"}} <input type="text" name="q" value="{{.Search}}" placeholder="{{t .Language "inc_search_ph"}}"></label>
     <button type="submit">{{t .Language "filter"}}</button>
     {{if or .Status .Severity .Search}}
-    <a href="/incidents" class="button" style="text-decoration:none">Reset</a>
+    <a href="/incidents" class="button link-plain">Reset</a>
     {{end}}
   </form>
 </div>
 
 <div class="panel">
   {{if not .Incidents}}
-  <p class="muted" style="padding:24px 0; text-align:center;">{{t .Language "inc_empty_msg"}}</p>
+  <p class="muted empty-line">{{t .Language "inc_empty_msg"}}</p>
   {{else}}
   <table>
     <thead>
       <tr>
-        <th style="width:60px">ID</th>
+        <th class="col-60">ID</th>
         <th>{{t .Language "inc_col_title"}}</th>
-        <th style="width:100px">{{t .Language "sec_filter_severity"}}</th>
-        <th style="width:120px">{{t .Language "status"}}</th>
-        <th style="width:140px">{{t .Language "inc_col_owner"}}</th>
-        <th style="width:80px; text-align:center">{{t .Language "inc_col_events"}}</th>
-        <th style="width:160px">{{t .Language "inc_col_updated"}}</th>
-        <th style="width:120px">{{t .Language "actions"}}</th>
+        <th class="col-100">{{t .Language "sec_filter_severity"}}</th>
+        <th class="col-120">{{t .Language "status"}}</th>
+        <th class="col-140">{{t .Language "inc_col_owner"}}</th>
+        <th class="col-80 text-center">{{t .Language "inc_col_events"}}</th>
+        <th class="col-160">{{t .Language "inc_col_updated"}}</th>
+        <th class="col-120">{{t .Language "actions"}}</th>
       </tr>
     </thead>
     <tbody>
@@ -73,8 +73,8 @@
       <tr>
         <td><strong>#{{.ID}}</strong></td>
         <td>
-          <a href="/incidents/{{.ID}}" style="font-weight:600; text-decoration:none; color:var(--accent);">{{.Title}}</a>
-          {{if .Summary}}<div style="font-size:12px; color:var(--ink-muted); margin-top:2px; max-width:480px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{.Summary}}</div>{{end}}
+          <a href="/incidents/{{.ID}}" class="incident-title">{{.Title}}</a>
+          {{if .Summary}}<div class="incident-summary">{{.Summary}}</div>{{end}}
         </td>
         <td>
           <span class="badge{{if eq .Severity "critical"}} badge-down{{else if eq .Severity "high"}} badge-down{{else if eq .Severity "medium"}} badge-maint{{else}} badge-nocheck{{end}}">
@@ -88,11 +88,11 @@
           {{else if eq .Status "resolved"}}<span class="badge badge-up">{{statusLabel .Status}}</span>
           {{else}}<span class="badge badge-nocheck">{{statusLabel .Status}}</span>{{end}}
         </td>
-        <td><span style="font-size:12.5px">{{if .Owner}}{{.Owner}}{{else}}<span class="muted">-</span>{{end}}</span></td>
-        <td style="text-align:center"><span class="badge badge-nocheck">{{.EventCount}}</span></td>
-        <td><span style="font-size:12px; color:var(--ink-muted);">{{.UpdatedAt.Format "02 Jan 15:04"}}</span></td>
+        <td><span class="fs-125">{{if .Owner}}{{.Owner}}{{else}}<span class="muted">-</span>{{end}}</span></td>
+        <td class="text-center"><span class="badge badge-nocheck">{{.EventCount}}</span></td>
+        <td><span class="cell-muted">{{.UpdatedAt.Format "02 Jan 15:04"}}</span></td>
         <td>
-          <a href="/incidents/{{.ID}}" class="button" style="font-size:12px; padding:3px 8px; text-decoration:none;">{{t $.Language "details"}} &rarr;</a>
+          <a href="/incidents/{{.ID}}" class="button btn-compact-sm">{{t $.Language "details"}} &rarr;</a>
         </td>
       </tr>
       {{end}}

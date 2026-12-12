@@ -11,11 +11,11 @@
 <div class="panel notice-ok" role="status"><strong>{{len .Pending}} usulan menunggu keputusan.</strong> <a href="/secops?tab=pending">Buka Pusat Keamanan</a></div>
 {{end}}
 
-<div class="panel" style="{{if .Config.KillSwitch}}border:1px solid var(--danger, #dc2626);{{end}}">
-  <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+<div class="panel{{if .Config.KillSwitch}} notice-bad{{end}}">
+  <div class="split-row">
     <div>
-      <h3 style="margin:0;">Kill switch</h3>
-      <p class="hint" style="margin:4px 0 0 0;">
+      <h3 class="h-zero">Kill switch</h3>
+      <p class="hint hint-tight">
         {{if .Config.KillSwitch}}<span class="badge badge-down">AKTIF</span> Semua aksi ditolak, termasuk usulan baru.
         {{else}}<span class="badge badge-up">MATI</span> Policy Engine berjalan sesuai mode di bawah.{{end}}
       </p>
@@ -51,9 +51,9 @@
       <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02 15:04"}}{{else}}-{{end}}</td>
       <td>{{if .DecidedBy}}{{.DecidedBy}}{{else}}{{sourceLabel .Source}}{{end}}</td>
       <td>{{.Result}}</td>
-      <td style="white-space:nowrap">{{template "policy_links" .}}</td>
+      <td class="nowrap">{{template "policy_links" .}}</td>
       <td>{{if and $.CanDecide (eq .Status "executed")}}
-        <form method="POST" action="/api/policy/{{.ID}}/revert" style="display:inline" data-confirm="{{if eq .Type "block_ip"}}Cabut blokir {{ip .Target}} sekarang?{{else}}Kembalikan server {{.Target}} ke layanan sekarang?{{end}}">
+        <form method="POST" action="/api/policy/{{.ID}}/revert" class="inline-form" data-confirm="{{if eq .Type "block_ip"}}Cabut blokir {{ip .Target}} sekarang?{{else}}Kembalikan server {{.Target}} ke layanan sekarang?{{end}}">
           <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit">{{if eq .Type "block_ip"}}Cabut blokir{{else}}Kembalikan server{{end}}</button></form>{{end}}</td>
     </tr>
     {{end}}
@@ -61,8 +61,8 @@
   {{end}}
 </div>
 <details class="panel">
-  <summary style="cursor:pointer"><strong>Pengaturan otomatisasi</strong> <span class="muted">{{range $t := .Types}} &middot; {{actionLabel (printf "%s" $t)}}: {{modeLabel (index $.Config.Modes $t)}}{{end}}</span></summary>
-  <p class="hint" style="margin-top:12px">Untuk tiap jenis aksi pilih seberapa mandiri sistem: <strong>Mati</strong> (semua ditolak), <strong>Catat saja</strong> (dicatat, tidak dijalankan), <strong>Minta persetujuan</strong> (menunggu klik Setujui), atau <strong>Jalankan otomatis</strong>. Usulan dari token API dan AI paling jauh sampai "Minta persetujuan".</p>
+  <summary class="pointer"><strong>Pengaturan otomatisasi</strong> <span class="muted">{{range $t := .Types}} &middot; {{actionLabel (printf "%s" $t)}}: {{modeLabel (index $.Config.Modes $t)}}{{end}}</span></summary>
+  <p class="hint hint-gap">Untuk tiap jenis aksi pilih seberapa mandiri sistem: <strong>Mati</strong> (semua ditolak), <strong>Catat saja</strong> (dicatat, tidak dijalankan), <strong>Minta persetujuan</strong> (menunggu klik Setujui), atau <strong>Jalankan otomatis</strong>. Usulan dari token API dan AI paling jauh sampai "Minta persetujuan".</p>
   <form method="POST" action="/api/policy/config" class="member-form">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     {{range $t := .Types}}

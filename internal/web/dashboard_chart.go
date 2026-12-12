@@ -27,20 +27,29 @@ const (
 
 // buildRequestChart turns per-minute buckets into polyline points.
 func buildRequestChart(buckets []traffic.Bucket) requestChart {
+	counts := make([]int, len(buckets))
+	for i, b := range buckets {
+		counts[i] = b.Requests
+	}
+	return chartFromCounts(counts)
+}
+
+// chartFromCounts draws one polyline point per count, oldest first.
+func chartFromCounts(counts []int) requestChart {
 	var c requestChart
-	for _, b := range buckets {
-		c.Total += b.Requests
-		if b.Requests > c.Max {
-			c.Max = b.Requests
+	for _, n := range counts {
+		c.Total += n
+		if n > c.Max {
+			c.Max = n
 		}
 	}
-	if c.Max == 0 || len(buckets) < 2 {
+	if c.Max == 0 || len(counts) < 2 {
 		return c
 	}
-	pts := make([]string, len(buckets))
-	for i, b := range buckets {
-		x := i * chartW / (len(buckets) - 1)
-		y := chartH - b.Requests*(chartH-4)/c.Max - 2
+	pts := make([]string, len(counts))
+	for i, n := range counts {
+		x := i * chartW / (len(counts) - 1)
+		y := chartH - n*(chartH-4)/c.Max - 2
 		pts[i] = fmt.Sprintf("%d,%d", x, y)
 	}
 	c.Points = strings.Join(pts, " ")
