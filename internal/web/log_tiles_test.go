@@ -45,3 +45,11 @@ func TestLogTiles_NoTimingLeavesP95Out(t *testing.T) {
 		t.Fatalf("ErrorPct = %v (has %v), want 0 computed", got.ErrorPct, got.HasError)
 	}
 }
+
+func TestLogTiles_CountsClientErrors(t *testing.T) {
+	lines := []haproxylog.Line{{StatusCode: 200}, {StatusCode: 404}, {StatusCode: 499}, {StatusCode: 503}, {StatusCode: 0}}
+	got := logTiles(lines)
+	if got.Client4xx != 2 {
+		t.Fatalf("Client4xx = %d, want 2", got.Client4xx)
+	}
+}

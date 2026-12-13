@@ -12,6 +12,9 @@
   {{if .Tiles.HasP95}}<div class="stat-tile">
     <div class="stat-value">{{.Tiles.P95Ms}} ms</div><div class="stat-label">P95 waktu total</div>
   </div>{{end}}
+  <div class="stat-tile {{if .Tiles.Client4xx}}warn{{end}}" id="log-4xx">
+    <div class="stat-value">{{.Tiles.Client4xx}}</div><div class="stat-label">Galat 4xx</div>
+  </div>
   {{if .Tiles.HasError}}<div class="stat-tile {{if gt .Tiles.ErrorPct 5.0}}bad{{else}}ok{{end}}">
     <div class="stat-value">{{printf "%.1f" .Tiles.ErrorPct}}%</div><div class="stat-label">Galat 5xx</div>
   </div>{{end}}

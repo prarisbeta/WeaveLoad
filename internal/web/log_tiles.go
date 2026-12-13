@@ -10,11 +10,12 @@ import (
 // is only filled when the log has what it needs; otherwise its Has flag stays
 // false and the template leaves the tile out.
 type logTileValues struct {
-	Requests int
-	P95Ms    int
-	HasP95   bool
-	ErrorPct float64
-	HasError bool
+	Requests  int
+	Client4xx int
+	P95Ms     int
+	HasP95    bool
+	ErrorPct  float64
+	HasError  bool
 }
 
 // logTiles computes request count, 95th percentile total time (Tt, nearest
@@ -28,6 +29,9 @@ func logTiles(lines []haproxylog.Line) logTileValues {
 			continue
 		}
 		v.Requests++
+		if l.StatusCode >= 400 && l.StatusCode < 500 {
+			v.Client4xx++
+		}
 		if l.StatusCode >= 500 && l.StatusCode < 600 {
 			errs++
 		}
