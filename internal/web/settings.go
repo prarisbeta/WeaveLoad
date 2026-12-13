@@ -32,6 +32,7 @@ type SettingsData struct {
 	QueueTokenSet bool
 	ShowAPITokens bool
 	APITokens     []store.APIToken
+	ActiveTokens  int
 	MCPURL        string
 	APIURL        string
 }
@@ -64,9 +65,21 @@ func loadSettingsData(r *http.Request, ss SettingsStore, tokens APITokenStore) (
 		if d.APITokens, err = tokens.ListAPITokens(); err != nil {
 			return SettingsData{}, fmt.Errorf("load API tokens: %w", err)
 		}
+		d.ActiveTokens = activeTokenCount(d.APITokens)
 		d.ShowAPITokens = true
 	}
 	return d, nil
+}
+
+// activeTokenCount returns how many tokens have not been revoked.
+func activeTokenCount(tokens []store.APIToken) int {
+	n := 0
+	for _, t := range tokens {
+		if !t.Revoked {
+			n++
+		}
+	}
+	return n
 }
 
 func redisSettingsFromForm(r *http.Request) store.RedisSettings {

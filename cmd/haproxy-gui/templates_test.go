@@ -275,6 +275,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"config_lists_backups", http.MethodGet, "/config", nil, "haproxy.cfg.bak-1792045394840025288"},
 		{"config_backup_size", http.MethodGet, "/config", nil, "26.3 KiB"},
 		{"config_settings_mcp_url", http.MethodGet, "/ai-integrations", nil, "/mcp"},
+		{"mcp_tiles", http.MethodGet, "/ai-integrations", nil, `id="mcp-tiles"`},
 		{"config_api_tokens_in_mcp_panel", http.MethodGet, "/ai-integrations", nil, `id="api-tokens"`},
 		{"report_weekly.html", http.MethodGet, "/reports/weekly", nil, "Laporan Keamanan Mingguan"},
 		{"ask.html", http.MethodGet, "/ask", nil, "Tanya Gateway"},
