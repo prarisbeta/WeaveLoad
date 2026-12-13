@@ -4,6 +4,19 @@
 {{template "flow_strip" .}}
 <h1>{{t .Language "nav_audit"}}</h1>
 <p class="hint">{{t .Language "audit_desc"}}</p>
+{{if .Entries}}
+<div class="stat-row">
+  <div class="stat-tile">
+    <div class="stat-value">{{.Tiles.Entries}}</div><div class="stat-label">Entri</div>
+  </div>
+  <div class="stat-tile" id="audit-actors">
+    <div class="stat-value">{{.Tiles.Actors}}</div><div class="stat-label">Pengguna</div>
+  </div>
+  <div class="stat-tile">
+    <div class="stat-value">{{.Tiles.Actions}}</div><div class="stat-label">Jenis aksi</div>
+  </div>
+</div>
+{{end}}
 
 <div class="panel">
   <form method="get" action="/audit" style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">

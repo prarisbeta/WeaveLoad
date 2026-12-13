@@ -276,7 +276,8 @@ func (h *NodesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		CanAdmin     bool
 		CanRuntime   bool
 		StateWarning bool
-	}{NewChrome(r, "nodes"), nodes, poolNames, statsErr, userIsAdmin(r), userCanRuntime(r), h.stateWarning()})
+		Tiles        nodeTileValues
+	}{NewChrome(r, "nodes"), nodes, poolNames, statsErr, userIsAdmin(r), userCanRuntime(r), h.stateWarning(), nodeTiles(nodes)})
 }
 
 func userIsAdmin(r *http.Request) bool {

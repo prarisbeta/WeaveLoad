@@ -5,6 +5,22 @@
 <p class="hint">{{t .Language "nodes_desc"}}</p>
 {{template "state_banner" .}}
 {{if .StatsErr}}<div class="panel notice-warn">{{.StatsErr}}</div>{{end}}
+{{if .Nodes}}
+<div class="stat-row">
+  <div class="stat-tile">
+    <div class="stat-value">{{.Tiles.Total}}</div><div class="stat-label">Node</div>
+  </div>
+  <div class="stat-tile ok" id="node-healthy">
+    <div class="stat-value">{{.Tiles.Healthy}}</div><div class="stat-label">Sehat</div>
+  </div>
+  <div class="stat-tile {{if .Tiles.Degraded}}warn{{end}}" id="node-degraded">
+    <div class="stat-value">{{.Tiles.Degraded}}</div><div class="stat-label">Sebagian aktif</div>
+  </div>
+  <div class="stat-tile {{if .Tiles.Down}}bad{{end}}" id="node-down">
+    <div class="stat-value">{{.Tiles.Down}}</div><div class="stat-label">Mati</div>
+  </div>
+</div>
+{{end}}
 <div class="panel">
   {{if not .Nodes}}
   <div class="empty-state"><h3>{{t .Language "nodes_empty_title"}}</h3><p>{{t .Language "nodes_empty_desc"}}</p></div>

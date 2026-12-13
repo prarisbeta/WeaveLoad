@@ -33,7 +33,8 @@ func (h *AuditHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Chrome
 		Entries []store.AuditEntry
 		Filter  store.AuditFilter
-	}{Chrome: NewChrome(r, "audit"), Entries: entries, Filter: filter})
+		Tiles   auditTileValues
+	}{Chrome: NewChrome(r, "audit"), Entries: entries, Filter: filter, Tiles: auditTiles(entries)})
 }
 
 // AuditExportHandler streams the same (optionally filtered) entries as a

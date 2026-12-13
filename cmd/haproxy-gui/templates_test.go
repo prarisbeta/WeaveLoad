@@ -263,6 +263,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"pool_rate_limit_tile", http.MethodGet, "/pools", nil, "Batas laju aktif"},
 		{"pool_detail.html", http.MethodGet, "/pools/https_oms?node=192.168.200.120", nil, "Tambah anggota"},
 		{"nodes.html", http.MethodGet, "/nodes", nil, "192.168.200.108"},
+		{"nodes_health_tile", http.MethodGet, "/nodes", nil, `id="node-healthy"`},
 		{"preview.html", http.MethodPost, "/api/pools/https_oms/members/preview",
 			url.Values{"name": {"node03"}, "host": {"192.168.200.120"}, "port": {"443"}, "clone_from": {"node01"}},
 			"server node03 192.168.200.120:443"},
