@@ -3,6 +3,19 @@
 {{define "certs_content"}}
 <h1>{{t .Language "certs_title"}}</h1>
 <p class="hint">{{t .Language "certs_desc"}}</p>
+{{if .Certs}}
+<div class="stat-row">
+  <div class="stat-tile">
+    <div class="stat-value">{{.Tiles.Total}}</div><div class="stat-label">Sertifikat aktif</div>
+  </div>
+  <div class="stat-tile {{if .Tiles.ExpiringSoon}}warn{{end}}" id="cert-expiring">
+    <div class="stat-value">{{.Tiles.ExpiringSoon}}</div><div class="stat-label">Kedaluwarsa &lt; 30 hari</div>
+  </div>
+  <div class="stat-tile {{if .Tiles.Expired}}bad{{else}}ok{{end}}" id="cert-expired">
+    <div class="stat-value">{{.Tiles.Expired}}</div><div class="stat-label">Sudah kedaluwarsa</div>
+  </div>
+</div>
+{{end}}
 <div class="panel">
   {{if not .Certs}}
   <div class="empty-state"><h3>{{t .Language "certs_empty"}}</h3></div>

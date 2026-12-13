@@ -305,6 +305,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"api_token_result.html", http.MethodPost, "/api/settings/api-tokens", url.Values{"name": {"claude-code"}}, "kgw_plaintextplaintextplaintext"},
 		{"login.html", http.MethodGet, "/login", nil, `href="/auth/login"`},
 		{"certs.html", http.MethodGet, "/certs", nil, "palapacloud.id.pem"},
+		{"certs_expiry_tile", http.MethodGet, "/certs", nil, `id="cert-expired"`},
 		{"certs_remove_live", http.MethodGet, "/certs", nil, "/api/certs/remove"},
 		{"cert_remove_result.html", http.MethodPost, "/api/certs/remove", url.Values{"filename": {"old.pem"}, "scope": {"live"}}, "Berhasil diterapkan."},
 		{"cert_remove_staged_result.html", http.MethodPost, "/api/certs/remove", url.Values{"filename": {"palapacloud.id.pem"}, "scope": {"staged"}}, "Berhasil diterapkan."},

@@ -47,14 +47,16 @@ func (h *CertsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to list staged certificates: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	now := time.Now()
 	u, _ := auth.UserFromContext(r.Context())
 	renderTemplate(w, h.Templates, "certs.html", struct {
 		Chrome
 		Certs     []certs.Info
 		Staged    []certs.Info
 		Now       time.Time
+		Tiles     certTileValues
 		CanUpload bool
-	}{Chrome: NewChrome(r, "certs"), Certs: list, Staged: staged, Now: time.Now(), CanUpload: u.Role.Can(store.CapManageConfig)})
+	}{Chrome: NewChrome(r, "certs"), Certs: list, Staged: staged, Now: now, Tiles: certTiles(list, now), CanUpload: u.Role.Can(store.CapManageConfig)})
 }
 
 // CertUploadHandler stages an uploaded bundle for review. Activating it is a
