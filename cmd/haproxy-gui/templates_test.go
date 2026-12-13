@@ -254,6 +254,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		want                 string
 	}{
 		{"pools.html", http.MethodGet, "/pools", nil, "https_oms"},
+		{"pool_tiles", http.MethodGet, "/pools", nil, `id="pool-tiles"`},
 		{"pool_detail.html", http.MethodGet, "/pools/https_oms?node=192.168.200.120", nil, "Tambah anggota"},
 		{"nodes.html", http.MethodGet, "/nodes", nil, "192.168.200.108"},
 		{"preview.html", http.MethodPost, "/api/pools/https_oms/members/preview",
@@ -283,6 +284,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"ask_result.html", http.MethodPost, "/api/ai/ask", url.Values{"question": {"kenapa lambat?"}}, "Linimasa korelasi"},
 		{"ask_result_recs", http.MethodPost, "/api/ai/ask", url.Values{"question": {"kenapa lambat?"}}, "203.0.113.77"},
 		{"fleet.html", http.MethodGet, "/fleet", nil, "site-b"},
+		{"fleet_tiles", http.MethodGet, "/fleet", nil, `id="fleet-tiles"`},
 		{"policy.html", http.MethodGet, "/policy", nil, "Kill switch"},
 		{"waf.html", http.MethodGet, "/waf", nil, "<h1>WAF</h1>"},
 		{"integrations_status", http.MethodGet, "/waf", nil, "OWASP_CRS 4.25.0"},

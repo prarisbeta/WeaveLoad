@@ -60,6 +60,27 @@ type poolView struct {
 	Domains    []string // host names routed to this pool (see pool_domains.go)
 }
 
+// poolsSummary is the headline count row on the pools list.
+type poolsSummary struct {
+	Total     int
+	Active    int // not disabled in config
+	Disabled  int
+	Unhealthy int // member servers reported down, summed over pools
+}
+
+func summarizePools(pools []poolView) poolsSummary {
+	s := poolsSummary{Total: len(pools)}
+	for _, p := range pools {
+		if p.Disabled {
+			s.Disabled++
+		} else {
+			s.Active++
+		}
+		s.Unhealthy += p.Down
+	}
+	return s
+}
+
 // load reads the active config and live stats and joins them. A stats
 // failure is not fatal — the pages still render from config alone, with
 // the error shown — because the config file is the source of truth here.
@@ -141,7 +162,8 @@ func (h *PoolsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		StatsErr     string
 		CanAdmin     bool
 		StateWarning bool
-	}{NewChrome(r, "pools"), pools, statsErr, userIsAdmin(r), h.stateWarning()})
+		Summary      poolsSummary
+	}{NewChrome(r, "pools"), pools, statsErr, userIsAdmin(r), h.stateWarning(), summarizePools(pools)})
 }
 
 type poolDetailData struct {

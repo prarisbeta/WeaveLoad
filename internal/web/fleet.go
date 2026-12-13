@@ -57,5 +57,6 @@ func (h *FleetPageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Total   int
 		Down    int
 		Stale   int
-	}{Chrome: NewChrome(r, "fleet"), Enabled: h.Enabled, Rows: rows, Total: len(rows), Down: down, Stale: stale})
+		Healthy int
+	}{Chrome: NewChrome(r, "fleet"), Enabled: h.Enabled, Rows: rows, Total: len(rows), Down: down, Stale: stale, Healthy: len(rows) - down - stale})
 }

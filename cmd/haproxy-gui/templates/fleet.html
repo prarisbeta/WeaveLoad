@@ -10,6 +10,24 @@
   <p>Hub: isi <code>KONSOLGW_FLEET_TOKEN</code> (rahasia bersama, mis. <code>openssl rand -hex 24</code>) di <code>/etc/haproxy-gui/env</code>. Node: isi <code>KONSOLGW_FLEET_HUB_URL=https://&lt;hub&gt;:9443</code>, <code>KONSOLGW_FLEET_TOKEN</code> yang sama, dan <code>KONSOLGW_NODE_NAME</code>.</p>
 </div>
 {{else}}
+<div class="stat-row" id="fleet-tiles">
+  <div class="stat-tile">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h12v8H2zM5 14h6"/></svg></span>
+    <div class="stat-value">{{.Total}}</div><div class="stat-label">Total node</div>
+  </div>
+  <div class="stat-tile">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 8.5 3 3 7-7"/></svg></span>
+    <div class="stat-value">{{.Healthy}}</div><div class="stat-label">Sehat</div>
+  </div>
+  <div class="stat-tile {{if .Down}}bad{{end}}">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2 14.5 13.5h-13z"/></svg></span>
+    <div class="stat-value">{{.Down}}</div><div class="stat-label">Bermasalah</div>
+  </div>
+  <div class="stat-tile {{if .Stale}}warn{{end}}">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 1"/></svg></span>
+    <div class="stat-value">{{.Stale}}</div><div class="stat-label">Tidak melapor</div>
+  </div>
+</div>
 <div class="panel">
   <strong>{{.Total}}</strong> node &middot; <span class="badge badge-down">{{.Down}} bermasalah</span> <span class="badge badge-warn">{{.Stale}} tidak melapor</span>
 </div>
