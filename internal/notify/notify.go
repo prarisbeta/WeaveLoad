@@ -247,7 +247,8 @@ func writeNotice(b *strings.Builder, nt Notice) {
 	case nt.Link != "":
 		fmt.Fprintf(b, "  Buka blokir: %s\n", nt.Link)
 	case nt.Detail != "":
-		fmt.Fprintf(b, "  Detail: %s\n", oneLine(plain(nt.Detail, 200), 200))
+		// One rune over the limit tells oneLine whether anything was cut.
+		fmt.Fprintf(b, "  Detail: %s\n", oneLine(plain(nt.Detail, detailMax+1), detailMax))
 	}
 }
 
@@ -325,10 +326,17 @@ func (n *Notifier) RunDaily(ctx context.Context, hour int, loc *time.Location, s
 	}
 }
 
+// detailMax is how many characters of a notice's Detail are sent. Alerts raised
+// from security events carry the rule message plus the event evidence as JSON,
+// which runs past 200 characters.
+const detailMax = 400
+
+// oneLine joins s onto one line and cuts it to max characters (not bytes, so a
+// multi-byte character is never split), marking a cut with an ellipsis.
 func oneLine(s string, max int) string {
 	s = strings.Join(strings.Fields(s), " ")
-	if len(s) > max {
-		s = s[:max] + "…"
+	if r := []rune(s); len(r) > max {
+		s = string(r[:max]) + "…"
 	}
 	return s
 }

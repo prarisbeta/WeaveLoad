@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestDigest_ThreeLinesPerAttack(t *testing.T) {
@@ -43,5 +44,33 @@ func TestDailySummary_SentEvenWithoutAttacks(t *testing.T) {
 	out := DailySummary("gw", time.Date(2026, 12, 12, 8, 0, 0, 0, time.UTC), SummaryStats{})
 	if !strings.Contains(out, "Serangan 24 jam: 0") || !strings.Contains(out, "2026-12-12") {
 		t.Errorf("summary = %q", out)
+	}
+}
+
+// Alerts raised from security events carry the rule message plus the event
+// evidence as JSON. That JSON used to be cut at 200 bytes, mid-field.
+func TestDigest_KeepsEvidenceJSONWhole(t *testing.T) {
+	evidence := `{"hits":1,"mitre":["T1059"],"recommended_action":"IMMEDIATE_BLOCK","signatures":["command_injection"],"threats":[{"name":"Command Injection","confidence":0.95,"source":"threat_intel"}]}`
+	detail := "threat_intel pada ip 95.137.214.235, 1 kejadian\n" + evidence
+	out := Digest("gw", []Notice{{Severity: "critical", Title: "security:threat_intel 95.137.214.235", Detail: detail}}, 0)
+	if !strings.Contains(out, evidence) {
+		t.Errorf("evidence JSON was cut:\n%s", out)
+	}
+	if strings.Contains(out, "…") {
+		t.Errorf("unexpected truncation marker:\n%s", out)
+	}
+}
+
+func TestDigest_LongDetailCutOnRuneBoundary(t *testing.T) {
+	detail := strings.Repeat("é", 2000)
+	out := Digest("gw", []Notice{{Severity: "high", Title: "x", Detail: detail}}, 0)
+	if !utf8.ValidString(out) {
+		t.Fatalf("digest is not valid UTF-8: %q", out)
+	}
+	if !strings.Contains(out, "…") {
+		t.Errorf("a cut detail must end with an ellipsis:\n%s", out)
+	}
+	if len(out) > 1500 {
+		t.Errorf("digest not bounded: %d bytes", len(out))
 	}
 }
