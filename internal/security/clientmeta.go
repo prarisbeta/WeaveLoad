@@ -9,10 +9,9 @@ import (
 
 // IPMeta is what the latest request from one IP looked like.
 type IPMeta struct {
-	Frontend string
-	Host     string
-	Pool     string // the backend pool the latest routed request reached
-
+	Frontend    string
+	Host        string
+	Pool        string // the backend pool the latest routed request reached
 	Fingerprint string // empty when the log has no client capture
 }
 
