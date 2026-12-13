@@ -271,6 +271,9 @@ func expirePolicyPeriodically(ctx context.Context, e *policy.Engine) {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "fwplan" {
+		os.Exit(runFwPlan(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	if err := run(); err != nil {
 		log.Fatalf("fatal error starting haproxy-gui: %v", err)
 	}

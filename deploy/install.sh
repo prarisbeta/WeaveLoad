@@ -54,6 +54,8 @@ install -o root -g root -m 750 "$HERE/haproxy-gui-restart.sh" /usr/local/sbin/ha
 install -o root -g root -m 750 "$HERE/haproxy-gui-install-cert.sh" /usr/local/sbin/haproxy-gui-install-cert
 install -o root -g root -m 750 "$HERE/haproxy-gui-remove-cert.sh" /usr/local/sbin/haproxy-gui-remove-cert
 install -o root -g root -m 750 "$HERE/haproxy-gui-waf.sh" /usr/local/sbin/haproxy-gui-waf
+# Installed for a human to run (dry run by default); deliberately not in sudoers.
+install -o root -g root -m 750 "$HERE/haproxy-gui-fwsync.sh" /usr/local/sbin/haproxy-gui-fwsync
 visudo -cf "$HERE/sudoers.haproxy-gui" || { echo "sudoers file failed validation, aborting"; exit 1; }
 install -o root -g root -m 440 "$HERE/sudoers.haproxy-gui" /etc/sudoers.d/haproxy-gui
 
