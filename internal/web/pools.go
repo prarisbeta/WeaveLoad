@@ -62,10 +62,11 @@ type poolView struct {
 
 // poolsSummary is the headline count row on the pools list.
 type poolsSummary struct {
-	Total     int
-	Active    int // not disabled in config
-	Disabled  int
-	Unhealthy int // member servers reported down, summed over pools
+	Total       int
+	Active      int // not disabled in config
+	Disabled    int
+	Unhealthy   int // member servers reported down, summed over pools
+	RateLimited int // pools with a rate limit configured
 }
 
 func summarizePools(pools []poolView) poolsSummary {
@@ -77,6 +78,9 @@ func summarizePools(pools []poolView) poolsSummary {
 			s.Active++
 		}
 		s.Unhealthy += p.Down
+		if p.RateLimit != nil {
+			s.RateLimited++
+		}
 	}
 	return s
 }

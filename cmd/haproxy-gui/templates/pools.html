@@ -23,6 +23,10 @@
     <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M3.5 12.5 12.5 3.5"/></svg></span>
     <div class="stat-value">{{.Summary.Disabled}}</div><div class="stat-label">Nonaktif</div>
   </div>
+  <div class="stat-tile">
+    <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12a6 6 0 1 1 12 0M8 12l3-4"/></svg></span>
+    <div class="stat-value">{{.Summary.RateLimited}}</div><div class="stat-label">Batas laju aktif</div>
+  </div>
   <div class="stat-tile {{if .Summary.Unhealthy}}bad{{end}}">
     <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2 14.5 13.5h-13z"/></svg></span>
     <div class="stat-value">{{.Summary.Unhealthy}}</div><div class="stat-label">Server bermasalah</div>
@@ -42,6 +46,7 @@
       <th>{{t .Language "pools_col_active_members"}}</th>
       <th>{{t .Language "pools_col_balance"}}</th>
       <th>{{t .Language "dash_col_conns"}}</th>
+      <th>Batas laju</th>
       {{if .CanAdmin}}<th class="u-7851db">{{t .Language "actions"}}</th>{{end}}
     </tr>
     {{range .Pools}}
@@ -59,6 +64,7 @@
       <td>{{.Up}}/{{len .Members}}{{if .Down}} <span class="badge badge-down">{{.Down}} {{t $.Language "unhealthy"}}</span>{{end}}</td>
       <td class="muted">{{.Balance}}</td>
       <td>{{.Sessions}}</td>
+      <td>{{if .RateLimit}}<span class="badge badge-up">{{.RateLimit.RPS}}/10 dtk</span>{{else}}<span class="muted">-</span>{{end}}</td>
       {{if $.CanAdmin}}
       <td class="u-1c7cd4">
         <div class="u-52839b">

@@ -255,6 +255,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 	}{
 		{"pools.html", http.MethodGet, "/pools", nil, "https_oms"},
 		{"pool_tiles", http.MethodGet, "/pools", nil, `id="pool-tiles"`},
+		{"pool_rate_limit_tile", http.MethodGet, "/pools", nil, "Batas laju aktif"},
 		{"pool_detail.html", http.MethodGet, "/pools/https_oms?node=192.168.200.120", nil, "Tambah anggota"},
 		{"nodes.html", http.MethodGet, "/nodes", nil, "192.168.200.108"},
 		{"preview.html", http.MethodPost, "/api/pools/https_oms/members/preview",
