@@ -9,8 +9,10 @@ import (
 
 // IPMeta is what the latest request from one IP looked like.
 type IPMeta struct {
-	Frontend    string
-	Host        string
+	Frontend string
+	Host     string
+	Pool     string // the backend pool the latest routed request reached
+
 	Fingerprint string // empty when the log has no client capture
 }
 
@@ -20,6 +22,11 @@ func (m *IPMeta) update(l haproxylog.Line) {
 	}
 	if l.Host != "" {
 		m.Host = l.Host
+	}
+	// A request HAProxy denied or could not route has no server; its "backend"
+	// is just the frontend's own name, which is not a pool.
+	if l.Backend != "" && l.Server != "" && l.Server != "<NOSRV>" {
+		m.Pool = l.Backend
 	}
 	if fp := ClientFingerprint(l); fp != "" {
 		m.Fingerprint = fp
@@ -39,6 +46,11 @@ func (m IPMeta) stamp(d *Detection) {
 	}
 	if m.Host != "" {
 		d.Evidence["host"] = m.Host
+	}
+	// A rule that already knows its pool (backend_abuse) keeps it.
+	if d.Pool == "" && m.Pool != "" {
+		d.Pool = m.Pool
+		d.Evidence["pool"] = m.Pool
 	}
 }
 

@@ -364,6 +364,9 @@ func (r *Runner) checkIntel(ip string, now time.Time, live bool) bool {
 		FirstSeen: now, LastSeen: now, Count: 1, Evidence: evidence,
 		Fingerprint: fmt.Sprintf("%s|%s|%s", RuleKnownBadIP, ip, now.UTC().Format("20060102")),
 	}
+	if r.Engine != nil { // say which frontend, host and pool the IP was hitting
+		r.Engine.Meta(ip).stamp(&d)
+	}
 	_, ok := r.persist(d)
 	return ok
 }

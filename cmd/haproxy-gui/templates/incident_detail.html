@@ -53,6 +53,7 @@
             <th>Rule</th>
             <th>Tingkat</th>
             <th>Subjek</th>
+            <th>Pool</th>
             <th>Hit</th>
             <th>Terakhir</th>
             <th>Aksi</th>
@@ -65,6 +66,7 @@
             <td title="{{.Rule}}"><strong>{{ruleLabel .Rule}}</strong></td>
             <td><span class="badge{{if or (eq .Severity "high") (eq .Severity "critical")}} badge-down{{end}}" title="{{.Severity}}">{{sevLabel .Severity}}</span></td>
             <td>{{if eq .SubjectType "ip"}}<a href="/security/ip/{{ip .Subject}}">{{ip .Subject}}</a>{{else}}{{.Subject}}{{end}}</td>
+            <td class="muted">{{if .Pool}}{{.Pool}}{{else}}-{{end}}</td>
             <td>{{.Count}}</td>
             <td><span style="font-size:12px; color:var(--ink-muted);">{{.LastSeen.Format "02 Jan 15:04"}}</span></td>
             <td>
@@ -136,6 +138,7 @@
             <th>ID</th>
             <th>Rule</th>
             <th>Subjek</th>
+            <th>Pool</th>
             <th>Hit</th>
             <th>Waktu</th>
             <th>Aksi</th>
@@ -147,6 +150,7 @@
             <td><a href="/security/events/{{.ID}}">#{{.ID}}</a></td>
             <td title="{{.Rule}}">{{ruleLabel .Rule}}</td>
             <td>{{ip .Subject}}</td>
+            <td class="muted">{{if .Pool}}{{.Pool}}{{else}}-{{end}}</td>
             <td>{{.Count}}</td>
             <td><span style="font-size:12px; color:var(--ink-muted);">{{.LastSeen.Format "15:04:05"}}</span></td>
             <td>

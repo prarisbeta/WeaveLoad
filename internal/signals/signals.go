@@ -68,11 +68,13 @@ func (h *Hub) SecurityEvent(ev store.SecurityEvent) {
 	if ev.IncidentID != nil {
 		incidentID = *ev.IncidentID
 	}
-	h.raise(store.Alert{
+	frontend, _ := ev.Evidence["frontend"].(string)
+	host, _ := ev.Evidence["host"].(string)
+	h.raiseWhere(store.Alert{
 		Rule: "security:" + ev.Rule, Severity: ev.Severity, Subject: subject, Message: msg,
 		EventID: ev.ID, IncidentID: incidentID,
 		Fingerprint: fmt.Sprintf("secev:%d:%s", ev.ID, ev.Severity),
-	}, ev.Evidence)
+	}, ev.Evidence, notify.Notice{Frontend: frontend, Host: host, Pool: ev.Pool, Kind: ev.Rule})
 }
 
 // policyAlert is how each policy status is reported.
@@ -175,6 +177,12 @@ func (h *Hub) Raise(rule, severity, subject, message string) {
 
 // raise stores a and, when it is new, sends a notification.
 func (h *Hub) raise(a store.Alert, evidence map[string]any) (store.Alert, bool) {
+	return h.raiseWhere(a, evidence, notify.Notice{})
+}
+
+// raiseWhere is raise for an alert that knows where the traffic went: the
+// frontend, host and pool in where are copied onto the notice it sends.
+func (h *Hub) raiseWhere(a store.Alert, evidence map[string]any, where notify.Notice) (store.Alert, bool) {
 	saved, created, err := h.Store.UpsertAlert(a)
 	if err != nil {
 		log.Printf("signals: alert %s %s: %v", a.Rule, a.Subject, err)
@@ -187,7 +195,10 @@ func (h *Hub) raise(a store.Alert, evidence map[string]any) (store.Alert, bool) 
 				detail += "\n" + string(b)
 			}
 		}
-		h.Notifier.Notify(notify.Notice{Severity: a.Severity, Title: a.Rule + " " + a.Subject, Detail: detail, At: h.now()})
+		h.Notifier.Notify(notify.Notice{
+			Severity: a.Severity, Title: a.Rule + " " + a.Subject, Detail: detail, At: h.now(),
+			Frontend: where.Frontend, Host: where.Host, Pool: where.Pool, Kind: where.Kind,
+		})
 	}
 	return saved, created
 }

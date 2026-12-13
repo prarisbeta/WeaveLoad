@@ -231,6 +231,9 @@ func writeNotice(b *strings.Builder, nt Notice) {
 	if f := plain(nt.Frontend, 64); f != "" {
 		head = append(head, "frontend "+f)
 	}
+	if p := plain(nt.Pool, 64); p != "" {
+		head = append(head, "pool "+p)
+	}
 	if k := plain(nt.Kind, 48); k != "" {
 		head = append(head, k)
 	}
