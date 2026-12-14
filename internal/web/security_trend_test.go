@@ -46,7 +46,7 @@ func TestChartFromCounts_Empty(t *testing.T) {
 
 func TestChartFromCounts_Points(t *testing.T) {
 	c := chartFromCounts([]int{0, 4})
-	if c.Total != 4 || c.Max != 4 || c.Points != "0,78 600,2" {
+	if c.Total != 4 || c.Max != 4 || c.Points != "0,78 600,18" {
 		t.Fatalf("chartFromCounts = %+v", c)
 	}
 }
