@@ -62,8 +62,8 @@ idempoten dan bisa dilepas. Melepas blok blocklist juga melepas blok uji.
 
 Hasil percobaan di container sekali pakai, HAProxy 2.8.34, 2026-12-23: IP terblokir 403, IP
 bersih 204, IP di blocklist dan allowlist 204, jalur Cloudflare terblokir 403 dan bersih 204.
-**Versi 3.4 (server 2) belum teruji** karena Docker kehabisan memori. Uji itu langkah pertama
-implementasi dan syarat sebelum dipasang di server 2.
+Versi 3.4.10 (sama dengan server 2) dan 2.8.33 lulus kasus yang sama lewat
+`scripts/test_haproxy.sh`, termasuk socket tetap jalan setelah reload dan request uji tidak masuk log.
 
 ### 2.2 Yang diuji per target
 
