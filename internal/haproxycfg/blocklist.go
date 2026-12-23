@@ -87,20 +87,9 @@ func EnsureBlocklistDeny(content string, frontends []string) (string, []string, 
 	return text, changed, nil
 }
 
-// RemoveBlocklistDeny drops every fenced blocklist block.
+// RemoveBlocklistDeny drops every fenced blocklist block, and the probe that
+// exists only to test it.
 func RemoveBlocklistDeny(content string) string {
-	lines := strings.Split(content, "\n")
-	out := make([]string, 0, len(lines))
-	skip := false
-	for _, l := range lines {
-		switch {
-		case strings.Contains(l, BlocklistBegin):
-			skip = true
-		case skip && strings.Contains(l, BlocklistEnd):
-			skip = false
-		case !skip:
-			out = append(out, l)
-		}
-	}
-	return strings.Join(out, "\n")
+	lines := stripProbe(strings.Split(content, "\n"))
+	return strings.Join(stripFenced(lines, BlocklistBegin, BlocklistEnd), "\n")
 }
