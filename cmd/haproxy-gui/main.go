@@ -23,6 +23,7 @@ import (
 	"haproxy-gui/internal/anomaly"
 	"haproxy-gui/internal/appconfig"
 	"haproxy-gui/internal/auth"
+	"haproxy-gui/internal/blockproof"
 	"haproxy-gui/internal/canary"
 	"haproxy-gui/internal/certs"
 	"haproxy-gui/internal/cfgfile"
@@ -359,6 +360,12 @@ func run() error {
 	}
 	policyEngine.Observer = hub
 
+	// Tests that blocked addresses are really refused by the running HAProxy.
+	prover := &blockproof.Prover{
+		Config: cf.Active, Targets: blocklistTargets, Frontends: web.BlocklistFrontends,
+		ACL: rt, Store: s, Blocklist: blocklistPath, Allowlist: allowlistPath,
+	}
+
 	canaryWatcher := &canary.Watcher{
 		Window: policyEngine.CanaryWindow,
 		NewSource: func() (canary.LogSource, error) {
@@ -432,28 +439,29 @@ func run() error {
 	}
 
 	mux := buildRoutes(routeDeps{
-		whitelist:   whitelist,
-		gate:        gate,
-		fleetHub:    fleetHub,
-		fleetMgr:    fleetMgr,
+		whitelist:    whitelist,
+		gate:         gate,
+		fleetHub:     fleetHub,
+		fleetMgr:     fleetMgr,
 		fleetCollect: fleetCollect,
-		intel:      intel,
-		geo:         geo,
-		wafClient:   wafClient,
-		wafConfig:   wafConfig,
-		wafControl:  &waf.Control{Script: "/usr/local/sbin/haproxy-gui-waf", SudoBin: cfg.SudoBin},
-		policy:      policyEngine,
-		actionLinks: &actionlink.Links{Store: s},
-		canary:      canaryWatcher,
-		templates:   tpl,
-		store:       s,
-		runtime:     rt,
-		cfgfile:     cf,
-		certs:       certStore,
-		provider:    provider,
-		dir:         dirClient,
-		sys:         sysSampler,
-		cfg:         cfg,
+		intel:        intel,
+		geo:          geo,
+		wafClient:    wafClient,
+		wafConfig:    wafConfig,
+		wafControl:   &waf.Control{Script: "/usr/local/sbin/haproxy-gui-waf", SudoBin: cfg.SudoBin},
+		policy:       policyEngine,
+		actionLinks:  &actionlink.Links{Store: s},
+		canary:       canaryWatcher,
+		templates:    tpl,
+		store:        s,
+		runtime:      rt,
+		cfgfile:      cf,
+		certs:        certStore,
+		provider:     provider,
+		prover:       prover,
+		dir:          dirClient,
+		sys:          sysSampler,
+		cfg:          cfg,
 	})
 
 	srv := &http.Server{

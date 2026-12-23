@@ -10,23 +10,23 @@ import (
 	"net/http"
 	"os"
 
+	"haproxy-gui/internal/actionlink"
 	"haproxy-gui/internal/ai"
 	"haproxy-gui/internal/appconfig"
-	"haproxy-gui/internal/actionlink"
-	"haproxy-gui/internal/haproxycfg"
-	"haproxy-gui/internal/blocked"
 	"haproxy-gui/internal/auth"
+	"haproxy-gui/internal/blocked"
 	"haproxy-gui/internal/canary"
 	"haproxy-gui/internal/certs"
 	"haproxy-gui/internal/cfgfile"
 	"haproxy-gui/internal/errorpages"
 	"haproxy-gui/internal/fleet"
 	"haproxy-gui/internal/geoip"
+	"haproxy-gui/internal/haproxycfg"
 	"haproxy-gui/internal/license"
 	"haproxy-gui/internal/omsdir"
 	"haproxy-gui/internal/policy"
-	"haproxy-gui/internal/security"
 	"haproxy-gui/internal/runtime"
+	"haproxy-gui/internal/security"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/sysinfo"
 	"haproxy-gui/internal/threatintel"
@@ -60,28 +60,29 @@ func staticFiles() fs.FS {
 }
 
 type routeDeps struct {
-	templates *template.Template
-	store     *store.Store
-	runtime   *runtime.Client
-	cfgfile   *cfgfile.Store
-	certs     *certs.Store
-	provider  *auth.Provider
-	dir       *omsdir.Client
-	sys       *sysinfo.Sampler
-	cfg       appconfig.Config
-	policy    *policy.Engine
-	actionLinks *actionlink.Links // nil disables /a/{token}
-	whitelist *security.Whitelist
-	canary    *canary.Watcher
-	intel     *threatintel.Service // nil unless feeds or an AbuseIPDB key are configured
-	geo       *geoip.Locator       // nil unless a GeoIP database is configured
-	wafClient *waf.Client          // nil unless the WAF integration is on
-	wafConfig waf.Config
-	wafControl *waf.Control // runs the root helper behind the WAF page's buttons
-	fleetHub  *fleet.Hub
-	fleetMgr  *fleet.Manager // nil unless the licence includes fleet
+	templates    *template.Template
+	store        *store.Store
+	runtime      *runtime.Client
+	cfgfile      *cfgfile.Store
+	certs        *certs.Store
+	provider     *auth.Provider
+	dir          *omsdir.Client
+	sys          *sysinfo.Sampler
+	cfg          appconfig.Config
+	policy       *policy.Engine
+	actionLinks  *actionlink.Links // nil disables /a/{token}
+	whitelist    *security.Whitelist
+	canary       *canary.Watcher
+	intel        *threatintel.Service // nil unless feeds or an AbuseIPDB key are configured
+	geo          *geoip.Locator       // nil unless a GeoIP database is configured
+	wafClient    *waf.Client          // nil unless the WAF integration is on
+	wafConfig    waf.Config
+	wafControl   *waf.Control // runs the root helper behind the WAF page's buttons
+	fleetHub     *fleet.Hub
+	fleetMgr     *fleet.Manager // nil unless the licence includes fleet
 	fleetCollect func(context.Context, string) fleet.Report
-	gate     *license.Gate // nil allows everything (tests, development)
+	gate         *license.Gate // nil allows everything (tests, development)
+	prover       web.BlockProver
 }
 
 // chain applies middleware in the order given: chain(h, a, b, c) runs
@@ -320,6 +321,8 @@ func buildRoutes(d routeDeps) http.Handler {
 		wafActions.WAF = d.wafClient
 	}
 	mux.Handle("POST /api/blocklist/enforce", chain(&web.BlocklistEnforce{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("POST /api/blocklist/probe", chain(&web.ProbeRun{Prover: d.prover, Targets: blocklistTargets, Audit: d.store}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
+	mux.Handle("POST /api/blocklist/probe/install", chain(&web.ProbeInstall{PoolService: pools, After: func() { go proveAll(d.prover) }}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/fingerprint/enable", chain(&web.FingerprintEnforce{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/traps/enable", chain(&web.TrapsEnforce{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/waf/connect", chain(&web.WAFConnect{WAFActions: wafActions}, requireAuth, requireManageConfig, auth.RequireCSRF))
@@ -374,6 +377,7 @@ func buildRoutes(d routeDeps) http.Handler {
 		Policy:    d.store,
 		Events:    d.store,
 		Blocklist: blocked.FileBlocklist{Path: blocklistPath},
+		Proofs:    d.store,
 		WAF: blocked.WAFFunc(func() bool {
 			c, err := d.cfgfile.Active()
 			return err == nil && haproxycfg.WAFBlocking(c)
@@ -395,7 +399,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	for _, kind := range []string{"clusters", "frontends", "crawlers"} {
 		mux.Handle("GET /api/v1/attacks/"+kind, chain(&web.APIV1AttacksHandler{Kind: kind, Events: d.store}, requireAPI, requireViewSecurity))
 	}
-	mux.Handle("GET /security/blocked", chain(&web.BlockedPage{Deps: blockedDeps, Templates: d.templates}, requireAuth, requireViewSecurity))
+	mux.Handle("GET /security/blocked", chain(&web.BlockedPage{Deps: blockedDeps, Templates: d.templates, Config: d.cfgfile, FirewallSync: firewallSyncInstalled}, requireAuth, requireViewSecurity))
 	mux.Handle("GET /api/v1/security/events/{id}", chain(apiSecEvent, requireAPI, requireViewSecurity))
 	mux.Handle("GET /api/v1/traffic", chain(&web.APIV1TrafficHandler{LogPath: d.cfg.LogPath}, requireAPI))
 	mux.Handle("GET /api/v1/incidents", chain(&web.APIV1IncidentsHandler{Store: d.store}, requireAPI, requireViewSecurity))

@@ -388,9 +388,12 @@ func redirectPolicy(w http.ResponseWriter, r *http.Request, notice string) {
 
 // policyReturnTarget is where to send the user after a policy action: the
 // Pusat Keamanan page they came from when the form says so, otherwise /policy.
-// Only /secops paths on this site are accepted, so the form field cannot be
-// used as an open redirect.
+// Only /secops paths and the blocked page on this site are accepted, so the form
+// field cannot be used as an open redirect.
 func policyReturnTarget(ret string) string {
+	if ret == "/security/blocked" {
+		return ret
+	}
 	if ret == "/secops" || strings.HasPrefix(ret, "/secops?") {
 		if !strings.ContainsAny(ret, "\\\r\n") {
 			return ret
