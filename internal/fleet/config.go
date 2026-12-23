@@ -129,7 +129,11 @@ func CertFingerprint(pemPath string) (string, error) {
 // PinnedClient returns an HTTP client that accepts only a hub whose leaf
 // certificate hashes to pin. With an empty pin it verifies normally.
 func PinnedClient(pin string) *http.Client {
-	c := &http.Client{Timeout: 15 * time.Second}
+	c := &http.Client{
+		Timeout: 15 * time.Second,
+		// Never follow redirects: the bearer token must only go to the hub.
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 	if pin == "" {
 		return c
 	}

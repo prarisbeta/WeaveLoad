@@ -52,6 +52,8 @@ func (h *FleetSetup) view(r *http.Request) fleetSetupView {
 }
 
 func (h *FleetSetup) render(w http.ResponseWriter, v fleetSetupView) {
+	// The page may carry the one-time pairing code: keep it out of caches.
+	w.Header().Set("Cache-Control", "no-store")
 	renderTemplate(w, h.Templates, "fleet_setup.html", v)
 }
 
