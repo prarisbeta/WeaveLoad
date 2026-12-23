@@ -340,6 +340,8 @@ func buildRoutes(d routeDeps) http.Handler {
 			setup := &web.FleetSetup{Manager: d.fleetMgr, Collect: d.fleetCollect, CertPath: web.CertPathIn(d.cfg.SSLDir), Audit: d.store, Templates: d.templates}
 			mux.Handle("GET /fleet/setup", chain(http.HandlerFunc(setup.Page), requireAuth, requireManageSettings))
 			mux.Handle("POST /fleet/setup/hub", chain(http.HandlerFunc(setup.EnableHub), requireAuth, requireManageSettings, auth.RequireCSRF))
+			mux.Handle("POST /fleet/setup/hub/node", chain(http.HandlerFunc(setup.AddNode), requireAuth, requireManageSettings, auth.RequireCSRF))
+			mux.Handle("POST /fleet/setup/hub/node/remove", chain(http.HandlerFunc(setup.RemoveNode), requireAuth, requireManageSettings, auth.RequireCSRF))
 			mux.Handle("POST /fleet/setup/node", chain(http.HandlerFunc(setup.ConnectNode), requireAuth, requireManageSettings, auth.RequireCSRF))
 			mux.Handle("POST /fleet/setup/off", chain(http.HandlerFunc(setup.Disable), requireAuth, requireManageSettings, auth.RequireCSRF))
 		}

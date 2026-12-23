@@ -215,6 +215,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 	fsetup := &web.FleetSetup{Manager: &fleet.Manager{Store: ps}, Templates: realTemplates(t)}
 	mux.HandleFunc("GET /fleet/setup", fsetup.Page)
 	mux.HandleFunc("POST /fleet/setup/hub", fsetup.EnableHub)
+	mux.HandleFunc("POST /fleet/setup/hub/node", fsetup.AddNode)
 	mux.Handle("GET /reports/weekly", &web.WeeklyReportHandler{Store: ps, Templates: realTemplates(t)})
 	logPath := filepath.Join(t.TempDir(), "haproxy.log")
 	if err := os.WriteFile(logPath, []byte("Sep 25 09:00:00 haproxy-cni haproxy[100]: 10.0.0.2:2222 [25/Sep/2026:09:00:00.000] http_in http_oms/node1 0/0/0/1/1 404 200 - - ---- 1/1/0/0/0 0/0 \"GET /missing HTTP/1.1\"\n"), 0o600); err != nil {
@@ -297,7 +298,8 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"logs_4xx_tile", http.MethodGet, "/logs", nil, `id="log-4xx"`},
 		{"fleet_tiles", http.MethodGet, "/fleet", nil, `id="fleet-tiles"`},
 		{"fleet_setup.html", http.MethodGet, "/fleet/setup", nil, "Langkah 1"},
-		{"fleet_setup_code", http.MethodPost, "/fleet/setup/hub", url.Values{"hub_url": {"https://hub.example:9443"}}, `id="fleet-code"`},
+		{"fleet_setup_hub", http.MethodPost, "/fleet/setup/hub", url.Values{"hub_url": {"https://hub.example:9443"}}, "Tambah node"},
+		{"fleet_setup_code", http.MethodPost, "/fleet/setup/hub/node", url.Values{"node_name": {"site-z"}}, `id="fleet-code"`},
 		{"policy.html", http.MethodGet, "/policy", nil, "Kill switch"},
 		{"waf.html", http.MethodGet, "/waf", nil, "<h1>WAF</h1>"},
 		{"integrations_status", http.MethodGet, "/waf", nil, "OWASP_CRS 4.25.0"},

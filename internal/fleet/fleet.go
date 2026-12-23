@@ -104,7 +104,8 @@ type Hub struct {
 	// Active and Verify let the setup wizard enable the hub and check its
 	// token at runtime; the environment Token keeps working alongside.
 	Active func() bool
-	Verify func(token string) bool
+	// Verify returns the node name a wizard-issued token is bound to.
+	Verify func(token string) (string, bool)
 	Now    func() time.Time
 }
 
@@ -113,11 +114,16 @@ func (h *Hub) Enabled() bool {
 	return h.Token != "" || (h.Active != nil && h.Active())
 }
 
-func (h *Hub) tokenOK(got string) bool {
+// tokenOK validates a bearer token. bound is the only node name the token may
+// report as; "" (the shared environment token) allows any name.
+func (h *Hub) tokenOK(got string) (bound string, ok bool) {
 	if h.Token != "" && subtle.ConstantTimeCompare([]byte(got), []byte(h.Token)) == 1 {
-		return true
+		return "", true
 	}
-	return h.Verify != nil && h.Verify(got)
+	if h.Verify != nil {
+		return h.Verify(got)
+	}
+	return "", false
 }
 
 func (h *Hub) now() time.Time {
@@ -138,7 +144,8 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !h.tokenOK(got) {
+	bound, ok := h.tokenOK(got)
+	if !ok {
 		http.Error(w, "invalid fleet token", http.StatusUnauthorized)
 		return
 	}
@@ -154,6 +161,10 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := rep.Validate(); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if bound != "" && rep.Node != bound {
+		http.Error(w, "this token may only report as its own node", http.StatusForbidden)
 		return
 	}
 	existing, _, err := h.Repo.ListFleetNodes()

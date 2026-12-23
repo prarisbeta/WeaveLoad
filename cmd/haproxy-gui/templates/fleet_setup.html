@@ -9,18 +9,45 @@
 
 {{if .Code}}
 <div class="panel" id="fleet-code-panel">
-  <strong>Kode pairing</strong>
-  <p class="hint">Tempel kode ini di wizard gateway node, langkah 2. Kode berisi rahasia: kirim lewat kanal tertutup, jangan lewat chat umum. Tidak bisa ditampilkan lagi; buat ulang bila hilang (token lama berhenti berlaku).</p>
+  <strong>Kode pairing untuk node <code>{{.CodeNode}}</code></strong>
+  <p class="hint">Tempel kode ini di wizard gateway node, langkah 2. Kode berisi token rahasia khusus node ini: kirim lewat kanal tertutup, jangan lewat chat umum. Tidak bisa ditampilkan lagi; tambahkan node dengan nama yang sama untuk membuat kode baru (token lama berhenti berlaku).</p>
   <textarea id="fleet-code" readonly rows="4" style="width:100%;font-family:monospace" onclick="this.select()">{{.Code}}</textarea>
 </div>
 {{end}}
 
 {{if eq .Role "hub"}}
 <div class="panel" id="fleet-status">
-  <strong>Gateway ini adalah hub.</strong> Node yang sudah dipasangkan muncul di <a href="/fleet">Fleet</a>.
-  <form method="post" action="/fleet/setup/off" style="margin-top:10px">
+  <strong>Gateway ini adalah hub</strong> di <code>{{.HubURL}}</code>. Node yang melapor muncul di <a href="/fleet">Fleet</a>.
+</div>
+<div class="panel">
+  <strong>Tambah node</strong>
+  <p class="hint">Setiap node mendapat token sendiri. Token hanya berlaku untuk nama node itu dan bisa dicabut tanpa mengganggu node lain.</p>
+  <form method="post" action="/fleet/setup/hub/node">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-    <button class="btn danger" data-confirm="Matikan hub? Semua node berhenti diterima.">Matikan Fleet</button>
+    <label>Nama node <input name="node_name" placeholder="site-b" pattern="[A-Za-z0-9._-]{1,64}" required></label>
+    <button class="btn">Buat kode pairing</button>
+  </form>
+</div>
+{{if .Nodes}}
+<div class="panel">
+  <strong>Node terdaftar</strong>
+  <table>
+    <tr><th>Nama</th><th></th></tr>
+    {{range .Nodes}}
+    <tr><td><code>{{.}}</code></td><td>
+      <form method="post" action="/fleet/setup/hub/node/remove">
+        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+        <input type="hidden" name="node_name" value="{{.}}">
+        <button class="btn danger" data-confirm="Cabut token node ini? Node berhenti diterima sampai dipasangkan ulang.">Cabut</button>
+      </form></td></tr>
+    {{end}}
+  </table>
+</div>
+{{end}}
+<div class="panel">
+  <form method="post" action="/fleet/setup/off">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <button class="btn danger" data-confirm="Matikan hub? Semua node berhenti diterima dan daftar token dihapus.">Matikan Fleet</button>
   </form>
 </div>
 {{else if eq .Role "node"}}
@@ -31,12 +58,10 @@
     <button class="btn danger" data-confirm="Putuskan node ini dari hub?">Putuskan</button>
   </form>
 </div>
-{{end}}
-
-{{if or (eq .Role "off") (not .Role)}}
+{{else}}
 <div class="panel">
   <strong>Langkah 1: pilih satu gateway sebagai hub</strong>
-  <p class="hint">Hub menampilkan semua node. Di hub, buat kode pairing. Alamat hub harus bisa dijangkau node lewat HTTPS dan IP node harus lolos allowlist GUI hub.</p>
+  <p class="hint">Hub menampilkan semua node. Alamat hub harus bisa dijangkau node lewat HTTPS dan IP node harus lolos allowlist GUI hub.</p>
   <form method="post" action="/fleet/setup/hub">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     <label>Alamat hub <input name="hub_url" value="{{.DefaultURL}}" size="40" required></label>
@@ -47,16 +72,15 @@
     <label>Sidik jari SHA-256 sertifikat hub (opsional) <input name="pin" size="70" placeholder="AA:BB:..."></label>
     <p class="hint">Sertifikat hub tidak terbaca otomatis. Kosongkan bila sertifikat hub tepercaya publik.</p>
     {{end}}
-    <button class="btn">Jadikan hub &amp; buat kode</button>
+    <button class="btn">Jadikan hub</button>
   </form>
 </div>
 
 <div class="panel">
   <strong>Langkah 2: di gateway lain, hubungkan sebagai node</strong>
-  <p class="hint">Tempel kode pairing dari hub. Gateway menguji kirim satu laporan dan hanya menyimpan bila hub menerimanya.</p>
+  <p class="hint">Tempel kode pairing yang dibuat hub untuk node ini. Gateway menguji kirim satu laporan dan hanya menyimpan bila hub menerimanya.</p>
   <form method="post" action="/fleet/setup/node">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-    <label>Nama node <input name="node_name" placeholder="site-b" pattern="[A-Za-z0-9._-]{1,64}" required></label><br>
     <label>Kode pairing <textarea name="code" rows="3" style="width:100%;font-family:monospace" required></textarea></label>
     <button class="btn">Hubungkan</button>
   </form>

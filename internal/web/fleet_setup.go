@@ -32,7 +32,9 @@ type fleetSetupView struct {
 	DefaultURL string
 	DefaultPin string
 	PinFound   bool
-	Code       string // shown once, right after enabling a hub
+	Code       string // shown once, right after adding a node
+	CodeNode   string
+	Nodes      []string // paired nodes (hub)
 	Notice     string
 	Error      string
 }
@@ -42,6 +44,9 @@ func (h *FleetSetup) view(r *http.Request) fleetSetupView {
 	v := fleetSetupView{
 		Chrome: NewChrome(r, "fleet"), Role: cfg.Role, HubURL: cfg.HubURL, NodeName: cfg.NodeName,
 		Pinned: cfg.Pin != "", DefaultURL: "https://" + r.Host,
+	}
+	for _, n := range cfg.Nodes {
+		v.Nodes = append(v.Nodes, n.Name)
 	}
 	if h.CertPath != "" {
 		if pin, err := fleet.CertFingerprint(h.CertPath); err == nil {
@@ -74,17 +79,47 @@ func (h *FleetSetup) Page(w http.ResponseWriter, r *http.Request) {
 func (h *FleetSetup) EnableHub(w http.ResponseWriter, r *http.Request) {
 	url := r.FormValue("hub_url")
 	pin := strings.TrimSpace(r.FormValue("pin"))
-	code, err := h.Manager.EnableHub(url, pin)
-	if err != nil {
-		v := h.view(r)
+	v := h.view(r)
+	if err := h.Manager.EnableHub(url, pin); err != nil {
 		v.Error = err.Error()
 		h.render(w, v)
 		return
 	}
 	h.audit(r, "fleet.hub_enable", url)
+	v = h.view(r)
+	v.Notice = "Hub aktif. Tambahkan node di bawah untuk mendapat kode pairing."
+	h.render(w, v)
+}
+
+// AddNode handles POST /fleet/setup/hub/node: one token per node.
+func (h *FleetSetup) AddNode(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimSpace(r.FormValue("node_name"))
+	code, err := h.Manager.AddNode(name)
 	v := h.view(r)
-	v.Code = code
-	v.Notice = "Hub aktif. Salin kode pairing di bawah: kode ini hanya tampil sekali."
+	if err != nil {
+		v.Error = err.Error()
+		h.render(w, v)
+		return
+	}
+	h.audit(r, "fleet.node_add", name)
+	v = h.view(r)
+	v.Code, v.CodeNode = code, name
+	v.Notice = "Salin kode pairing untuk node " + name + ": kode ini hanya tampil sekali."
+	h.render(w, v)
+}
+
+// RemoveNode handles POST /fleet/setup/hub/node/remove: revoke one token.
+func (h *FleetSetup) RemoveNode(w http.ResponseWriter, r *http.Request) {
+	name := strings.TrimSpace(r.FormValue("node_name"))
+	v := h.view(r)
+	if err := h.Manager.RemoveNode(name); err != nil {
+		v.Error = err.Error()
+		h.render(w, v)
+		return
+	}
+	h.audit(r, "fleet.node_remove", name)
+	v = h.view(r)
+	v.Notice = "Token node " + name + " dicabut."
 	h.render(w, v)
 }
 
@@ -92,15 +127,14 @@ func (h *FleetSetup) EnableHub(w http.ResponseWriter, r *http.Request) {
 func (h *FleetSetup) ConnectNode(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	name := r.FormValue("node_name")
-	err := h.Manager.ConnectNode(ctx, r.FormValue("code"), name, h.Collect)
+	err := h.Manager.ConnectNode(ctx, r.FormValue("code"), h.Collect)
 	v := h.view(r)
 	if err != nil {
 		v.Error = err.Error()
 		h.render(w, v)
 		return
 	}
-	h.audit(r, "fleet.node_connect", name)
+	h.audit(r, "fleet.node_connect", h.Manager.Get().NodeName)
 	v = h.view(r)
 	v.Notice = "Terhubung. Node ini melapor ke hub tiap menit."
 	h.render(w, v)
