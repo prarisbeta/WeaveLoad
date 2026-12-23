@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"haproxy-gui/internal/blocked"
+	"haproxy-gui/internal/blockproof"
 )
 
 // The labels below turn the codes the engines store ("executed", "high",
@@ -45,6 +48,55 @@ var serverStateLabels = map[string]string{
 var sourceLabels = map[string]string{
 	"rule:cti_critical": "Otomatis: daftar ancaman",
 	"auto:threat_intel": "Otomatis: daftar ancaman", // actions recorded before the rule: prefix
+}
+
+var proofLabels = map[string]string{
+	blockproof.Proven: "Terbukti ditolak", blockproof.Leak: "Bocor", blockproof.Allowlisted: "Dikalahkan allowlist",
+	blockproof.NotInstalled: "Belum dipasang", blockproof.Unknown: "Belum bisa diuji", "": "Belum diuji",
+}
+
+// blockStatusLabel says whether a target is really refused. Only a proven
+// block, or a WAF verdict whose deny rule is on, reads as refused.
+func blockStatusLabel(e blocked.Entry) string {
+	switch {
+	case e.Blocked():
+		return label(proofLabels, e.ProofStatus)
+	case e.Enforced:
+		return "ditolak"
+	}
+	return "terdeteksi, belum ditolak"
+}
+
+// blockStatusClass is the pill colour that goes with blockStatusLabel.
+func blockStatusClass(e blocked.Entry) string {
+	switch {
+	case e.Enforced:
+		return "ok"
+	case e.ProofStatus == blockproof.Leak:
+		return "bad"
+	}
+	return "warn"
+}
+
+// proofSummary counts the blocked targets by verdict, leaving out
+// the zeros: "12 terbukti, 1 bocor".
+func proofSummary(entries []blocked.Entry) string {
+	n := map[string]int{}
+	for _, e := range entries {
+		if e.Blocked() {
+			n[e.ProofStatus]++
+		}
+	}
+	var parts []string
+	for _, p := range []struct{ status, word string }{
+		{blockproof.Proven, "terbukti"}, {blockproof.Leak, "bocor"}, {blockproof.NotInstalled, "belum dipasang"},
+		{blockproof.Allowlisted, "dikalahkan allowlist"}, {blockproof.Unknown, "belum bisa diuji"}, {"", "belum diuji"},
+	} {
+		if n[p.status] > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", n[p.status], p.word))
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 // ageLabel says how long ago t was, in words ("3 hari lalu").

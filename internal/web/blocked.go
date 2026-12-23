@@ -8,7 +8,10 @@ import (
 	"strconv"
 	"time"
 
+	"haproxy-gui/internal/auth"
 	"haproxy-gui/internal/blocked"
+	"haproxy-gui/internal/haproxycfg"
+	"haproxy-gui/internal/store"
 )
 
 // blockedSources are the values the source filter accepts.
@@ -41,6 +44,36 @@ func blockedQuery(r *http.Request) (blocked.Query, bool) {
 type BlockedPage struct {
 	Deps      blocked.Deps
 	Templates *template.Template
+	// Config, when set, tells the page whether the block test is installed.
+	Config ConfigStore
+	// FirewallSync, when set, reports whether this host may also drop blocked
+	// addresses before HAProxy sees them.
+	FirewallSync func() bool
+}
+
+// probeInstall is what the page needs to know about the block test: whether it
+// can be installed (every public frontend has the blocklist rule) and whether
+// it is.
+type probeInstall struct{ Known, Ready, Installed bool }
+
+func probeInstallState(cfg ConfigStore) probeInstall {
+	if cfg == nil {
+		return probeInstall{}
+	}
+	content, err := cfg.Active()
+	if err != nil {
+		return probeInstall{}
+	}
+	states := haproxycfg.ProbeStates(content, BlocklistFrontends)
+	if len(states) == 0 {
+		return probeInstall{}
+	}
+	p := probeInstall{Known: true, Ready: true, Installed: true}
+	for _, s := range states {
+		p.Ready = p.Ready && s.Blocklist
+		p.Installed = p.Installed && s.Blocklist && s.Probe
+	}
+	return p
 }
 
 func (h *BlockedPage) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -50,16 +83,29 @@ func (h *BlockedPage) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	entries := blocked.Collect(h.Deps, q, time.Now())
+	u, _ := auth.UserFromContext(r.Context())
 	renderTemplate(w, h.Templates, "blocked.html", struct {
 		Chrome
-		Entries []blocked.Entry
-		Query   blocked.Query
-		Raw     map[string]string
+		Entries      []blocked.Entry
+		Query        blocked.Query
+		Notice       string
+		Summary      string
+		Probe        probeInstall
+		CanConfig    bool
+		CanRun       bool
+		FirewallSync bool
+		Raw          map[string]string
 	}{
-		Chrome:  NewChrome(r, "blocked"),
-		Entries: entries,
-		Query:   q,
-		Raw:     map[string]string{"source": r.URL.Query().Get("source"), "frontend": r.URL.Query().Get("frontend"), "since": r.URL.Query().Get("since")},
+		Chrome:       NewChrome(r, "blocked"),
+		Entries:      entries,
+		Query:        q,
+		Notice:       takeFlash(w, r),
+		Summary:      proofSummary(entries),
+		Probe:        probeInstallState(h.Config),
+		CanConfig:    u.Role.Can(store.CapManageConfig),
+		CanRun:       u.Role.Can(store.CapRuntimeControl),
+		FirewallSync: h.FirewallSync != nil && h.FirewallSync(),
+		Raw:          map[string]string{"source": r.URL.Query().Get("source"), "frontend": r.URL.Query().Get("frontend"), "since": r.URL.Query().Get("since")},
 	})
 }
 
@@ -84,7 +130,7 @@ func (h *APIV1BlockedHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="blocked.csv"`)
 		cw := csv.NewWriter(w)
-		_ = cw.Write([]string{"target", "sources", "frontend", "host", "reason", "denied", "first_seen", "last_seen", "expires_at", "enforced"})
+		_ = cw.Write([]string{"target", "sources", "frontend", "host", "reason", "denied", "first_seen", "last_seen", "expires_at", "enforced", "proof_status", "proof_checked_at"})
 		for _, e := range entries {
 			_ = cw.Write(csvRow(e))
 		}
@@ -105,9 +151,14 @@ func csvRow(e blocked.Entry) []string {
 	if e.ExpiresAt != nil {
 		expires = e.ExpiresAt.UTC().Format(time.RFC3339)
 	}
+	checked := ""
+	if e.ProofCheckedAt != nil {
+		checked = fmtTime(*e.ProofCheckedAt)
+	}
 	return []string{
 		e.Target, joinSources(e.Sources), e.Frontend, e.Host, e.Reason, strconv.Itoa(e.Denied),
 		fmtTime(e.FirstSeen), fmtTime(e.LastSeen), expires, strconv.FormatBool(e.Enforced),
+		e.ProofStatus, checked,
 	}
 }
 

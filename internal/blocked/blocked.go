@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"haproxy-gui/internal/blockproof"
 	"haproxy-gui/internal/store"
 )
 
@@ -37,8 +38,20 @@ type Entry struct {
 	ExpiresAt *time.Time
 	EventID   int64
 	// Enforced is true when HAProxy refuses the target now; false for a
-	// detection or a WAF verdict whose deny rule is not installed.
+	// detection, a WAF verdict whose deny rule is not installed, or a block the
+	// last test did not find proven.
 	Enforced bool
+	// ProofStatus is the verdict of the last block test (see blockproof), empty
+	// for a target that was not tested or is not on the blocklist.
+	ProofStatus    string     `json:"proof_status,omitempty"`
+	ProofDetail    string     `json:"proof_detail,omitempty"`
+	ProofCheckedAt *time.Time `json:"proof_checked_at,omitempty"`
+}
+
+// Blocked reports whether something put the target on the blocklist, as
+// opposed to a detection that only names it.
+func (e Entry) Blocked() bool {
+	return containsStr(e.Sources, SourceBlocklist) || containsStr(e.Sources, SourcePolicy)
 }
 
 // Blocklist yields the lines of the blocklist file.
@@ -61,12 +74,20 @@ type WAF interface {
 	Blocking() bool
 }
 
+// Proofs yields the stored block tests by canonical target.
+type Proofs interface {
+	ListBlockProofs() (map[string]store.BlockProof, error)
+}
+
 // Deps are the sources Collect reads. Any nil source is skipped.
 type Deps struct {
 	Policy    Policy
 	Events    Events
 	Blocklist Blocklist
 	WAF       WAF
+	// Proofs, when set, decides whether a blocked target counts as Enforced.
+	// Without it a listed target is taken to be refused.
+	Proofs Proofs
 }
 
 // Query filters the result.
@@ -112,10 +133,28 @@ func Collect(deps Deps, q Query, now time.Time) []Entry {
 		}
 	}
 
+	var proofs map[string]store.BlockProof
+	if deps.Proofs != nil {
+		// Unreadable proofs leave every block unproven, never assumed.
+		proofs, _ = deps.Proofs.ListBlockProofs()
+	}
+	proofOf := func(target string) (store.BlockProof, bool) {
+		key, err := blockproof.Key(target)
+		if err != nil {
+			key = strings.TrimSpace(target)
+		}
+		p, ok := proofs[key]
+		return p, ok
+	}
+	enforced := func(target string) bool {
+		p, _ := proofOf(target)
+		return deps.Proofs == nil || p.Status == blockproof.Proven
+	}
+
 	if deps.Blocklist != nil {
 		if lines, err := deps.Blocklist.Lines(); err == nil {
 			for _, target := range ParseBlocklist(strings.Join(lines, "\n")) {
-				add(target, Entry{Sources: []string{SourceBlocklist}, Reason: "blocklist file", Enforced: true})
+				add(target, Entry{Sources: []string{SourceBlocklist}, Reason: "blocklist file", Enforced: enforced(target)})
 			}
 		}
 	}
@@ -127,7 +166,7 @@ func Collect(deps Deps, q Query, now time.Time) []Entry {
 				}
 				add(a.Target, Entry{
 					Sources: []string{SourcePolicy}, Reason: a.Reason, EventID: a.EventID,
-					FirstSeen: a.CreatedAt, LastSeen: a.CreatedAt, ExpiresAt: a.ExpiresAt, Enforced: true,
+					FirstSeen: a.CreatedAt, LastSeen: a.CreatedAt, ExpiresAt: a.ExpiresAt, Enforced: enforced(a.Target),
 				})
 			}
 		}
@@ -142,15 +181,15 @@ func Collect(deps Deps, q Query, now time.Time) []Entry {
 				continue
 			}
 			for _, ev := range evs {
-				enforced := false
+				refused := false
 				if rule == SourceWAF && deps.WAF != nil {
-					enforced = deps.WAF.Blocking()
+					refused = deps.WAF.Blocking()
 				}
 				frontend, host := evidenceString(ev.Evidence, "frontend", "frontends"), evidenceString(ev.Evidence, "host", "hosts")
 				for _, target := range targetsOf(ev) {
 					add(target, Entry{
 						Sources: []string{rule}, Frontend: frontend, Host: host, Reason: rule,
-						Denied: ev.Count, FirstSeen: ev.FirstSeen, LastSeen: ev.LastSeen, EventID: ev.ID, Enforced: enforced,
+						Denied: ev.Count, FirstSeen: ev.FirstSeen, LastSeen: ev.LastSeen, EventID: ev.ID, Enforced: refused,
 					})
 				}
 			}
@@ -169,6 +208,10 @@ func Collect(deps Deps, q Query, now time.Time) []Entry {
 			continue
 		}
 		sort.Strings(e.Sources)
+		if p, ok := proofOf(e.Target); ok && e.Blocked() {
+			at := p.CheckedAt
+			e.ProofStatus, e.ProofDetail, e.ProofCheckedAt = p.Status, p.Detail, &at
+		}
 		out = append(out, *e)
 	}
 	sort.Slice(out, func(i, j int) bool {

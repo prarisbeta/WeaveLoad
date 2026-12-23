@@ -94,3 +94,53 @@ func TestCollect_NilSourcesAreSkipped(t *testing.T) {
 }
 
 func ptr(t time.Time) *time.Time { return &t }
+
+type fakeProofs map[string]store.BlockProof
+
+func (f fakeProofs) ListBlockProofs() (map[string]store.BlockProof, error) { return f, nil }
+
+func TestCollect_ProofDecidesEnforced(t *testing.T) {
+	block := func(ip string) store.PolicyAction {
+		return store.PolicyAction{Type: "block_ip", Target: ip, Status: "executed", CreatedAt: now, ExpiresAt: ptr(now.Add(time.Hour))}
+	}
+	deps := Deps{
+		Blocklist: fakeBlocklist{lines: []string{"1.1.1.1", "2.2.2.2", "3.3.3.3", "10.1.2.3/24"}},
+		Policy:    fakePolicy{acts: []store.PolicyAction{block("::ffff:1.2.3.4")}},
+		Events: fakeEvents{byRule: map[string][]store.SecurityEvent{
+			SourceWAF:  {{Rule: SourceWAF, SubjectType: "ip", Subject: "8.8.8.8", LastSeen: now}},
+			SourceTrap: {{Rule: SourceTrap, SubjectType: "ip", Subject: "9.9.9.9", LastSeen: now}},
+		}},
+		WAF: fakeWAF{on: true},
+		Proofs: fakeProofs{
+			"1.1.1.1":     {Status: "proven", CheckedAt: now},
+			"2.2.2.2":     {Status: "leak", Detail: "https_in: lolos", CheckedAt: now},
+			"1.2.3.4":     {Status: "proven", CheckedAt: now},
+			"10.1.2.0/24": {Status: "proven", CheckedAt: now},
+			"9.9.9.9":     {Status: "proven", CheckedAt: now}, // stale: no longer on the blocklist
+		},
+	}
+	want := map[string]struct {
+		enforced bool
+		status   string
+	}{
+		"1.1.1.1": {true, "proven"}, "2.2.2.2": {false, "leak"}, "3.3.3.3": {false, ""},
+		"::ffff:1.2.3.4": {true, "proven"}, "10.1.2.3/24": {true, "proven"},
+		"8.8.8.8": {true, ""}, "9.9.9.9": {false, ""},
+	}
+	got := Collect(deps, Query{}, now)
+	if len(got) != len(want) {
+		t.Fatalf("got %d rows, want %d", len(got), len(want))
+	}
+	for _, e := range got {
+		w := want[e.Target]
+		if e.Enforced != w.enforced || e.ProofStatus != w.status || (e.ProofCheckedAt != nil) != (w.status != "") {
+			t.Errorf("%s: %+v, want %+v", e.Target, e, w)
+		}
+	}
+	deps.Proofs = nil
+	for _, e := range Collect(deps, Query{Source: SourceBlocklist}, now) {
+		if !e.Enforced {
+			t.Errorf("%s: without a proof source the old meaning must stay", e.Target)
+		}
+	}
+}

@@ -28,7 +28,8 @@ func TemplateFuncs() template.FuncMap {
 		"statusLabel": statusLabel, "sevLabel": severityLabel, "ruleLabel": ruleLabel,
 		"riskLabel": riskLabel, "actionLabel": actionLabel, "srvState": srvState, "sourceLabel": sourceLabel,
 		"modeLabel": modeLabel, "age": ageLabel, "ttlLabel": ttlLabel,
-		"chartView": chartView,
+		"chartView":   chartView,
+		"blockStatus": blockStatusLabel, "blockStatusClass": blockStatusClass,
 	}
 }
 

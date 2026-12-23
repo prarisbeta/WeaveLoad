@@ -3,7 +3,8 @@
 {{define "blocked_content"}}
 {{template "flow_strip" .}}
 <h1>IP Diblok</h1>
-<p class="hint">Semua target yang sedang ditolak: blocklist, blokir Policy Engine yang masih berlaku, dan deteksi jebakan, kelompok, crawler palsu, atau WAF.</p>
+{{if .Notice}}<div class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="{{if failed .Notice}}alert{{else}}status{{end}}"><strong>{{.Notice}}</strong></div>{{end}}
+<p class="hint">Semua target yang diblokir atau terdeteksi: blocklist, blokir Policy Engine yang masih berlaku, dan deteksi jebakan, kelompok, crawler palsu, atau WAF.</p>
 
 <div class="panel">
   <form method="get" action="/security/blocked" style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
@@ -37,13 +38,42 @@
   </form>
 </div>
 
+{{if .Probe.Known}}
+<div class="panel" id="block-proof">
+  <h3 class="attn-title">Uji blokir</h3>
+  {{if .Probe.Installed}}
+  <p>{{if .Summary}}{{.Summary}}.{{else}}Belum ada IP di blocklist.{{end}}</p>
+  <p class="hint">GUI mengirim permintaan uji atas nama IP itu ke HAProxy yang sedang berjalan. "Terbukti ditolak" berarti dijawab 403 di semua frontend publik.</p>
+  {{if .CanRun}}
+  <form method="post" action="/api/blocklist/probe">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="return" value="/security/blocked"><button type="submit" class="primary">Uji semua sekarang</button>
+  </form>
+  {{end}}
+  {{if .CanConfig}}
+  <form method="post" action="/api/blocklist/probe/install" data-confirm="Lepas uji blokir dari frontend publik? HAProxy akan dimuat ulang. Aturan blokir tetap terpasang.">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="return" value="/security/blocked"><input type="hidden" name="action" value="remove"><button type="submit">Lepas uji blokir</button>
+  </form>
+  {{end}}
+  {{else}}
+  <p>Uji blokir belum dipasang, jadi belum ada bukti bahwa IP di bawah benar-benar ditolak.</p>
+  {{if .CanConfig}}
+  <form method="post" action="/api/blocklist/probe/install" data-confirm="Pasang uji blokir di frontend publik? HAProxy akan dimuat ulang, dan dikembalikan otomatis bila konfigurasi gagal.">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="return" value="/security/blocked"><button type="submit" class="primary"{{if not .Probe.Ready}} disabled{{end}}>Pasang uji blokir</button>
+  </form>
+  {{if not .Probe.Ready}}<p class="hint">Tidak bisa dipasang: aturan blokir belum ada di semua frontend publik. <a href="/secops?tab=blocked">Aktifkan penegakan blokir</a> dulu.</p>{{end}}
+  {{else}}<p class="muted">Minta admin dengan hak konfigurasi untuk memasangnya.</p>{{end}}
+  {{end}}
+  {{if .FirewallSync}}<p class="hint">Host ini juga bisa membuang paket di firewall sebelum mencapai HAProxy, jadi hitungan ditolak bisa 0 walau blokir bekerja.</p>{{end}}
+</div>
+{{end}}
+
 <div class="panel">
   {{if not .Entries}}
   <div class="empty-state"><h3>Tidak ada IP yang diblok</h3><p>Tidak ada target yang cocok dengan filter.</p></div>
   {{else}}
   <div class="table-scroll">
   <table>
-    <tr><th>Target</th><th>Sumber</th><th>Frontend</th><th>Host</th><th>Dihitung</th><th>Terakhir</th><th>Berakhir</th><th>Status</th></tr>
+    <tr><th>Target</th><th>Sumber</th><th>Frontend</th><th>Host</th><th>Dihitung</th><th>Terakhir</th><th>Berakhir</th><th>Terbukti</th></tr>
     {{range .Entries}}
     <tr>
       <td>{{.Target}}</td>
@@ -53,7 +83,12 @@
       <td>{{.Denied}}</td>
       <td>{{.LastSeen.Format "2 Jan 2006 15:04"}}</td>
       <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2 Jan 2006 15:04"}}{{else}}-{{end}}</td>
-      <td>{{if .Enforced}}ditolak{{else}}terdeteksi, belum ditolak{{end}}</td>
+      <td>
+        <span class="status-pill {{blockStatusClass .}}" title="{{.ProofStatus}}">{{blockStatus .}}</span>
+        {{if .ProofDetail}}<div class="hint">{{.ProofDetail}}</div>{{end}}
+        {{if .ProofCheckedAt}}<div class="muted">diuji {{age .ProofCheckedAt}}</div>{{end}}
+        {{if and $.CanRun $.Probe.Installed .Blocked}}<form method="post" action="/api/blocklist/probe"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="return" value="/security/blocked"><input type="hidden" name="target" value="{{.Target}}"><button type="submit">Uji sekarang</button></form>{{end}}
+      </td>
     </tr>
     {{end}}
   </table>

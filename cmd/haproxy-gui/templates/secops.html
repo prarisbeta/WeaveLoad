@@ -210,7 +210,7 @@
   <table>
     <thead><tr><th scope="col">Target</th><th scope="col">Sumber</th><th scope="col">Frontend</th><th scope="col">Terakhir</th><th scope="col">Status</th></tr></thead>
     <tbody>
-    {{range .OtherBlocks}}<tr><td>{{.Target}}</td><td>{{range .Sources}}{{.}} {{end}}</td><td>{{.Frontend}}</td><td>{{.LastSeen.Format "2 Jan 2006 15:04"}}</td><td>{{if .Enforced}}ditolak{{else}}terdeteksi, belum ditolak{{end}}</td></tr>
+    {{range .OtherBlocks}}<tr><td>{{.Target}}</td><td>{{range .Sources}}{{.}} {{end}}</td><td>{{.Frontend}}</td><td>{{.LastSeen.Format "2 Jan 2006 15:04"}}</td><td title="{{.ProofStatus}}">{{blockStatus .}}</td></tr>
     {{end}}
     </tbody>
   </table>

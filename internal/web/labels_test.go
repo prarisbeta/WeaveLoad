@@ -3,6 +3,7 @@ package web
 import (
 	"testing"
 
+	"haproxy-gui/internal/blocked"
 	"haproxy-gui/internal/store"
 )
 
@@ -52,5 +53,43 @@ func TestHistoryOnlyDropsPendingAndCaps(t *testing.T) {
 	got := historyOnly(in, 2)
 	if len(got) != 2 || got[0].ID != 2 || got[1].ID != 3 {
 		t.Errorf("historyOnly = %+v", got)
+	}
+}
+
+func TestBlockStatusLabel(t *testing.T) {
+	listed := []string{blocked.SourceBlocklist}
+	cases := []struct {
+		e    blocked.Entry
+		want string
+	}{
+		{blocked.Entry{Sources: listed, ProofStatus: "proven", Enforced: true}, "Terbukti ditolak"},
+		{blocked.Entry{Sources: listed, ProofStatus: "leak"}, "Bocor"},
+		{blocked.Entry{Sources: listed, ProofStatus: "allowlisted"}, "Dikalahkan allowlist"},
+		{blocked.Entry{Sources: listed, ProofStatus: "not_installed"}, "Belum dipasang"},
+		{blocked.Entry{Sources: listed, ProofStatus: "unknown"}, "Belum bisa diuji"},
+		{blocked.Entry{Sources: listed}, "Belum diuji"},
+		{blocked.Entry{Sources: []string{blocked.SourcePolicy, blocked.SourceTrap}}, "Belum diuji"},
+		{blocked.Entry{Sources: []string{blocked.SourceTrap}}, "terdeteksi, belum ditolak"},
+		{blocked.Entry{Sources: []string{blocked.SourceWAF}, Enforced: true}, "ditolak"},
+	}
+	for _, c := range cases {
+		if got := blockStatusLabel(c.e); got != c.want {
+			t.Errorf("%+v = %q, want %q", c.e, got, c.want)
+		}
+	}
+}
+
+func TestProofSummary(t *testing.T) {
+	listed := []string{blocked.SourceBlocklist}
+	es := []blocked.Entry{
+		{Sources: listed, ProofStatus: "proven"}, {Sources: listed, ProofStatus: "proven"},
+		{Sources: listed, ProofStatus: "leak"}, {Sources: listed}, {Sources: listed, ProofStatus: "unknown"},
+		{Sources: []string{blocked.SourceTrap}},
+	}
+	if got := proofSummary(es); got != "2 terbukti, 1 bocor, 1 belum bisa diuji, 1 belum diuji" {
+		t.Errorf("summary = %q", got)
+	}
+	if got := proofSummary(nil); got != "" {
+		t.Errorf("empty summary = %q", got)
 	}
 }

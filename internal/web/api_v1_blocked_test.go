@@ -58,3 +58,32 @@ func TestAPIBlocked_RejectsBadFilters(t *testing.T) {
 		}
 	}
 }
+
+type oneBlocked struct{}
+
+func (oneBlocked) Lines() ([]string, error) { return []string{"203.0.113.9"}, nil }
+func (oneBlocked) ListBlockProofs() (map[string]store.BlockProof, error) {
+	return map[string]store.BlockProof{"203.0.113.9": {Status: "leak", Detail: "https_in: lolos", CheckedAt: time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)}}, nil
+}
+
+func TestAPIBlocked_CarriesProof(t *testing.T) {
+	get := func(format string) string {
+		h := &APIV1BlockedHandler{Deps: blocked.Deps{Blocklist: oneBlocked{}, Proofs: oneBlocked{}}}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/blocked?format="+format, nil))
+		return rec.Body.String()
+	}
+	rows, err := csv.NewReader(strings.NewReader(get("csv"))).ReadAll()
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("rows=%v err=%v", rows, err)
+	}
+	if head := strings.Join(rows[0], ","); head != "target,sources,frontend,host,reason,denied,first_seen,last_seen,expires_at,enforced,proof_status,proof_checked_at" {
+		t.Errorf("header = %s", head)
+	}
+	if r := rows[1]; r[9] != "false" || r[10] != "leak" || r[11] != "2026-12-23T10:00:00Z" {
+		t.Errorf("row = %v", r)
+	}
+	if body := get("json"); !strings.Contains(body, `"proof_status":"leak"`) || !strings.Contains(body, `"proof_checked_at":"2026-12-23T10:00:00Z"`) {
+		t.Errorf("json = %s", body)
+	}
+}
