@@ -1,6 +1,6 @@
 # Uji blokir dan mesin waktu trafik (desain)
 
-Tanggal: 2026-12-23 · Status: desain disetujui di chat, menunggu review spec
+Tanggal: 2026-12-23 · Status: disetujui
 
 ## 1. Latar dan tujuan
 
@@ -97,12 +97,18 @@ Status gabungan satu target adalah yang terburuk dari semua frontend, dengan uru
 ### 2.4 Bukti dari log
 
 Uji aktif membuktikan aturannya, log membuktikan kenyataannya. Untuk setiap target yang sedang
-diblokir, GUI mencari request di log aktif yang diterima lebih dari 5 detik setelah blokir
-berlaku dan dilayani backend (`Server` bukan `<NOSRV>`). Bila ada, statusnya `leak` dengan
-contoh waktu, host, dan path. Target di allowlist dikecualikan.
+diblokir, GUI mencari request di log aktif yang diterima lebih dari 5 detik setelah target mulai
+terbukti (`proven_since`), paling lama satu jam ke belakang, dan dilayani backend (`Server` bukan
+`<NOSRV>`). Bila ada, statusnya `leak` dengan contoh waktu, host, dan path. Batas satu jam membuat
+status pulih sendiri setelah penyebabnya diperbaiki. Hanya target berstatus `proven` yang
+diperiksa, dan frontend GUI (`https_gui_in`) dikecualikan. Pengunjung lewat Cloudflare tidak
+terlihat di sini karena log mencatat alamat Cloudflare.
 
-Waktu mulai blokir diambil dari `policy_actions.executed_at`. Untuk entri manual dipakai saat
-target pertama kali terbukti terblokir, supaya trafik sebelum blokir tidak dianggap bocor.
+`proven_since` adalah awal rentang terbukti yang tidak terputus menurut uji aktif. Nilainya
+dihapus saat uji aktif menghasilkan `leak`, `not_installed`, atau `allowlisted`, dan barisnya
+dihapus saat blokir dicabut. `unknown` tidak mengubahnya, karena reload HAProxy bisa memutus uji
+sebentar. `policy_actions.executed_at` tidak dipakai: aksi bisa dijalankan sebelum aturan deny
+terpasang, dan trafik di antaranya akan salah dihitung sebagai bocor.
 
 Request yang dijawab redirect 301 bukan kebocoran karena tidak mencapai backend. Ini terjadi di
 `http_in`: `redirect scheme https` dievaluasi sebelum blok blocklist, jadi IP terblokir
@@ -116,7 +122,8 @@ mendapat 301 di port 80, lalu 403 di port 443.
 - Tombol "Uji sekarang" per baris dan untuk semua.
 
 Status `leak` mengirim satu peringatan lewat jalur alert yang ada. Peringatan berikutnya untuk
-target yang sama hanya dikirim setelah statusnya sempat berubah.
+target yang sama hanya dikirim setelah statusnya sempat berubah. Bila lebih dari 5 target
+baru bocor dalam satu putaran, dikirim satu peringatan gabungan.
 
 ### 2.6 Tampilan
 
@@ -137,7 +144,7 @@ firewall sendiri tidak diberi status terbukti.
 | `internal/blockproof/verdict.go` | Tabel 2.3 sebagai fungsi murni |
 | `internal/blockproof/prover.go` | Jadwal, batas, pembacaan log, penyimpanan, alert |
 | `internal/runtime/client.go` | Tambah `MatchACL(file, ip)` (`get acl`), hanya membaca |
-| `internal/store/blockproof.go` | Tabel `block_proofs(target PRIMARY KEY, status, detail, first_proven_at, checked_at)` |
+| `internal/store/blockproof.go` | Tabel `block_proofs(target PRIMARY KEY, status, detail, proven_since, checked_at)` |
 | `internal/web/blocked.go`, `blocked.html` | Kolom dan tombol |
 
 Rute: `POST /api/blocklist/probe` (`runtime_control`, CSRF) dan
@@ -278,5 +285,6 @@ hanya tampil untuk peran yang boleh memakai form itu. Simulasi tidak punya jalur
 Setiap tahap dipasang di server 2 dulu, lalu server 1. Bagian A dan Bagian B masing-masing
 mendapat rencana implementasi sendiri.
 
-Yang harus dicek di server sebelum B2: berapa hari log yang tersimpan dan apakah
-`haproxy-gui` boleh membaca file rotasinya. Keduanya belum diketahui.
+Log di server (dicek 2026-12-23): server 1 menyimpan sekitar 10 hari (`haproxy.log-YYYYMMDD.gz`),
+server 2 sekitar 7 hari (`haproxy.log.1`, `.2.gz` sampai `.7.gz`). Semua file bisa dibaca
+`haproxy-gui`. Rentang penuh di server 1 mungkin melewati batas 2 juta request di 3.6.
