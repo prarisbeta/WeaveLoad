@@ -365,7 +365,7 @@ func run() error {
 	prover := &blockproof.Prover{
 		Config: cf.Active, Targets: blocklistTargets, Frontends: web.BlocklistFrontends,
 		ACL: rt, Store: s, Blocklist: blocklistPath, Allowlist: allowlistPath,
-		Raise: hub.Raise,
+		Raise: hub.Raise, LogPath: cfg.LogPath,
 	}
 	executor.BlocklistChanged = prover.Changed
 

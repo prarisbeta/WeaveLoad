@@ -79,11 +79,10 @@ func (p *Prover) drain(ctx context.Context, first change) {
 		}
 	}
 
-	var leaks []store.BlockProof
-	defer func() { p.alert(leaks) }()
+	var proofs []store.BlockProof
+	var stored map[string]store.BlockProof
 	var fronts []front
 	var cfgErr error
-	read := false
 	for _, c := range batch {
 		if !c.added {
 			if err := p.Store.DeleteBlockProof(storeKey(c.target)); err != nil {
@@ -91,24 +90,26 @@ func (p *Prover) drain(ctx context.Context, first change) {
 			}
 			continue
 		}
-		stored, err := p.Store.ListBlockProofs()
-		if err != nil {
-			log.Printf("block test: %v", err)
-			return
-		}
-		if !read {
+		if stored == nil {
+			var err error
+			if stored, err = p.Store.ListBlockProofs(); err != nil {
+				log.Printf("block test: %v", err)
+				return
+			}
 			fronts, cfgErr = p.fronts(ctx)
-			read = true
 		}
 		proof, err := p.test(ctx, fronts, cfgErr, c.target, stored)
 		if err != nil {
 			log.Printf("block test: %s: %v", c.target, err)
-			return
+			break
 		}
-		if newLeak(proof, stored) {
-			leaks = append(leaks, proof)
-		}
+		proofs = append(proofs, proof)
 	}
+	leaks, err := p.save(proofs, stored)
+	if err != nil {
+		log.Printf("block test: %v", err)
+	}
+	p.alert(leaks)
 }
 
 // newLeak reports whether a target started leaking with this test. The stored

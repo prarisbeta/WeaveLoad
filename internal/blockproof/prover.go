@@ -47,6 +47,8 @@ type Prover struct {
 	// Send defaults to the package's Send, Now to time.Now.
 	Send func(ctx context.Context, socket string, src, cfIP netip.Addr) (int, error)
 	Now  func() time.Time
+	// LogPath, when set, is the HAProxy access log a proven block is checked against.
+	LogPath string
 	// Raise, when set, records an alert for a target that started leaking.
 	Raise func(rule, severity, subject, message string)
 
@@ -76,10 +78,13 @@ func (p *Prover) TestOne(ctx context.Context, target string) (store.BlockProof, 
 	}
 	fronts, cfgErr := p.fronts(ctx)
 	proof, err := p.test(ctx, fronts, cfgErr, target, stored)
-	if err == nil && newLeak(proof, stored) {
-		p.alert([]store.BlockProof{proof})
+	if err != nil {
+		return store.BlockProof{}, err
 	}
-	return proof, err
+	proofs := []store.BlockProof{proof}
+	leaks, err := p.save(proofs, stored)
+	p.alert(leaks)
+	return proofs[0], err
 }
 
 // Round tests up to limit targets, those tested longest ago first, and forgets
@@ -117,18 +122,23 @@ func (p *Prover) Round(ctx context.Context, limit int) (int, error) {
 	}
 
 	fronts, cfgErr := p.fronts(ctx)
-	var leaks []store.BlockProof
-	defer func() { p.alert(leaks) }()
-	for i, k := range keys {
+	var proofs []store.BlockProof
+	var testErr error
+	for _, k := range keys {
 		proof, err := p.test(ctx, fronts, cfgErr, k, stored)
 		if err != nil {
-			return i, err
+			testErr = err
+			break
 		}
-		if newLeak(proof, stored) {
-			leaks = append(leaks, proof)
-		}
+		proofs = append(proofs, proof)
 	}
-	return len(keys), nil
+	// What was tested is kept even when the round was cut short.
+	leaks, err := p.save(proofs, stored)
+	p.alert(leaks)
+	if testErr == nil {
+		testErr = err
+	}
+	return len(proofs), testErr
 }
 
 // storeKey is Key, or the trimmed text for an entry that is not an address,
@@ -176,8 +186,8 @@ func (p *Prover) ask(ctx context.Context, frontend string, src, cfIP netip.Addr)
 	return Answer{Code: code, Err: err}
 }
 
-// test judges one target and stores the verdict. A cancelled test is no
-// verdict, so it is not stored.
+// test judges one target; save stores the verdict. A cancelled test is no
+// verdict.
 func (p *Prover) test(ctx context.Context, fronts []front, cfgErr error, target string, stored map[string]store.BlockProof) (store.BlockProof, error) {
 	var v Verdict
 	addrs, err := Addrs(target)
@@ -208,7 +218,7 @@ func (p *Prover) test(ctx context.Context, fronts []front, cfgErr error, target 
 	case Unknown: // a reload interrupts tests, not blocks
 		proof.ProvenSince = stored[key].ProvenSince
 	}
-	return proof, p.Store.UpsertBlockProof(proof)
+	return proof, nil
 }
 
 func (p *Prover) judge(ctx context.Context, fronts []front, addrs []netip.Addr) Verdict {
