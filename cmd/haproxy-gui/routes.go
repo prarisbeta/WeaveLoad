@@ -60,29 +60,30 @@ func staticFiles() fs.FS {
 }
 
 type routeDeps struct {
-	templates    *template.Template
-	store        *store.Store
-	runtime      *runtime.Client
-	cfgfile      *cfgfile.Store
-	certs        *certs.Store
-	provider     *auth.Provider
-	dir          *omsdir.Client
-	sys          *sysinfo.Sampler
-	cfg          appconfig.Config
-	policy       *policy.Engine
-	actionLinks  *actionlink.Links // nil disables /a/{token}
-	whitelist    *security.Whitelist
-	canary       *canary.Watcher
-	intel        *threatintel.Service // nil unless feeds or an AbuseIPDB key are configured
-	geo          *geoip.Locator       // nil unless a GeoIP database is configured
-	wafClient    *waf.Client          // nil unless the WAF integration is on
-	wafConfig    waf.Config
-	wafControl   *waf.Control // runs the root helper behind the WAF page's buttons
-	fleetHub     *fleet.Hub
-	fleetMgr     *fleet.Manager // nil unless the licence includes fleet
-	fleetCollect func(context.Context, string) fleet.Report
-	gate         *license.Gate // nil allows everything (tests, development)
-	prover       web.BlockProver
+	templates        *template.Template
+	store            *store.Store
+	runtime          *runtime.Client
+	cfgfile          *cfgfile.Store
+	certs            *certs.Store
+	provider         *auth.Provider
+	dir              *omsdir.Client
+	sys              *sysinfo.Sampler
+	cfg              appconfig.Config
+	policy           *policy.Engine
+	actionLinks      *actionlink.Links // nil disables /a/{token}
+	whitelist        *security.Whitelist
+	canary           *canary.Watcher
+	intel            *threatintel.Service // nil unless feeds or an AbuseIPDB key are configured
+	geo              *geoip.Locator       // nil unless a GeoIP database is configured
+	wafClient        *waf.Client          // nil unless the WAF integration is on
+	wafConfig        waf.Config
+	wafControl       *waf.Control // runs the root helper behind the WAF page's buttons
+	fleetHub         *fleet.Hub
+	fleetMgr         *fleet.Manager // nil unless the licence includes fleet
+	fleetCollect     func(context.Context, string) fleet.Report
+	gate             *license.Gate // nil allows everything (tests, development)
+	prover           web.BlockProver
+	blocklistChanged func(target string, added bool)
 }
 
 // chain applies middleware in the order given: chain(h, a, b, c) runs
@@ -208,7 +209,7 @@ func buildRoutes(d routeDeps) http.Handler {
 			{Label: "HTTPS host routing", Path: "/etc/haproxy/maps/hosts_https.map", HasValue: true, ValueIsPool: true},
 			{Label: "HTTP -> HTTPS redirect list", Path: "/etc/haproxy/maps/https_redirect.lst", HasValue: false},
 			{Label: "Stats page allowed IPs", Path: "/etc/haproxy/maps/admin_allow.lst", HasValue: false},
-			{Label: "Blocklist IP", Path: "/etc/haproxy/maps/blocklist_ip.lst", HasValue: false},
+			{Label: "Blocklist IP", Path: "/etc/haproxy/maps/blocklist_ip.lst", HasValue: false, IsBlocklist: true},
 			{Label: "Allowlist IP (Bypass limit & block)", Path: "/etc/haproxy/maps/allowlist_ip.lst", HasValue: false},
 			{Label: "Rate Limit Host", Path: "/etc/haproxy/maps/ratelimit_host.map", HasValue: true, ValueIsPool: false},
 		},
@@ -216,6 +217,8 @@ func buildRoutes(d routeDeps) http.Handler {
 		Audit:     d.store,
 		Templates: d.templates,
 		Config:    d.cfgfile,
+
+		BlocklistChanged: d.blocklistChanged,
 	}
 	mux.Handle("GET /acl", chain(aclHandler, requireAuth))
 

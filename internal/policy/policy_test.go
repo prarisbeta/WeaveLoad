@@ -2,6 +2,7 @@ package policy
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -351,5 +352,32 @@ func TestLapseStale(t *testing.T) {
 	n, _ := h.e.Repo.CountPolicyActionsSince("block_ip", []string{"executed", "expired"}, h.clock.Add(-30*24*time.Hour))
 	if n != 0 {
 		t.Errorf("lapsed proposals count %d toward the hourly cap, want 0", n)
+	}
+}
+
+type refusingACL struct{ fakeMaps }
+
+func (refusingACL) AddACLEntry(_, _ string) error { return errors.New("socket closed") }
+
+func TestHAProxyExecutorReportsBlocklistChanges(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "blocklist_ip.lst")
+	var got []string
+	hook := func(target string, added bool) { got = append(got, fmt.Sprintf("%s %v", target, added)) }
+	x := &HAProxyExecutor{ACL: &fakeMaps{}, BlocklistPath: path, BlocklistChanged: hook}
+
+	for range 2 { // the second time the file already lists it
+		if err := x.BlockIP("1.2.3.4"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := x.UnblockIP("1.2.3.4"); err != nil {
+		t.Fatal(err)
+	}
+	refused := &HAProxyExecutor{ACL: &refusingACL{}, BlocklistPath: path, BlocklistChanged: hook}
+	if err := refused.BlockIP("5.6.7.8"); err == nil {
+		t.Fatal("want the runtime error")
+	}
+	if want := "1.2.3.4 true,1.2.3.4 true,1.2.3.4 false"; strings.Join(got, ",") != want {
+		t.Errorf("hook calls = %v, want %s", got, want)
 	}
 }

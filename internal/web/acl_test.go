@@ -1,9 +1,11 @@
 package web
 
 import (
+	"fmt"
 	"html/template"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -393,5 +395,29 @@ func TestAclAddHandler_RuntimeFailure_502(t *testing.T) {
 	}
 	if _, err := os.Stat(path); err == nil {
 		t.Error("file should not be written when the runtime call failed")
+	}
+}
+
+func TestAclHandlers_ReportOnlyBlocklistChanges(t *testing.T) {
+	dir := t.TempDir()
+	block, allow := filepath.Join(dir, "blocklist_ip.lst"), filepath.Join(dir, "allowlist_ip.lst")
+	var got []string
+	base := &AclHandler{
+		Files:   []MapFile{{Label: "Blocklist IP", Path: block, IsBlocklist: true}, {Label: "Allowlist IP", Path: allow}},
+		Runtime: newFakeMapRuntime(), Audit: &fakeAudit{}, Templates: aclTemplates(t),
+		BlocklistChanged: func(target string, added bool) { got = append(got, fmt.Sprintf("%s %v", target, added)) },
+	}
+	for _, path := range []string{block, allow} {
+		for _, h := range []http.Handler{&AclAddHandler{AclHandler: base}, &AclDeleteHandler{AclHandler: base}} {
+			req := adminReq(http.MethodPost, "/api/acl", url.Values{"path": {path}, "key": {"203.0.113.9"}})
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+			}
+		}
+	}
+	if want := "203.0.113.9 true,203.0.113.9 false"; strings.Join(got, ",") != want {
+		t.Errorf("hook calls = %v, want %s", got, want)
 	}
 }

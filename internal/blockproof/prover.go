@@ -47,8 +47,12 @@ type Prover struct {
 	// Send defaults to the package's Send, Now to time.Now.
 	Send func(ctx context.Context, socket string, src, cfIP netip.Addr) (int, error)
 	Now  func() time.Time
+	// Raise, when set, records an alert for a target that started leaking.
+	Raise func(rule, severity, subject, message string)
 
-	mu sync.Mutex // one test at a time
+	mu      sync.Mutex // one test at a time
+	once    sync.Once
+	changes chan change
 }
 
 // front is one public frontend, with the answers its control probes got.
@@ -71,7 +75,11 @@ func (p *Prover) TestOne(ctx context.Context, target string) (store.BlockProof, 
 		return store.BlockProof{}, err
 	}
 	fronts, cfgErr := p.fronts(ctx)
-	return p.test(ctx, fronts, cfgErr, target, stored)
+	proof, err := p.test(ctx, fronts, cfgErr, target, stored)
+	if err == nil && newLeak(proof, stored) {
+		p.alert([]store.BlockProof{proof})
+	}
+	return proof, err
 }
 
 // Round tests up to limit targets, those tested longest ago first, and forgets
@@ -109,9 +117,15 @@ func (p *Prover) Round(ctx context.Context, limit int) (int, error) {
 	}
 
 	fronts, cfgErr := p.fronts(ctx)
+	var leaks []store.BlockProof
+	defer func() { p.alert(leaks) }()
 	for i, k := range keys {
-		if _, err := p.test(ctx, fronts, cfgErr, k, stored); err != nil {
+		proof, err := p.test(ctx, fronts, cfgErr, k, stored)
+		if err != nil {
 			return i, err
+		}
+		if newLeak(proof, stored) {
+			leaks = append(leaks, proof)
 		}
 	}
 	return len(keys), nil

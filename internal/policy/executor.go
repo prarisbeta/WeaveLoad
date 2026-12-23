@@ -28,9 +28,34 @@ type HAProxyExecutor struct {
 	ACL           ACLRuntime
 	Servers       ServerRuntime
 	BlocklistPath string
+	// BlocklistChanged, when set, is told of every block and unblock that
+	// took effect. It must not wait.
+	BlocklistChanged func(target string, added bool)
+}
+
+func (x *HAProxyExecutor) changed(ip string, added bool) {
+	if x.BlocklistChanged != nil {
+		x.BlocklistChanged(ip, added)
+	}
 }
 
 func (x *HAProxyExecutor) BlockIP(ip string) error {
+	if err := x.block(ip); err != nil {
+		return err
+	}
+	x.changed(ip, true)
+	return nil
+}
+
+func (x *HAProxyExecutor) UnblockIP(ip string) error {
+	if err := x.unblock(ip); err != nil {
+		return err
+	}
+	x.changed(ip, false)
+	return nil
+}
+
+func (x *HAProxyExecutor) block(ip string) error {
 	if err := x.ACL.AddACLEntry(x.BlocklistPath, ip); err != nil {
 		return fmt.Errorf("runtime add: %w", err)
 	}
@@ -46,7 +71,7 @@ func (x *HAProxyExecutor) BlockIP(ip string) error {
 	return writeLines(x.BlocklistPath, append(lines, ip))
 }
 
-func (x *HAProxyExecutor) UnblockIP(ip string) error {
+func (x *HAProxyExecutor) unblock(ip string) error {
 	// A target may be stored as an IPv4-mapped address ("::ffff:1.2.3.4") while
 	// the file and HAProxy hold the plain form; remove both spellings.
 	plain := strings.TrimPrefix(ip, "::ffff:")

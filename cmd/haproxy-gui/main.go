@@ -337,9 +337,10 @@ func run() error {
 	}
 
 	fileAllowlist := security.NewFileAllowlist(allowlistPath)
+	executor := &policy.HAProxyExecutor{ACL: rt, Servers: rt, BlocklistPath: blocklistPath}
 	policyEngine := &policy.Engine{
 		Repo:        s,
-		Exec:        &policy.HAProxyExecutor{ACL: rt, Servers: rt, BlocklistPath: blocklistPath},
+		Exec:        executor,
 		Audit:       s,
 		Allowlisted: fileAllowlist.Contains,
 	}
@@ -364,7 +365,9 @@ func run() error {
 	prover := &blockproof.Prover{
 		Config: cf.Active, Targets: blocklistTargets, Frontends: web.BlocklistFrontends,
 		ACL: rt, Store: s, Blocklist: blocklistPath, Allowlist: allowlistPath,
+		Raise: hub.Raise,
 	}
+	executor.BlocklistChanged = prover.Changed
 
 	canaryWatcher := &canary.Watcher{
 		Window: policyEngine.CanaryWindow,
@@ -439,29 +442,30 @@ func run() error {
 	}
 
 	mux := buildRoutes(routeDeps{
-		whitelist:    whitelist,
-		gate:         gate,
-		fleetHub:     fleetHub,
-		fleetMgr:     fleetMgr,
-		fleetCollect: fleetCollect,
-		intel:        intel,
-		geo:          geo,
-		wafClient:    wafClient,
-		wafConfig:    wafConfig,
-		wafControl:   &waf.Control{Script: "/usr/local/sbin/haproxy-gui-waf", SudoBin: cfg.SudoBin},
-		policy:       policyEngine,
-		actionLinks:  &actionlink.Links{Store: s},
-		canary:       canaryWatcher,
-		templates:    tpl,
-		store:        s,
-		runtime:      rt,
-		cfgfile:      cf,
-		certs:        certStore,
-		provider:     provider,
-		prover:       prover,
-		dir:          dirClient,
-		sys:          sysSampler,
-		cfg:          cfg,
+		whitelist:        whitelist,
+		gate:             gate,
+		fleetHub:         fleetHub,
+		fleetMgr:         fleetMgr,
+		fleetCollect:     fleetCollect,
+		intel:            intel,
+		geo:              geo,
+		wafClient:        wafClient,
+		wafConfig:        wafConfig,
+		wafControl:       &waf.Control{Script: "/usr/local/sbin/haproxy-gui-waf", SudoBin: cfg.SudoBin},
+		policy:           policyEngine,
+		actionLinks:      &actionlink.Links{Store: s},
+		canary:           canaryWatcher,
+		templates:        tpl,
+		store:            s,
+		runtime:          rt,
+		cfgfile:          cf,
+		certs:            certStore,
+		provider:         provider,
+		prover:           prover,
+		blocklistChanged: prover.Changed,
+		dir:              dirClient,
+		sys:              sysSampler,
+		cfg:              cfg,
 	})
 
 	srv := &http.Server{
@@ -473,6 +477,7 @@ func run() error {
 	sweeper := &retention.Sweeper{Store: s, Backups: cf, Policy: retention.DefaultPolicy()}
 	go sweeper.Run(retentionCtx, time.Hour)
 	go expirePolicyPeriodically(retentionCtx, policyEngine)
+	go prover.Run(retentionCtx, 10*time.Minute)
 	go pushRateLimitEventsPeriodically(s, cf, cfg.LogPath)
 	if err := runSecurityEnginePeriodically(s, cfg.LogPath, policyEngine, intel, notifier, hub, gate.Allows("anomaly"), wafConfig, whitelist, fileAllowlist, geo); err != nil {
 		log.Printf("security engine disabled: %v", err)

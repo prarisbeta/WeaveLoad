@@ -42,6 +42,9 @@ type MapFile struct {
 	// in the config instead of a free-text field — a beginner picks a name
 	// from a list rather than having to type it exactly right.
 	ValueIsPool bool
+	// IsBlocklist marks the file of blocked addresses, whose changes are
+	// reported to AclHandler.BlocklistChanged.
+	IsBlocklist bool
 }
 
 // AclHandler lists and edits the map/ACL files this instance manages. Every
@@ -58,6 +61,15 @@ type AclHandler struct {
 	// their dropdown of pool names from the live config instead of asking
 	// the user to type one from memory.
 	Config ConfigStore
+	// BlocklistChanged, when set, is told of every entry added to or removed
+	// from a blocklist file. It must not wait.
+	BlocklistChanged func(target string, added bool)
+}
+
+func (h *AclHandler) changed(mf MapFile, key string, added bool) {
+	if mf.IsBlocklist && h.BlocklistChanged != nil {
+		h.BlocklistChanged(key, added)
+	}
 }
 
 // poolNames returns the sorted names of every backend/listen pool in the
@@ -223,6 +235,8 @@ func (h *AclAddHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "added at runtime but failed to persist to file. This entry will be lost on the next reload: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+
+	h.AclHandler.changed(mf, key, true)
 
 	if err := h.AclHandler.Audit.Record(store.AuditEntry{
 		UserEmail: u.Email, RemoteIP: clientIP(r),
@@ -403,6 +417,8 @@ func (h *AclDeleteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "removed at runtime but failed to update the file. This entry will come back on the next reload: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+
+	h.AclHandler.changed(mf, key, false)
 
 	if err := h.AclHandler.Audit.Record(store.AuditEntry{
 		UserEmail: u.Email, RemoteIP: clientIP(r),
