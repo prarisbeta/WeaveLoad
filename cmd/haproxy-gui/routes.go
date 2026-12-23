@@ -122,7 +122,7 @@ func buildRoutes(d routeDeps) http.Handler {
 
 	// --- public ---
 	mux.Handle("GET /login", &auth.LoginHandler{Templates: d.templates})
-	mux.Handle("POST /auth/login-password", &auth.PasswordLoginHandler{Auth: d.store, Templates: d.templates, CookieSecure: secure})
+	mux.Handle("POST /auth/login-password", &auth.PasswordLoginHandler{Auth: d.store, Templates: d.templates, CookieSecure: secure, Audit: d.store})
 	mux.Handle("GET /auth/login", &auth.BeginLoginHandler{Provider: d.provider, CookieSecure: secure})
 	mux.Handle("GET /auth/callback", &auth.CallbackHandler{Provider: d.provider, Store: d.store, CookieSecure: secure})
 	mux.Handle("POST /auth/logout", chain(&auth.LogoutHandler{Store: d.store, CookieSecure: secure}, requireAuth))

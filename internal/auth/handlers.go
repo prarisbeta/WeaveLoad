@@ -2,10 +2,12 @@ package auth
 
 import (
 	"bytes"
+	"fmt"
 	"html/template"
 	"log"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -97,7 +99,12 @@ type PasswordLoginHandler struct {
 	Templates    *template.Template
 	CookieSecure bool
 
-	tickets twoFactorTickets // password accepted, waiting for the 2FA code
+	// Audit, when set, records refused attempts. Now defaults to time.Now.
+	Audit interface{ Record(store.AuditEntry) error }
+	Now   func() time.Time
+
+	tickets  twoFactorTickets // password accepted, waiting for the 2FA code
+	throttle loginThrottle
 }
 
 func (h *PasswordLoginHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -126,6 +133,22 @@ func (h *PasswordLoginHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 
 	if username == "" || password == "" {
 		h.reject(w, r, http.StatusBadRequest, loginView{Error: "Username dan password wajib diisi", Language: lang})
+		return
+	}
+
+	client := loginClient(r)
+	now := time.Now
+	if h.Now != nil {
+		now = h.Now
+	}
+	if wait, ok := h.throttle.take(throttleKeys(client, username), now()); !ok {
+		minutes := int(wait.Minutes()) + 1
+		log.Printf("password login throttled for %q from %q", username, client)
+		if h.Audit != nil {
+			_ = h.Audit.Record(store.AuditEntry{UserEmail: username, RemoteIP: client, Action: "auth.login_blocked", Target: username, Detail: "too many attempts"})
+		}
+		w.Header().Set("Retry-After", strconv.Itoa(minutes*60))
+		h.reject(w, r, http.StatusTooManyRequests, loginView{Language: lang, Error: fmt.Sprintf("Terlalu banyak percobaan masuk. Coba lagi dalam %d menit.", minutes)})
 		return
 	}
 
@@ -174,6 +197,7 @@ func (h *PasswordLoginHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	h.throttle.succeeded(client, username)
 	SetSessionCookie(w, sess, h.CookieSecure)
 	http.Redirect(w, r, "/", http.StatusFound)
 }
@@ -211,6 +235,7 @@ func (h *PasswordLoginHandler) finishTwoFactor(w http.ResponseWriter, r *http.Re
 		http.Redirect(w, r, "/login?error=Gagal+membuat+sesi+login", http.StatusFound)
 		return
 	}
+	h.throttle.succeeded(loginClient(r), u.Email, u.Name)
 	SetSessionCookie(w, sess, h.CookieSecure)
 	http.Redirect(w, r, "/", http.StatusFound)
 }
