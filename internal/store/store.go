@@ -219,6 +219,14 @@ CREATE TABLE IF NOT EXISTS ip_intel (
 	isp         TEXT NOT NULL DEFAULT '',
 	checked_at  TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS block_proofs (
+	target       TEXT PRIMARY KEY,
+	status       TEXT NOT NULL,
+	detail       TEXT NOT NULL DEFAULT '',
+	proven_since TEXT,
+	checked_at   TEXT NOT NULL
+);
 `
 
 func (s *Store) migrate() error {
