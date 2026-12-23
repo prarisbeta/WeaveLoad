@@ -188,6 +188,25 @@ func (c *Client) DelACLEntry(aclFile, value string) error {
 	return wrapIfError(out, err)
 }
 
+// MatchACL asks HAProxy whether value matches an ACL pattern file as it is
+// loaded in memory right now, which can differ from the file on disk.
+func (c *Client) MatchACL(aclFile, value string) (bool, error) {
+	if err := checkACLArgs(aclFile, value); err != nil {
+		return false, err
+	}
+	out, err := c.run(fmt.Sprintf("get acl %s %s", aclFile, value))
+	if err != nil {
+		return false, err
+	}
+	if strings.Contains(out, "match=yes") {
+		return true, nil
+	}
+	if strings.Contains(out, "match=no") {
+		return false, nil
+	}
+	return false, fmt.Errorf("haproxy: unexpected answer to get acl: %q", strings.TrimSpace(out))
+}
+
 func checkACLArgs(aclFile, value string) error {
 	if strings.ContainsAny(aclFile, "\n\r") || !strings.HasPrefix(aclFile, "/") {
 		return fmt.Errorf("invalid acl file path: %q", aclFile)

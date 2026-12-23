@@ -273,3 +273,33 @@ func errorsAs(err error, target **ErrInvalidName) bool {
 	}
 	return ok
 }
+
+func TestMatchACL(t *testing.T) {
+	const f = "/etc/haproxy/maps/blocklist_ip.lst"
+	const yes = `type=ip, case=sensitive, match=yes, idx=tree, pattern="1.2.3.4"`
+	const no = `type=ip, case=sensitive, match=no`
+	cases := []struct {
+		name, reply string
+		want, fails bool
+	}{
+		{"match", yes + "\n", true, false},
+		{"no match", no + "\n", false, false},
+		{"second expression matches", no + "\n" + yes + "\n", true, false},
+		{"unknown list", "Unknown ACL identifier. Please use #<id> or <file>.\n", false, true},
+		{"empty answer", "", false, true},
+	}
+	for _, c := range cases {
+		var got string
+		cl := New(fakeSocket(t, func(cmd string) string { got = cmd; return c.reply }))
+		m, err := cl.MatchACL(f, "1.2.3.4")
+		if m != c.want || (err != nil) != c.fails {
+			t.Errorf("%s: match=%v err=%v", c.name, m, err)
+		}
+		if got != "get acl "+f+" 1.2.3.4" {
+			t.Errorf("%s: command %q", c.name, got)
+		}
+	}
+	if _, err := New("/none").MatchACL(f, "a b"); err == nil {
+		t.Error("value with a space accepted")
+	}
+}

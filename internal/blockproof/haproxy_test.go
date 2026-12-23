@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"haproxy-gui/internal/haproxycfg"
+	"haproxy-gui/internal/runtime"
 )
 
 const (
@@ -177,6 +178,21 @@ func TestHAProxy_Probe(t *testing.T) {
 		st, err := os.Stat(haproxycfg.ProbeSocket("http_in"))
 		if err != nil || st.Mode().Perm() != 0o660 {
 			t.Errorf("mode=%v err=%v, want 0660", st, err)
+		}
+	})
+
+	t.Run("get acl", func(t *testing.T) {
+		c := runtime.New("/var/lib/haproxy/stats")
+		for _, m := range []struct {
+			list, ip string
+			want     bool
+		}{
+			{"blocklist_ip.lst", "203.0.113.9", true}, {"blocklist_ip.lst", "192.0.2.1", false},
+			{"allowlist_ip.lst", "203.0.113.10", true}, {"allowlist_ip.lst", "203.0.113.9", false},
+		} {
+			if got, err := c.MatchACL(mapsDir+m.list, m.ip); err != nil || got != m.want {
+				t.Errorf("%s %s: match=%v err=%v", m.list, m.ip, got, err)
+			}
 		}
 	})
 
