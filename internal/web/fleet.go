@@ -16,7 +16,7 @@ type FleetLister interface {
 // FleetPageHandler renders GET /fleet: every node's health at a glance.
 type FleetPageHandler struct {
 	Hub       FleetLister
-	Enabled   bool // KONSOLGW_FLEET_TOKEN is set on this gateway
+	Enabled   bool        // KONSOLGW_FLEET_TOKEN is set on this gateway
 	Active    func() bool // the setup wizard made this gateway a hub
 	Templates *template.Template
 	Now       func() time.Time

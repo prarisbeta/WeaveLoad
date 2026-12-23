@@ -25,10 +25,10 @@ type FleetSetup struct {
 
 type fleetSetupView struct {
 	Chrome
-	Role      string
-	HubURL    string
-	NodeName  string
-	Pinned    bool
+	Role       string
+	HubURL     string
+	NodeName   string
+	Pinned     bool
 	DefaultURL string
 	DefaultPin string
 	PinFound   bool
