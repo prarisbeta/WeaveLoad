@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"html/template"
 	"io/fs"
@@ -78,7 +79,9 @@ type routeDeps struct {
 	wafConfig waf.Config
 	wafControl *waf.Control // runs the root helper behind the WAF page's buttons
 	fleetHub  *fleet.Hub
-	gate      *license.Gate // nil allows everything (tests, development)
+	fleetMgr  *fleet.Manager // nil unless the licence includes fleet
+	fleetCollect func(context.Context, string) fleet.Report
+	gate     *license.Gate // nil allows everything (tests, development)
 }
 
 // chain applies middleware in the order given: chain(h, a, b, c) runs
@@ -332,7 +335,14 @@ func buildRoutes(d routeDeps) http.Handler {
 	// --- Fleet: nodes push signed-in reports (shared-secret bearer, own auth) ---
 	if d.fleetHub != nil {
 		mux.Handle("POST /api/v1/fleet/report", d.fleetHub)
-		mux.Handle("GET /fleet", chain(&web.FleetPageHandler{Hub: d.fleetHub, Enabled: d.fleetHub.Token != "", Templates: d.templates}, requireAuth, requireViewSecurity))
+		mux.Handle("GET /fleet", chain(&web.FleetPageHandler{Hub: d.fleetHub, Enabled: d.fleetHub.Token != "", Active: d.fleetHub.Active, Templates: d.templates}, requireAuth, requireViewSecurity))
+		if d.fleetMgr != nil {
+			setup := &web.FleetSetup{Manager: d.fleetMgr, Collect: d.fleetCollect, CertPath: web.CertPathIn(d.cfg.SSLDir), Audit: d.store, Templates: d.templates}
+			mux.Handle("GET /fleet/setup", chain(http.HandlerFunc(setup.Page), requireAuth, requireManageSettings))
+			mux.Handle("POST /fleet/setup/hub", chain(http.HandlerFunc(setup.EnableHub), requireAuth, requireManageSettings, auth.RequireCSRF))
+			mux.Handle("POST /fleet/setup/node", chain(http.HandlerFunc(setup.ConnectNode), requireAuth, requireManageSettings, auth.RequireCSRF))
+			mux.Handle("POST /fleet/setup/off", chain(http.HandlerFunc(setup.Disable), requireAuth, requireManageSettings, auth.RequireCSRF))
+		}
 	}
 	if d.actionLinks != nil {
 		mux.Handle("GET /a/{token}", chain(&web.ActionLinkPage{Links: d.actionLinks, Engine: d.policy}, requireAuth, requireRuntimeControl))

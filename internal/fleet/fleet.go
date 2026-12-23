@@ -100,8 +100,24 @@ type Repo interface {
 // Hub accepts reports and lists nodes.
 type Hub struct {
 	Repo  Repo
-	Token string // shared secret; empty disables the hub endpoint
-	Now   func() time.Time
+	Token string // shared secret from the environment; empty disables it
+	// Active and Verify let the setup wizard enable the hub and check its
+	// token at runtime; the environment Token keeps working alongside.
+	Active func() bool
+	Verify func(token string) bool
+	Now    func() time.Time
+}
+
+// Enabled reports whether this gateway currently accepts node reports.
+func (h *Hub) Enabled() bool {
+	return h.Token != "" || (h.Active != nil && h.Active())
+}
+
+func (h *Hub) tokenOK(got string) bool {
+	if h.Token != "" && subtle.ConstantTimeCompare([]byte(got), []byte(h.Token)) == 1 {
+		return true
+	}
+	return h.Verify != nil && h.Verify(got)
 }
 
 func (h *Hub) now() time.Time {
@@ -117,12 +133,12 @@ const MaxNodes = 200
 
 // ServeHTTP handles POST /api/v1/fleet/report.
 func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if h.Token == "" {
+	if !h.Enabled() {
 		http.Error(w, "fleet reporting is not enabled on this gateway", http.StatusNotFound)
 		return
 	}
 	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if subtle.ConstantTimeCompare([]byte(got), []byte(h.Token)) != 1 {
+	if !h.tokenOK(got) {
 		http.Error(w, "invalid fleet token", http.StatusUnauthorized)
 		return
 	}

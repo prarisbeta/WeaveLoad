@@ -149,7 +149,13 @@ func newFleetAgent(s *store.Store, rt *runtime.Client, pe *policy.Engine) *fleet
 		return nil
 	}
 	log.Printf("fleet agent enabled: reporting as %q", name)
-	return &fleet.Agent{HubURL: hub, Token: tok, Collect: func(ctx context.Context) fleet.Report {
+	collect := fleetCollector(s, rt, pe)
+	return &fleet.Agent{HubURL: hub, Token: tok, Collect: func(ctx context.Context) fleet.Report { return collect(ctx, name) }}
+}
+
+// fleetCollector builds the status report this gateway sends to a hub.
+func fleetCollector(s *store.Store, rt *runtime.Client, pe *policy.Engine) func(ctx context.Context, name string) fleet.Report {
+	return func(ctx context.Context, name string) fleet.Report {
 		rep := fleet.Report{Node: name, Version: version, KillSwitch: pe.Config().KillSwitch}
 		if raw, err := rt.ShowStat(); err == nil {
 			if snap, err := stats.Parse(raw); err == nil {
@@ -178,7 +184,7 @@ func newFleetAgent(s *store.Store, rt *runtime.Client, pe *policy.Engine) *fleet
 		_, rep.OpenEvents, _ = s.ListSecurityEvents(store.SecurityFilter{Status: "open", Limit: 1})
 		_, rep.OpenIncident, _ = s.ListIncidents(store.IncidentFilter{Status: "open", Limit: 1})
 		return rep
-	}}
+	}
 }
 
 // version and licensePublicKey are stamped at build time with
@@ -386,11 +392,19 @@ func run() error {
 	policyEngine.Allow = gate.Allows
 
 	fleetHub := &fleet.Hub{Repo: s}
+	var fleetMgr *fleet.Manager
+	var fleetCollect func(context.Context, string) fleet.Report
 	if gate.Allows("fleet") {
 		fleetHub.Token = os.Getenv("KONSOLGW_FLEET_TOKEN")
 		if agent := newFleetAgent(s, rt, policyEngine); agent != nil {
 			go agent.Run(retentionCtx, time.Minute, log.Printf)
 		}
+		// The setup wizard stores its choice in the database, so it works
+		// without editing the env file or restarting.
+		fleetMgr = &fleet.Manager{Store: s}
+		fleetCollect = fleetCollector(s, rt, policyEngine)
+		fleetHub.Active, fleetHub.Verify = fleetMgr.HubActive, fleetMgr.VerifyToken
+		go fleetMgr.RunAgent(retentionCtx, time.Minute, fleetCollect, log.Printf)
 	}
 
 	var intel *threatintel.Service
@@ -421,7 +435,9 @@ func run() error {
 		whitelist:   whitelist,
 		gate:        gate,
 		fleetHub:    fleetHub,
-		intel:       intel,
+		fleetMgr:    fleetMgr,
+		fleetCollect: fleetCollect,
+		intel:      intel,
 		geo:         geo,
 		wafClient:   wafClient,
 		wafConfig:   wafConfig,

@@ -17,6 +17,7 @@ type FleetLister interface {
 type FleetPageHandler struct {
 	Hub       FleetLister
 	Enabled   bool // KONSOLGW_FLEET_TOKEN is set on this gateway
+	Active    func() bool // the setup wizard made this gateway a hub
 	Templates *template.Template
 	Now       func() time.Time
 }
@@ -27,7 +28,8 @@ func (h *FleetPageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		now = h.Now()
 	}
 	var nodes []fleet.Node
-	if h.Enabled {
+	enabled := h.Enabled || (h.Active != nil && h.Active())
+	if enabled {
 		var err error
 		if nodes, err = h.Hub.List(); err != nil {
 			http.Error(w, "failed to list nodes: "+err.Error(), http.StatusInternalServerError)
@@ -58,5 +60,5 @@ func (h *FleetPageHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Down    int
 		Stale   int
 		Healthy int
-	}{Chrome: NewChrome(r, "fleet"), Enabled: h.Enabled, Rows: rows, Total: len(rows), Down: down, Stale: stale, Healthy: len(rows) - down - stale})
+	}{Chrome: NewChrome(r, "fleet"), Enabled: enabled, Rows: rows, Total: len(rows), Down: down, Stale: stale, Healthy: len(rows) - down - stale})
 }

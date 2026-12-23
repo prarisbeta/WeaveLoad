@@ -7,9 +7,11 @@
 {{if not .Enabled}}
 <div class="panel notice-bad">
   <strong>Fleet belum aktif di gateway ini.</strong>
-  <p>Hub: isi <code>KONSOLGW_FLEET_TOKEN</code> (rahasia bersama, mis. <code>openssl rand -hex 24</code>) di <code>/etc/haproxy-gui/env</code>. Node: isi <code>KONSOLGW_FLEET_HUB_URL=https://&lt;hub&gt;:9443</code>, <code>KONSOLGW_FLEET_TOKEN</code> yang sama, dan <code>KONSOLGW_NODE_NAME</code>.</p>
+  <p>Pilih peran gateway ini (hub atau node) dan pasangkan dengan satu kode, tanpa edit file atau restart.</p>
+  <p><a class="btn" href="/fleet/setup">Buka wizard setup</a></p>
 </div>
 {{else}}
+<p class="hint"><a href="/fleet/setup">Pengaturan Fleet</a></p>
 <div class="stat-row" id="fleet-tiles">
   <div class="stat-tile">
     <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h12v8H2zM5 14h6"/></svg></span>
