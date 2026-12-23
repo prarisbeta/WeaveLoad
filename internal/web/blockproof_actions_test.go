@@ -124,7 +124,7 @@ func TestProbeRun(t *testing.T) {
 	t.Run("one listed target", func(t *testing.T) {
 		h, p, audit := setup()
 		got := post(h, "203.0.113.9")
-		for _, want := range []string{"203.0.113.9", "Bocor", "http_in menjawab 204"} {
+		for _, want := range []string{"Gagal", "203.0.113.9", "Bocor", "http_in menjawab 204"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("notice %q lacks %q", got, want)
 			}
@@ -174,5 +174,44 @@ func TestPolicyReturnTarget_BlockedPage(t *testing.T) {
 		if got := policyReturnTarget(in); got != want {
 			t.Errorf("policyReturnTarget(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Installing the probe waits for a pool change already in progress.
+func TestProbeInstall_WaitsForOtherConfigChanges(t *testing.T) {
+	cs := &fakeConfigStore{active: enforcedCfg(t), validateRes: cfgfile.ValidateResult{OK: true}, applyRes: cfgfile.ApplyResult{OK: true}}
+	h := &ProbeInstall{PoolService: newPoolService(t, cs, &fakeAudit{})}
+	h.mu.Lock()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		serve(h, "POST /p", adminReq(http.MethodPost, "/p", url.Values{}))
+	}()
+	select {
+	case <-done:
+		t.Error("installed while another change held the config")
+	case <-time.After(100 * time.Millisecond):
+	}
+	h.mu.Unlock()
+	<-done
+}
+
+type slowProver struct {
+	fakeProver
+	release chan struct{}
+}
+
+func (s *slowProver) Round(context.Context, int) (int, error) { <-s.release; return 0, nil }
+
+func TestProbeRun_OneFullRoundAtATime(t *testing.T) {
+	p := &slowProver{release: make(chan struct{})}
+	defer close(p.release)
+	h := &ProbeRun{Prover: p, Audit: &fakeAudit{}, Targets: func() ([]string, error) { return nil, nil }}
+	post := func() string {
+		return notice(serve(h, "POST /p", adminReq(http.MethodPost, "/p", url.Values{})))
+	}
+	post()
+	if got := post(); !strings.HasPrefix(got, "Uji masih berjalan") {
+		t.Errorf("second notice = %q", got)
 	}
 }

@@ -11,11 +11,11 @@ import (
 // ServedSince returns, per target, the latest request in the log at path that
 // reached a server after the time given for that target. A request HAProxy
 // answered itself (<NOSRV>: denied, redirected) is not served, and frontend
-// skipFrontend is left out.
+// skipFrontend is left out, as are clients exempt reports (may be nil).
 //
 // The log can be tens of megabytes, so only the client address of each line is
 // read until it matches a target.
-func ServedSince(path string, since map[netip.Prefix]time.Time, skipFrontend string) (map[netip.Prefix]Line, error) {
+func ServedSince(path string, since map[netip.Prefix]time.Time, skipFrontend string, exempt func(netip.Addr) bool) (map[netip.Prefix]Line, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -54,6 +54,9 @@ func ServedSince(path string, since map[netip.Prefix]time.Time, skipFrontend str
 				continue
 			}
 			if l.Time.After(cut) && !l.Time.Before(out[p].Time) {
+				if exempt != nil && exempt(addr) {
+					break
+				}
 				out[p] = l
 			}
 		}

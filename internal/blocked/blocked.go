@@ -208,6 +208,12 @@ func Collect(deps Deps, q Query, now time.Time) []Entry {
 			continue
 		}
 		sort.Strings(e.Sources)
+		// A listed target is refused only if the test says so, even when the
+		// WAF also denies some of its requests.
+		if deps.Proofs != nil && e.Blocked() {
+			p, _ := proofOf(e.Target)
+			e.Enforced = p.Status == blockproof.Proven
+		}
 		if p, ok := proofOf(e.Target); ok && e.Blocked() {
 			at := p.CheckedAt
 			e.ProofStatus, e.ProofDetail, e.ProofCheckedAt = p.Status, p.Detail, &at

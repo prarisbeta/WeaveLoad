@@ -67,15 +67,36 @@ func (p *Prover) Run(ctx context.Context, every time.Duration) {
 // drain handles first and every change already waiting, so a bulk block
 // raises one alert instead of one per address.
 func (p *Prover) drain(ctx context.Context, first change) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	batch := []change{first}
-	for more := true; more; {
+	ctx, cancel := context.WithTimeout(ctx, roundTimeout)
+	defer cancel()
+	if err := p.lock(ctx); err != nil {
+		return
+	}
+	defer p.unlock()
+
+	// Only the last change per target counts, and one that was lifted on the
+	// way loses its old proof.
+	added := map[string]bool{}
+	var order []string
+	lifted := map[string]bool{}
+	for c, more := first, true; more; {
+		key := storeKey(c.target)
+		if _, seen := added[key]; !seen {
+			order = append(order, key)
+		}
+		added[key] = c.added
+		if !c.added {
+			lifted[key] = true
+		}
 		select {
-		case c := <-p.queue():
-			batch = append(batch, c)
+		case c = <-p.queue():
 		default:
 			more = false
+		}
+	}
+	for key := range lifted {
+		if err := p.Store.DeleteBlockProof(key); err != nil {
+			log.Printf("block test: forget %s: %v", key, err)
 		}
 	}
 
@@ -83,11 +104,8 @@ func (p *Prover) drain(ctx context.Context, first change) {
 	var stored map[string]store.BlockProof
 	var fronts []front
 	var cfgErr error
-	for _, c := range batch {
-		if !c.added {
-			if err := p.Store.DeleteBlockProof(storeKey(c.target)); err != nil {
-				log.Printf("block test: forget %s: %v", c.target, err)
-			}
+	for _, key := range order {
+		if !added[key] {
 			continue
 		}
 		if stored == nil {
@@ -98,9 +116,9 @@ func (p *Prover) drain(ctx context.Context, first change) {
 			}
 			fronts, cfgErr = p.fronts(ctx)
 		}
-		proof, err := p.test(ctx, fronts, cfgErr, c.target, stored)
+		proof, err := p.test(ctx, fronts, cfgErr, key, stored)
 		if err != nil {
-			log.Printf("block test: %s: %v", c.target, err)
+			log.Printf("block test: %s: %v", key, err)
 			break
 		}
 		proofs = append(proofs, proof)

@@ -17,6 +17,9 @@ import (
 // roundTimeout bounds one round; targets it does not reach go first next time.
 const roundTimeout = 5 * time.Minute
 
+// testTimeout bounds a single test, the wait for its turn included.
+const testTimeout = 20 * time.Second
+
 var (
 	// controlIP is a documentation address nobody has a reason to block. If it
 	// is refused, the refusals say nothing about the blocklist.
@@ -52,9 +55,10 @@ type Prover struct {
 	// Raise, when set, records an alert for a target that started leaking.
 	Raise func(rule, severity, subject, message string)
 
-	mu      sync.Mutex // one test at a time
-	once    sync.Once
-	changes chan change
+	turn     chan struct{} // one test at a time
+	turnOnce sync.Once
+	once     sync.Once
+	changes  chan change
 }
 
 // front is one public frontend, with the answers its control probes got.
@@ -70,8 +74,12 @@ func (f front) usable() bool {
 
 // TestOne tests one target now and stores the result.
 func (p *Prover) TestOne(ctx context.Context, target string) (store.BlockProof, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, testTimeout)
+	defer cancel()
+	if err := p.lock(ctx); err != nil {
+		return store.BlockProof{}, err
+	}
+	defer p.unlock()
 	stored, err := p.Store.ListBlockProofs()
 	if err != nil {
 		return store.BlockProof{}, err
@@ -90,10 +98,12 @@ func (p *Prover) TestOne(ctx context.Context, target string) (store.BlockProof, 
 // Round tests up to limit targets, those tested longest ago first, and forgets
 // targets that left the blocklist. It returns how many it tested.
 func (p *Prover) Round(ctx context.Context, limit int) (int, error) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, roundTimeout)
 	defer cancel()
+	if err := p.lock(ctx); err != nil {
+		return 0, err
+	}
+	defer p.unlock()
 
 	raw, err := p.Targets()
 	if err != nil {
@@ -245,3 +255,17 @@ func (p *Prover) judge(ctx context.Context, fronts []front, addrs []netip.Addr) 
 	}
 	return Worst(all)
 }
+
+// lock waits for the prover's turn, or until ctx ends: a request must not hang
+// behind a long round.
+func (p *Prover) lock(ctx context.Context) error {
+	p.turnOnce.Do(func() { p.turn = make(chan struct{}, 1) })
+	select {
+	case p.turn <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("uji lain masih berjalan: %w", ctx.Err())
+	}
+}
+
+func (p *Prover) unlock() { <-p.turn }

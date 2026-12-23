@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"sync/atomic"
 
 	"haproxy-gui/internal/auth"
 	"haproxy-gui/internal/blockproof"
@@ -25,6 +26,8 @@ type ProbeInstall struct {
 }
 
 func (h *ProbeInstall) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.mu.Lock() // no other change may apply between reading and writing the config
+	defer h.mu.Unlock()
 	content, err := h.Config.Active()
 	if err != nil {
 		redirectPolicy(w, r, "Gagal: konfigurasi aktif tidak bisa dibaca: "+err.Error())
@@ -92,6 +95,8 @@ type ProbeRun struct {
 	Prover  BlockProver
 	Targets func() ([]string, error)
 	Audit   AuditRecorder
+
+	running atomic.Bool // a full round requested here is in progress
 }
 
 func (h *ProbeRun) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -108,6 +113,11 @@ func (h *ProbeRun) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if target == "" && !h.running.CompareAndSwap(false, true) {
+		redirectPolicy(w, r, "Uji masih berjalan. Muat ulang halaman ini sebentar lagi.")
+		return
+	}
+
 	u, _ := auth.UserFromContext(r.Context())
 	name := target
 	if name == "" {
@@ -116,6 +126,9 @@ func (h *ProbeRun) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := h.Audit.Record(store.AuditEntry{
 		UserEmail: u.Email, RemoteIP: clientIP(r), Action: "blocklist.probe", Target: name, Detail: "block test requested",
 	}); err != nil {
+		if target == "" {
+			h.running.Store(false)
+		}
 		redirectPolicy(w, r, "Gagal: tidak bisa dicatat di riwayat: "+err.Error())
 		return
 	}
@@ -123,6 +136,7 @@ func (h *ProbeRun) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if target == "" {
 		ctx := context.WithoutCancel(r.Context()) // outlives this request
 		go func() {
+			defer h.running.Store(false)
 			if _, err := h.Prover.Round(ctx, roundLimit); err != nil {
 				log.Printf("block test: %v", err)
 			}
@@ -139,6 +153,9 @@ func (h *ProbeRun) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	notice := target + ": " + label(proofLabels, proof.Status)
 	if proof.Detail != "" {
 		notice += " (" + proof.Detail + ")"
+	}
+	if proof.Status == blockproof.Leak {
+		notice = "Gagal memblokir " + notice // shown as an error, not a success
 	}
 	redirectPolicy(w, r, notice)
 }

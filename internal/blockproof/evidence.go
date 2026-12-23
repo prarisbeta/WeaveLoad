@@ -22,6 +22,7 @@ const (
 // save checks the proven targets against the access log, stores every verdict
 // and returns the targets that started leaking. The log is read once for all.
 func (p *Prover) save(proofs []store.BlockProof, before map[string]store.BlockProof) ([]store.BlockProof, error) {
+	proofs = p.stillListed(proofs)
 	p.checkLog(proofs)
 	var leaks []store.BlockProof
 	for _, proof := range proofs {
@@ -56,12 +57,15 @@ func (p *Prover) checkLog(proofs []store.BlockProof) {
 		if oldest := proof.CheckedAt.Add(-logWindow); oldest.After(cut) {
 			cut = oldest
 		}
+		if cut.After(proof.CheckedAt) {
+			continue // just proven: no line can count yet
+		}
 		since[prefix], targets[prefix] = cut, i
 	}
 	if len(since) == 0 {
 		return
 	}
-	served, err := haproxylog.ServedSince(p.LogPath, since, guiFrontend)
+	served, err := haproxylog.ServedSince(p.LogPath, since, guiFrontend, p.exempt())
 	if err != nil {
 		log.Printf("block test: access log: %v", err)
 		return
@@ -70,5 +74,40 @@ func (p *Prover) checkLog(proofs []store.BlockProof) {
 		proof := &proofs[targets[prefix]]
 		proof.Status = Leak // ProvenSince stays: the test itself still passes
 		proof.Detail = fmt.Sprintf("menurut log, masih dilayani pukul %s: %s%s", line.Time.Format("15:04:05"), line.Host, line.Path)
+	}
+}
+
+// stillListed drops verdicts for targets unblocked while they were tested: they
+// are served because they should be. An unreadable blocklist drops nothing.
+func (p *Prover) stillListed(proofs []store.BlockProof) []store.BlockProof {
+	entries, err := p.Targets()
+	if err != nil {
+		return proofs
+	}
+	listed := map[string]bool{}
+	for _, e := range entries {
+		listed[storeKey(e)] = true
+	}
+	var out []store.BlockProof
+	for _, proof := range proofs {
+		if listed[proof.Target] {
+			out = append(out, proof)
+		}
+	}
+	return out
+}
+
+// exempt reports the clients the deny rule lets through on purpose: the
+// allowlist and Cloudflare's edge. Answers are cached for one log scan.
+func (p *Prover) exempt() func(netip.Addr) bool {
+	known := map[netip.Addr]bool{}
+	return func(a netip.Addr) bool {
+		v, ok := known[a]
+		if !ok {
+			allowed, err := p.ACL.MatchACL(p.Allowlist, a.String())
+			v = isCloudflare(a) || (err == nil && allowed)
+			known[a] = v
+		}
+		return v
 	}
 }

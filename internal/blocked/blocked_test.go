@@ -107,7 +107,8 @@ func TestCollect_ProofDecidesEnforced(t *testing.T) {
 		Blocklist: fakeBlocklist{lines: []string{"1.1.1.1", "2.2.2.2", "3.3.3.3", "10.1.2.3/24"}},
 		Policy:    fakePolicy{acts: []store.PolicyAction{block("::ffff:1.2.3.4")}},
 		Events: fakeEvents{byRule: map[string][]store.SecurityEvent{
-			SourceWAF:  {{Rule: SourceWAF, SubjectType: "ip", Subject: "8.8.8.8", LastSeen: now}},
+			SourceWAF: {{Rule: SourceWAF, SubjectType: "ip", Subject: "8.8.8.8", LastSeen: now},
+				{Rule: SourceWAF, SubjectType: "ip", Subject: "2.2.2.2", LastSeen: now}}, // listed and leaking, WAF on
 			SourceTrap: {{Rule: SourceTrap, SubjectType: "ip", Subject: "9.9.9.9", LastSeen: now}},
 		}},
 		WAF: fakeWAF{on: true},

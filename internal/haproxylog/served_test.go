@@ -24,6 +24,7 @@ func TestServedSince(t *testing.T) {
 		servedLine("5.5.5.5", after, "https_gui_in~", "gui", "200", "/gui") +
 		servedLine("198.51.100.77", after, "http_in", "node02", "200", "/range") +
 		servedLine("::ffff:6.6.6.6", after, "http_in", "node02", "200", "/mapped") +
+		servedLine("198.51.100.78", after.Add(time.Minute), "http_in", "node02", "200", "/exempt") +
 		"Dec 23 10:00:00 h haproxy[1]: haproxy-gui listening\n"
 	path := filepath.Join(t.TempDir(), "haproxy.log")
 	if err := os.WriteFile(path, []byte(log), 0o600); err != nil {
@@ -33,7 +34,7 @@ func TestServedSince(t *testing.T) {
 	for _, p := range []string{"1.1.1.1/32", "2.2.2.2/32", "3.3.3.3/32", "4.4.4.4/32", "5.5.5.5/32", "198.51.100.0/24", "6.6.6.6/32"} {
 		since[netip.MustParsePrefix(p)] = cut
 	}
-	got, err := ServedSince(path, since, "https_gui_in")
+	got, err := ServedSince(path, since, "https_gui_in", func(a netip.Addr) bool { return a.String() == "198.51.100.78" })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +47,7 @@ func TestServedSince(t *testing.T) {
 			t.Errorf("%s: path = %q, want %q", p, l.Path, path)
 		}
 	}
-	if _, err := ServedSince(path+".missing", since, ""); err == nil {
+	if _, err := ServedSince(path+".missing", since, "", nil); err == nil {
 		t.Error("want an error for a missing log")
 	}
 }
