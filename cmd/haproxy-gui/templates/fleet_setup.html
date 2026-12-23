@@ -11,7 +11,7 @@
 <div class="panel" id="fleet-code-panel">
   <strong>Kode pairing untuk node <code>{{.CodeNode}}</code></strong>
   <p class="hint">Tempel kode ini di wizard gateway node, langkah 2. Kode berisi token rahasia khusus node ini: kirim lewat kanal tertutup, jangan lewat chat umum. Tidak bisa ditampilkan lagi; tambahkan node dengan nama yang sama untuk membuat kode baru (token lama berhenti berlaku).</p>
-  <textarea id="fleet-code" readonly rows="4" style="width:100%;font-family:monospace" onclick="this.select()">{{.Code}}</textarea>
+  <textarea id="fleet-code" readonly rows="4" cols="70" onclick="this.select()">{{.Code}}</textarea>
 </div>
 {{end}}
 
@@ -53,7 +53,7 @@
 {{else if eq .Role "node"}}
 <div class="panel" id="fleet-status">
   <strong>Gateway ini adalah node</strong> bernama <code>{{.NodeName}}</code>, melapor ke <code>{{.HubURL}}</code>{{if .Pinned}} (sertifikat hub dipasangkan){{end}}.
-  <form method="post" action="/fleet/setup/off" style="margin-top:10px">
+  <form method="post" action="/fleet/setup/off">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     <button class="btn danger" data-confirm="Putuskan node ini dari hub?">Putuskan</button>
   </form>
@@ -81,7 +81,7 @@
   <p class="hint">Tempel kode pairing yang dibuat hub untuk node ini. Gateway menguji kirim satu laporan dan hanya menyimpan bila hub menerimanya.</p>
   <form method="post" action="/fleet/setup/node">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-    <label>Kode pairing <textarea name="code" rows="3" style="width:100%;font-family:monospace" required></textarea></label>
+    <label>Kode pairing <textarea name="code" rows="3" cols="70" required></textarea></label>
     <button class="btn">Hubungkan</button>
   </form>
 </div>

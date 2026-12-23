@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"haproxy-gui/internal/store"
 )
@@ -23,13 +22,6 @@ func (s *memSettings) GetSetting(k string) (string, error) {
 	return v, nil
 }
 func (s *memSettings) SetSetting(k, v string) error { s.m[k] = v; return nil }
-
-type memRepo struct{ got map[string][]byte }
-
-func (r *memRepo) UpsertFleetNode(n string, p []byte, _ time.Time) error { r.got[n] = p; return nil }
-func (r *memRepo) ListFleetNodes() (map[string][]byte, map[string]time.Time, error) {
-	return r.got, map[string]time.Time{}, nil
-}
 
 func collect(_ context.Context, name string) Report { return Report{Node: name, HAProxyUp: true} }
 
@@ -142,21 +134,21 @@ func TestEnableHubValidation(t *testing.T) {
 func TestHubBindsTokenToNodeName(t *testing.T) {
 	m, codes := hubWith(t, "https://hub:9443", "", "n1", "n2")
 	p, _ := DecodePairing(codes["n1"])
-	hub := &Hub{Repo: &memRepo{got: map[string][]byte{}}, Active: m.HubActive, Verify: m.VerifyToken}
-	post := func(tok, node string) int {
+	hub := &Hub{Repo: newRepo(), Active: m.HubActive, Verify: m.VerifyToken}
+	send := func(tok, node string) int {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/fleet/report", strings.NewReader(`{"node":"`+node+`"}`))
 		req.Header.Set("Authorization", "Bearer "+tok)
 		w := httptest.NewRecorder()
 		hub.ServeHTTP(w, req)
 		return w.Code
 	}
-	if c := post(p.Token, "n1"); c != http.StatusNoContent {
+	if c := send(p.Token, "n1"); c != http.StatusNoContent {
 		t.Fatalf("own name: %d", c)
 	}
-	if c := post(p.Token, "n2"); c != http.StatusForbidden {
+	if c := send(p.Token, "n2"); c != http.StatusForbidden {
 		t.Fatalf("spoofed name: %d", c)
 	}
-	if c := post("nope", "n1"); c != http.StatusUnauthorized {
+	if c := send("nope", "n1"); c != http.StatusUnauthorized {
 		t.Fatalf("bad token: %d", c)
 	}
 }
@@ -165,7 +157,7 @@ func TestConnectNodePinsCertificateAndSavesOnlyOnSuccess(t *testing.T) {
 	blockLoopbackHubs = false
 	t.Cleanup(func() { blockLoopbackHubs = true })
 
-	repo := &memRepo{got: map[string][]byte{}}
+	repo := newRepo()
 	hubMgr := newMgr()
 	srv := httptest.NewTLSServer(&Hub{Repo: repo, Active: hubMgr.HubActive, Verify: hubMgr.VerifyToken})
 	defer srv.Close()
@@ -183,7 +175,7 @@ func TestConnectNodePinsCertificateAndSavesOnlyOnSuccess(t *testing.T) {
 	if c := node.Get(); c.Role != RoleNode || c.NodeName != "site-b" {
 		t.Fatalf("not saved: %+v", c)
 	}
-	if _, ok := repo.got["site-b"]; !ok {
+	if _, ok := repo.payloads["site-b"]; !ok {
 		t.Fatal("hub did not receive the test report")
 	}
 
