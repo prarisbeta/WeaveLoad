@@ -136,8 +136,11 @@ func layerStates(content string) map[string]string {
 	if limited {
 		out["lim"] = "on"
 	}
-	if anyOf(haproxycfg.TrapsEnabled(content, BlocklistFrontends)) {
+	switch deny, watch := haproxycfg.CrawlerRules(content); {
+	case deny || anyOf(haproxycfg.TrapsEnabled(content, BlocklistFrontends)):
 		out["bot"] = "on"
+	case watch:
+		out["bot"] = "watch"
 	}
 	switch haproxycfg.GeoMode(content) {
 	case "deny":

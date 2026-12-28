@@ -28,7 +28,7 @@ type AttackStore interface {
 const attacksShown = 100
 
 var (
-	attackLayers   = []string{"", "ip", "geo", "geolog", "lim", "bot", "waf", "waflog"}
+	attackLayers   = []string{"", "ip", "geo", "geolog", "lim", "bot", "botlog", "waf", "waflog"}
 	attackOutcomes = []string{"", "denied", "logged"}
 	attackPresets  = []string{"", "waf", "login", "risk", "logged"}
 )

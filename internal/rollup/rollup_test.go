@@ -230,3 +230,19 @@ func TestTickCountsGeoMarks(t *testing.T) {
 		t.Errorf("outcomes %v", got)
 	}
 }
+
+func TestCollectBots(t *testing.T) {
+	c, db, log := setup(t)
+	bot := strings.Replace(line("http_in", "gui=botlog/- ", "10.0.0.1", "/a"), "{a.id}", "{a.id|Mozilla (like Gecko) gptBot/1.0}", 1)
+	write(t, log, bot+line("http_in", "gui=-/- ", "10.0.0.2", "/b"))
+	drain(t, c)
+	q := store.RollupQuery{From: at.Add(-time.Hour)}
+	got, err := db.Top("bot", q, 10)
+	if err != nil || len(got) != 1 || got[0].Value != "GPTBot" || got[0].N != 1 {
+		t.Errorf("Top(bot) = %+v, %v", got, err)
+	}
+	q.Outcome = "logged"
+	if n := total(t, db, q); n != 1 {
+		t.Errorf("botlog counted as logged = %d, want 1", n)
+	}
+}

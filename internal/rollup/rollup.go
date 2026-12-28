@@ -19,6 +19,7 @@ import (
 
 	"haproxy-gui/internal/geoip"
 	"haproxy-gui/internal/haproxylog"
+	"haproxy-gui/internal/security/crawler"
 	"haproxy-gui/internal/store"
 )
 
@@ -239,7 +240,7 @@ func (a *aggregate) add(raw string) {
 	outcome := "passed"
 	switch l.Layer {
 	case "":
-	case "waflog", "geolog":
+	case "waflog", "geolog", "botlog":
 		outcome = "logged"
 	default:
 		outcome = "denied"
@@ -261,6 +262,9 @@ func (a *aggregate) add(raw string) {
 		network = short(fmt.Sprintf("AS%d %s", info.ASN, info.ASOrg))
 	}
 	dims := map[string]string{"ip": ip, "network": network, "country": info.Country, "page": path}
+	if bot, ok := crawler.ByUA(l.UserAgent); ok {
+		dims["bot"] = bot.Name
+	}
 	if l.Layer != "" {
 		dims["rule"] = short(l.Layer + "/" + l.Backend)
 	}
