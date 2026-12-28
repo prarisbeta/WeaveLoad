@@ -4,7 +4,8 @@
 <h1>{{t .Language "logs_title"}}</h1>
 <p class="hint">{{t .Language "logs_desc"}}</p>
 
-{{if .Lines}}
+{{if .Empty}}<p class="panel notice-warn">Log belum berisi permintaan.</p>{{else if .Since}}<p class="panel notice-warn">Data tersedia sejak {{.Since}}.</p>{{end}}
+{{if and .Lines (not .Empty)}}
 <div class="stat-row">
   <div class="stat-tile">
     <div class="stat-value">{{.Tiles.Requests}}</div><div class="stat-label">Permintaan</div>

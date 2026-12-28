@@ -95,19 +95,26 @@ var httplogRE = regexp.MustCompile(
 		`(?:\{([^}]*)\}\s+)?"(\S+)(?:\s+(\S+))?[^"]*"`,
 )
 
-func parseLine(raw string) Line {
-	l := Line{Raw: raw}
-	if m := acceptDateRE.FindStringSubmatch(raw); m != nil {
-		day, _ := strconv.Atoi(m[1])
-		mon, ok := month[m[2]]
-		year, _ := strconv.Atoi(m[3])
-		hour, _ := strconv.Atoi(m[4])
-		min, _ := strconv.Atoi(m[5])
-		sec, _ := strconv.Atoi(m[6])
-		if ok {
-			l.Time = time.Date(year, mon, day, hour, min, sec, 0, time.Local)
-		}
+// acceptTime is the request's accept date, zero for any other line.
+func acceptTime(raw string) time.Time {
+	m := acceptDateRE.FindStringSubmatch(raw)
+	if m == nil {
+		return time.Time{}
 	}
+	mon, ok := month[m[2]]
+	if !ok {
+		return time.Time{}
+	}
+	day, _ := strconv.Atoi(m[1])
+	year, _ := strconv.Atoi(m[3])
+	hour, _ := strconv.Atoi(m[4])
+	min, _ := strconv.Atoi(m[5])
+	sec, _ := strconv.Atoi(m[6])
+	return time.Date(year, mon, day, hour, min, sec, 0, time.Local)
+}
+
+func parseLine(raw string) Line {
+	l := Line{Raw: raw, Time: acceptTime(raw)}
 	if m := statusRE.FindStringSubmatch(raw); m != nil {
 		l.StatusCode, _ = strconv.Atoi(m[1])
 	}
@@ -220,10 +227,21 @@ func Read(path string, filter Filter) ([]Line, error) {
 	wantDate := !filter.Date.IsZero()
 
 	window := make([]Line, 0, limit)
+	var lastTime time.Time
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64*1024), 1<<20)
 	for sc.Scan() {
 		raw := sc.Text()
+		if !filter.Since.IsZero() {
+			// HAProxy's own messages carry no accept date: they belong to
+			// the time of the request logged before them.
+			if t := acceptTime(raw); !t.IsZero() {
+				lastTime = t
+			}
+			if lastTime.Before(filter.Since) {
+				continue
+			}
+		}
 		if keyword != "" && !strings.Contains(strings.ToLower(raw), keyword) {
 			continue
 		}
@@ -232,9 +250,6 @@ func Read(path string, filter Filter) ([]Line, error) {
 			continue
 		}
 		if filter.Host != "" && NormalizeHost(l.Host) != filter.Host {
-			continue
-		}
-		if !filter.Since.IsZero() && l.Time.Before(filter.Since) {
 			continue
 		}
 		window = append(window, l)
@@ -280,7 +295,9 @@ func TailRecent(path string, n int) ([]Line, error) {
 }
 
 // Scan calls fn for every line of path, oldest first, without keeping them.
-func Scan(path string, fn func(Line)) error {
+// Once a request older than since has been passed on, later lines older than
+// since are skipped without the cost of parsing them.
+func Scan(path string, since time.Time, fn func(Line)) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -288,8 +305,17 @@ func Scan(path string, fn func(Line)) error {
 	defer f.Close()
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64*1024), 1<<20)
+	older := false
 	for sc.Scan() {
-		fn(parseLine(sc.Text()))
+		raw := sc.Text()
+		if older {
+			if t := acceptTime(raw); !t.IsZero() && t.Before(since) {
+				continue
+			}
+		}
+		l := parseLine(raw)
+		older = older || (l.ClientIP != "" && !l.Time.IsZero() && l.Time.Before(since))
+		fn(l)
 	}
 	return sc.Err()
 }

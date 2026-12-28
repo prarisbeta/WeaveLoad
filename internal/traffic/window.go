@@ -54,10 +54,10 @@ func ScanWindow(path string, q WindowQuery) (WindowStats, error) {
 	}
 	sources, paths, hosts := map[string]int{}, map[string]int{}, map[string]int{}
 	backendReq, backendMs := map[string]int{}, map[string]float64{}
-	sumLatency := 0.0
+	sumLatency, latencies := 0.0, 0
 	keyword := strings.ToLower(strings.TrimSpace(q.Keyword))
 
-	err := haproxylog.Scan(path, func(l haproxylog.Line) {
+	err := haproxylog.Scan(path, first, func(l haproxylog.Line) {
 		if l.ClientIP == "" || l.Time.IsZero() {
 			return
 		}
@@ -93,6 +93,7 @@ func ScanWindow(path string, q WindowQuery) (WindowStats, error) {
 		}
 		if l.Tr >= 0 {
 			sumLatency += float64(l.Tr)
+			latencies++
 			latSum[i] += float64(l.Tr)
 			latN[i]++
 			if l.Backend != "" {
@@ -109,8 +110,8 @@ func ScanWindow(path string, q WindowQuery) (WindowStats, error) {
 			st.Buckets[i].AvgLatencyMs = latSum[i] / float64(latN[i])
 		}
 	}
-	if st.Summary.TotalRequests > 0 {
-		st.Summary.AvgLatencyMs = sumLatency / float64(st.Summary.TotalRequests)
+	if latencies > 0 {
+		st.Summary.AvgLatencyMs = sumLatency / float64(latencies)
 	}
 	st.Summary.TopSources, st.Summary.TopPaths, st.Summary.TopHosts = topN(sources, 10), topN(paths, 10), topN(hosts, 10)
 	for name, reqs := range backendReq {
@@ -142,6 +143,14 @@ type windowEntry struct {
 type WindowCache struct {
 	mu      sync.Mutex
 	entries map[windowKey]windowEntry
+}
+
+// Locked runs a log read that cannot be cached, so that it does not overlap
+// a scan.
+func (c *WindowCache) Locked(read func() error) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return read()
 }
 
 // Get returns the cached result for q or scans the log.

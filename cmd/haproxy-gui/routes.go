@@ -33,6 +33,7 @@ import (
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/sysinfo"
 	"haproxy-gui/internal/threatintel"
+	"haproxy-gui/internal/traffic"
 	"haproxy-gui/internal/waf"
 	"haproxy-gui/internal/web"
 )
@@ -166,7 +167,9 @@ func buildRoutes(d routeDeps) http.Handler {
 	certsHandler := &web.CertsHandler{Certs: d.certs, Templates: d.templates}
 	mux.Handle("GET /certs", chain(certsHandler, requireAuth))
 
-	logHandler := &web.LogHandler{Path: d.cfg.LogPath, Templates: d.templates}
+	// /logs and /traffic share one cache, so the log is scanned once at a time.
+	logCache := &traffic.WindowCache{}
+	logHandler := &web.LogHandler{Path: d.cfg.LogPath, Templates: d.templates, Cache: logCache}
 	mux.Handle("GET /logs", chain(logHandler, requireAuth, requireViewLogs))
 
 	errPagesMgr := errorpages.NewManager("")
@@ -294,7 +297,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("POST /api/profile/password", chain(&web.ProfilePasswordHandler{Store: d.store, Audit: d.store}, requireAuth, auth.RequireCSRF))
 	mux.Handle("POST /api/profile/totp", chain(&web.ProfileTOTPHandler{Store: d.store, Audit: d.store}, requireAuth, auth.RequireCSRF))
 
-	mux.Handle("GET /traffic", chain(&web.TrafficHandler{LogPath: d.cfg.LogPath, Templates: d.templates}, requireAuth))
+	mux.Handle("GET /traffic", chain(&web.TrafficHandler{LogPath: d.cfg.LogPath, Templates: d.templates, Cache: logCache}, requireAuth))
 	// Alerts live on the Perhatian tab of the Pusat Keamanan; the old page
 	// name keeps working for bookmarks and notification links.
 	secopsPage := &web.SecopsHandler{Store: d.store, Templates: d.templates, LogPath: d.cfg.LogPath, Config: pools.Config, Policy: d.policy}

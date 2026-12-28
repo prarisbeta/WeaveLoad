@@ -8,10 +8,10 @@
 <div class="panel notice-bad">
   <strong>Fleet belum aktif di gateway ini.</strong>
   <p>Pilih peran gateway ini (hub atau node) dan pasangkan dengan satu kode, tanpa edit file atau restart.</p>
-  <p><a class="btn" href="/fleet/setup">Buka wizard setup</a></p>
+  {{if .User.Role.Can "manage_settings"}}<p><a class="btn" href="/fleet/setup">Buka wizard setup</a></p>{{end}}
 </div>
 {{else}}
-<p class="hint"><a href="/fleet/setup">Pengaturan Fleet</a></p>
+{{if .User.Role.Can "manage_settings"}}<p class="hint"><a href="/fleet/setup">Pengaturan Fleet</a></p>{{end}}
 <div class="stat-row" id="fleet-tiles">
   <div class="stat-tile">
     <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h12v8H2zM5 14h6"/></svg></span>

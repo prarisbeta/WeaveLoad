@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"net/url"
 
 	"haproxy-gui/internal/auth"
 	"haproxy-gui/internal/store"
@@ -32,7 +33,8 @@ type Chrome struct {
 	SitesErr bool
 	Scope    Scope
 	Scoped   bool
-	RangeOff bool // the page ignores the range right now (a date is chosen)
+	RangeOff bool       // the page ignores the range right now (a date is chosen)
+	Keep     url.Values // parameters domain and range links carry along
 	Server   HealthCard
 }
 

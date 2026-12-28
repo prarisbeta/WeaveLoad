@@ -10,9 +10,10 @@
     <a href="/queue/waiting-room" target="_blank" class="btn u-fcbce5">
       {{t .Language "queue_visitor_view_btn"}}
     </a>
+    {{if .User.Role.Can "manage_config"}}
     <a href="/config/error-pages?code=429" class="btn u-fcbce5">
       {{t .Language "queue_customize_btn"}}
-    </a>
+    </a>{{end}}
   </div>
 </div>
 
@@ -139,9 +140,10 @@
     <div>
       <span class="muted u-766745">{{t .Language "queue_preview_desc"}}</span>
     </div>
+    {{if .User.Role.Can "manage_config"}}
     <a href="/config/error-pages?code=429" class="btn u-6b230a">
       {{t .Language "queue_edit_template_btn"}}
-    </a>
+    </a>{{end}}
   </div>
 
   <div class="u-3edfc2">

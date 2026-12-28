@@ -91,7 +91,7 @@ func chartFromSeries(counts []int, labels []string, unit string, from int) reque
 	}
 	last := len(counts) - 1
 	c.YMax = niceMax(c.Max)
-	from = max(0, min(from, len(counts)-2))
+	from = max(0, min(from, len(counts)-1))
 	c.Avg = c.Total / (len(counts) - from)
 	c.Last = counts[last]
 	topExact := func(n int) float64 {

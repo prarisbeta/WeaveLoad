@@ -20,7 +20,8 @@ type LogHandler struct {
 	Templates *template.Template
 	Now       func() time.Time // nil means time.Now
 
-	cache traffic.WindowCache
+	Cache *traffic.WindowCache // shared with /traffic; nil means its own
+	own   traffic.WindowCache
 }
 
 func (h *LogHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -44,7 +45,7 @@ func (h *LogHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	chrome := NewChrome(r, "logs")
 	scope := ParseScope(r, chrome.Sites)
-	chrome = chrome.WithScope(scope)
+	chrome = chrome.WithScope(scope).Keeping(r, "q", "date")
 
 	// A chosen date wins over the range: the list covers that day and the
 	// chart its last hour (today: the hour up to now).
@@ -64,7 +65,15 @@ func (h *LogHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	lines, err := haproxylog.Read(h.Path, filter)
+	cache := h.Cache
+	if cache == nil {
+		cache = &h.own
+	}
+	var lines []haproxylog.Line
+	err := cache.Locked(func() (err error) {
+		lines, err = haproxylog.Read(h.Path, filter)
+		return err
+	})
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			http.Error(w, "Berkas log belum ditemukan di server. Hubungi administrator untuk memastikan lokasinya sudah benar.", http.StatusInternalServerError)
@@ -77,14 +86,23 @@ func (h *LogHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// A dated view is not cached: the cache key has no date.
 	var stats traffic.WindowStats
 	if date.IsZero() {
-		stats, err = h.cache.Get(h.Path, query)
+		stats, err = cache.Get(h.Path, query)
 	} else {
-		stats, err = traffic.ScanWindow(h.Path, query)
+		err = cache.Locked(func() (err error) {
+			stats, err = traffic.ScanWindow(h.Path, query)
+			return err
+		})
 	}
 	if err != nil {
 		http.Error(w, "Log gagal dibaca: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+
+	counts, labels := make([]int, len(stats.Buckets)), make([]string, len(stats.Buckets))
+	for i, b := range stats.Buckets {
+		counts[i], labels[i] = b.Requests, b.Start.Format("15:04")
+	}
+	from, since := coverage(stats, query.Step)
 
 	renderTemplate(w, h.Templates, "logs.html", struct {
 		Chrome
@@ -95,6 +113,8 @@ func (h *LogHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Tiles        logTileValues
 		Chart        requestChart
 		Heading, Per string
+		Since        string // set when the log starts inside the window
+		Empty        bool   // the log holds no request at all
 	}{
 		Chrome:  chrome,
 		Lines:   lines,
@@ -102,7 +122,9 @@ func (h *LogHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Keyword: keyword,
 		Today:   now.Format("2006-01-02"),
 		Tiles:   logTiles(lines),
-		Chart:   buildRequestChart(stats.Buckets),
+		Chart:   chartFromSeries(counts, labels, "permintaan", from),
+		Since:   since,
+		Empty:   stats.DataFrom.IsZero(),
 		Heading: heading,
 		Per:     perLabel(query.Step),
 	})

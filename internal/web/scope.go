@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"haproxy-gui/internal/haproxylog"
@@ -65,12 +66,43 @@ func (c Chrome) SiteLink(site string) string {
 	if c.Scoped && c.Active == "logs" {
 		path = "/logs"
 	}
+	if path == "/logs" {
+		return c.kept(s.Link(path))
+	}
 	return s.Link(path)
+}
+
+// Keeping returns a copy of c whose domain and range links carry the request's
+// values of keys, so switching either does not lose a search.
+func (c Chrome) Keeping(r *http.Request, keys ...string) Chrome {
+	c.Keep = url.Values{}
+	for _, k := range keys {
+		if v := r.URL.Query().Get(k); v != "" {
+			c.Keep.Set(k, v)
+		}
+	}
+	return c
+}
+
+// kept adds the kept values to link.
+func (c Chrome) kept(link string) string {
+	if len(c.Keep) == 0 {
+		return link
+	}
+	path, query, _ := strings.Cut(link, "?")
+	v, err := url.ParseQuery(query)
+	if err != nil {
+		return link
+	}
+	for k := range c.Keep {
+		v.Set(k, c.Keep.Get(k))
+	}
+	return path + "?" + v.Encode()
 }
 
 // RangeLink is the current scoped page with another time range.
 func (c Chrome) RangeLink(r string) string {
 	s := c.Scope
 	s.Range = r
-	return s.Link("/" + c.Active)
+	return c.kept(s.Link("/" + c.Active))
 }

@@ -6,6 +6,8 @@
 
 {{if .LogErr}}
 <p class="panel notice-bad" role="alert">Log belum bisa dibaca, jadi tidak ada angka yang ditampilkan.</p>
+{{else if .Empty}}
+<p class="panel notice-warn">Log belum berisi permintaan.</p>
 {{else}}
 {{if .Since}}<p class="panel notice-warn">Data tersedia sejak {{.Since}}.</p>{{end}}
 <div class="kpi-grid mb-16">

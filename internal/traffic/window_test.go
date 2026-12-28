@@ -96,3 +96,11 @@ func TestWindowCache(t *testing.T) {
 		t.Fatalf("after TTL: %d", again.Summary.TotalRequests)
 	}
 }
+
+func TestScanWindow_LatencyIgnoresRequestsWithoutResponse(t *testing.T) {
+	denied := strings.Replace(logLine(winNow.Add(-time.Minute), "a.id", "/", 403), "0/0/0/5/6", "-1/-1/-1/-1/1", 1)
+	st, err := ScanWindow(writeLog(t, logLine(winNow.Add(-time.Minute), "a.id", "/", 200), denied, denied), hourQuery(""))
+	if err != nil || st.Summary.AvgLatencyMs != 5 {
+		t.Fatalf("avg = %v, %v", st.Summary.AvgLatencyMs, err)
+	}
+}
