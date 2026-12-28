@@ -415,6 +415,20 @@ type applyFailure struct {
 // refusal (invalid config, failed apply with roll-back) comes back as a
 // result with ok=false; an inability to run it comes back as a failure.
 func (s *PoolService) applyConfig(r *http.Request, action, target, line, updated string) (poolResult, bool, *applyFailure) {
+	// While layer logging is on, rules added or changed now get their mark.
+	// An edit is never refused because of the marks.
+	if content, err := s.Config.Active(); err == nil && haproxycfg.HasLayerMarks(content) {
+		if marked, err := haproxycfg.EnsureLayerMarks(updated, publicFrontends(updated)); err == nil {
+			updated = marked
+		} else {
+			line += " (layer logging not updated: " + err.Error() + ")"
+		}
+	}
+	return s.apply(r, action, target, line, updated)
+}
+
+// apply is applyConfig without the layer marks, for turning them on and off.
+func (s *PoolService) apply(r *http.Request, action, target, line, updated string) (poolResult, bool, *applyFailure) {
 	u, _ := auth.UserFromContext(r.Context())
 	record := func(detail string) error {
 		return s.Audit.Record(store.AuditEntry{

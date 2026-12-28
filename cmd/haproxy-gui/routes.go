@@ -340,6 +340,8 @@ func buildRoutes(d routeDeps) http.Handler {
 	if d.wafClient != nil {
 		wafActions.WAF = d.wafClient
 	}
+	mux.Handle("POST /api/layers/enable", chain(&web.LayersEnable{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("POST /api/layers/disable", chain(&web.LayersDisable{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/blocklist/enforce", chain(&web.BlocklistEnforce{PoolService: pools}, requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/blocklist/probe", chain(&web.ProbeRun{Prover: d.prover, Targets: blocklistTargets, Audit: d.store}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
 	mux.Handle("POST /api/blocklist/probe/install", chain(&web.ProbeInstall{PoolService: pools, After: func() { go proveAll(d.prover) }}, requireAuth, requireManageConfig, auth.RequireCSRF))
