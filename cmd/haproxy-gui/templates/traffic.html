@@ -29,14 +29,16 @@
 
 {{if .Approx}}<p class="hint">Daftar teratas adalah perkiraan karena nilainya terlalu banyak. Jumlah total tetap tepat.</p>{{end}}
 <div class="two-col">
+  {{if .User.Role.Can "view_security"}}
   <div class="panel">
     <h3>IP asal terbanyak</h3>
     {{if not .Summary.TopSources}}<p class="muted">Belum ada data</p>{{else}}
     <table>
       <tr><th>IP</th><th class="u-7851db">Permintaan</th></tr>
-      {{range .Summary.TopSources}}<tr><td>{{if $.User.Role.Can "view_security"}}<a href="/security/ip/{{.Name}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td><td class="u-7851db">{{.Count}}</td></tr>{{end}}
+      {{range .Summary.TopSources}}<tr><td><a href="/security/ip/{{.Name}}">{{.Name}}</a></td><td class="u-7851db">{{.Count}}</td></tr>{{end}}
     </table>{{end}}
   </div>
+  {{end}}
   <div class="panel">
     <h3>Path terbanyak</h3>
     {{if not .Summary.TopPaths}}<p class="muted">Belum ada data</p>{{else}}
