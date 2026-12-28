@@ -102,7 +102,7 @@ func (m *TrafficMap) build(s Scope, filter string) *mapView {
 	}
 	// The top lists are kept per hour, so the totals start on the hour too.
 	q := store.RollupQuery{From: now().Add(-s.Window).Truncate(time.Hour), Site: s.Site, Outcome: filter}
-	counts, err := m.Rollup.Counts(q)
+	total, err := m.Rollup.Total(q)
 	if err != nil {
 		v.Failed = true
 		return v
@@ -113,10 +113,7 @@ func (m *TrafficMap) build(s Scope, filter string) *mapView {
 		return v
 	}
 
-	total, located, top := 0, 0, 0
-	for _, c := range counts {
-		total += c.N
-	}
+	located, top := 0, 0
 	byCode := map[string]int{}
 	for _, c := range countries {
 		if c.Value == "" {

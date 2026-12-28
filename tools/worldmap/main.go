@@ -91,7 +91,16 @@ func convert(geojson []byte, tol float64) ([]byte, error) {
 	for code := range rings {
 		codes = append(codes, code)
 	}
+	// Largest first: holes are skipped, so an enclosed country (Lesotho) has
+	// to be drawn after the one around it.
+	biggestOf := func(code string) (a float64) {
+		for _, ring := range rings[code] {
+			a = math.Max(a, area(ring))
+		}
+		return a
+	}
 	sort.Strings(codes)
+	sort.SliceStable(codes, func(i, j int) bool { return biggestOf(codes[i]) > biggestOf(codes[j]) })
 
 	shapes := make([]shape, 0, len(codes))
 	for _, code := range codes {

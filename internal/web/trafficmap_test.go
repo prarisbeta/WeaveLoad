@@ -17,6 +17,7 @@ type mapRollup struct {
 func (m mapRollup) Counts(q store.RollupQuery) ([]store.RollupCount, error) {
 	return []store.RollupCount{{N: m.totals[q.Outcome]}}, m.err
 }
+func (m mapRollup) Total(q store.RollupQuery) (int, error) { return m.totals[q.Outcome], m.err }
 func (m mapRollup) Top(_ string, q store.RollupQuery, _ int) ([]store.TopValue, error) {
 	return m.countries[q.Outcome], m.err
 }

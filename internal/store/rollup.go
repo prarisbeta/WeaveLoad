@@ -231,6 +231,16 @@ func (s *Store) SaveRollup(b RollupBatch, st RollupState) error {
 	return tx.Commit()
 }
 
+// Total is the sum of the counts matching q, without loading the buckets.
+func (s *Store) Total(q RollupQuery) (int, error) {
+	cond, args := q.where("bucket", "site", "layer", "outcome")
+	var n int
+	if err := s.db.QueryRow(`SELECT coalesce(sum(n),0) FROM rollup_counts WHERE `+cond, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("rollup total: %w", err)
+	}
+	return n, nil
+}
+
 // Counts returns the 5-minute buckets matching q's time, site, layer and outcome.
 func (s *Store) Counts(q RollupQuery) ([]RollupCount, error) {
 	cond, args := q.where("bucket", "site", "layer", "outcome")

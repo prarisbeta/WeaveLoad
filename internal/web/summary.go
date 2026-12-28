@@ -18,6 +18,7 @@ import (
 // RollupReader is the part of *store.Store the Ringkasan and Serangan pages read.
 type RollupReader interface {
 	Counts(store.RollupQuery) ([]store.RollupCount, error)
+	Total(store.RollupQuery) (int, error)
 	Top(dim string, q store.RollupQuery, limit int) ([]store.TopValue, error)
 	Events(q store.RollupQuery, limit int) ([]store.RollupEvent, error)
 	RollupState() (store.RollupState, error)

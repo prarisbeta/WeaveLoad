@@ -36,7 +36,7 @@ func TestConvert(t *testing.T) {
 		feature("ID", "Asia", "Polygon", square),
 		feature("-99", "Asia", "Polygon", square),
 		feature("FJ", "Oceania", "MultiPolygon", `[`+square+`,[[[20,0],[30,0],[30,10],[20,0]]]]`))
-	if len(got) != 2 || got[0].Code != "FJ" || got[1].Code != "ID" {
+	if len(got) != 2 || got[0].Code != "FJ" || got[1].Code != "ID" /* FJ is larger */ {
 		t.Fatalf("codes = %+v", got)
 	}
 	if got[0].Continent != "Oceania" || len(got[0].Rings) != 2 {
@@ -69,5 +69,15 @@ func TestConvertDateline(t *testing.T) {
 				t.Errorf("ring crosses the map: %v", ring)
 			}
 		}
+	}
+}
+
+// An enclosed country must be drawn after the one around it, whatever its code.
+func TestConvertDrawsEnclavesOnTop(t *testing.T) {
+	got := run(t, 0.1,
+		feature("LS", "Africa", "Polygon", `[[[4,4],[6,4],[6,6],[4,6],[4,4]]]`),
+		feature("ZA", "Africa", "Polygon", square))
+	if got[0].Code != "ZA" || got[1].Code != "LS" {
+		t.Errorf("order = %s, %s; want ZA, LS", got[0].Code, got[1].Code)
 	}
 }
