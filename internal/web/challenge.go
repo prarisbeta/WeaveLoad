@@ -151,10 +151,26 @@ func (p *ChallengePage) choice(r *http.Request) (on, watch, exempt []byte, err e
 		if !strings.HasPrefix(line, "/") || len(strings.Fields(line)) != 1 {
 			return nil, nil, nil, fmt.Errorf("jalur %q harus diawali / dan tanpa spasi", line)
 		}
+		if line == "/" {
+			return nil, nil, nil, errors.New("jalur / mengecualikan semua halaman; matikan domainnya saja")
+		}
 		exempt = append(exempt, line+"\n"...)
 	}
 	if len(on) > 0 && r.PostForm.Get("confirm_check") != "1" {
 		return nil, nil, nil, errors.New("mode Cek menahan API dan webhook yang tidak dikecualikan; centang kotak konfirmasi")
+	}
+	routed, _, err := listed(p.HTTPSMap)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("map HTTPS tidak bisa dibaca: %w", err)
+	}
+	https := map[string]bool{}
+	for line := range routed {
+		https[strings.ToLower(strings.Fields(line)[0])] = true
+	}
+	for _, domain := range strings.Fields(string(on)) {
+		if !https[domain] {
+			return nil, nil, nil, fmt.Errorf("%s belum punya rute HTTPS, jadi mode Cek akan memutus situsnya; pakai Catat", domain)
+		}
 	}
 	return on, watch, exempt, nil
 }

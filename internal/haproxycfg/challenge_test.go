@@ -37,7 +37,7 @@ func TestSetChallengeBlock(t *testing.T) {
 		"str(challenge) if gui_ch_on !gui_ch_ok !gui_ch_free",
 		"str(challengelog) if gui_ch_watch !gui_ch_ok !gui_ch_free",
 		"acl gui_ch_free req.fhdr(user-agent) -i -m sub Googlebot bingbot",
-		"acl gui_ch_free path_beg -f " + ChallengeExemptFile,
+		"acl gui_ch_path path_beg -f " + ChallengeExemptFile,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q", want)
@@ -84,7 +84,7 @@ func TestChallengeAfterDenyBlocks(t *testing.T) {
 }
 
 func TestChallengeRedirectsHTTP(t *testing.T) {
-	want := "http-request redirect scheme https code 302 if gui_ch_on !gui_ch_free !{ ssl_fc }"
+	want := "http-request redirect scheme https code 302 if gui_ch_on !gui_ch_free !{ ssl_fc } !gui_ch_cf"
 	if !strings.Contains(mustChallenge(t, layerCfg, true, false), want) {
 		t.Error("no redirect")
 	}

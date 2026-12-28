@@ -29,6 +29,7 @@ body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 18vh auto; 
     var key = 'gui_pow_' + seed;
     var tries = Number(sessionStorage.getItem(key) || 0);
     if (tries >= 2 || !navigator.cookieEnabled) {
+      sessionStorage.removeItem(key);
       return fail('Browser menolak cookie atau jam berbeda. Izinkan cookie lalu muat ulang.');
     }
     var text = new TextEncoder();

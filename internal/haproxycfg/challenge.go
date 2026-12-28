@@ -29,14 +29,19 @@ func challengeLines(secret string, on, watch bool, searchUA []string) []string {
 		"acl gui_ch_cf src " + CloudflareCIDRs,
 		"http-request set-var(txn.gui_ch_ip) src if !gui_ch_cf",
 		"http-request set-var(txn.gui_ch_ip) req.hdr_ip(CF-Connecting-IP) if gui_ch_cf",
-		"http-request set-var(txn.gui_ch_host) req.hdr(host),lower,field(1,:)",
+		"http-request set-var(txn.gui_ch_host) req.hdr(host),lower,field(1,:),rtrim(.)",
 		"http-request set-var(txn.gui_ch_day) date(),div(86400)",
 		"http-request set-var(txn.gui_ch_seed) str(" + secret + "),concat(|,txn.gui_ch_ip),concat(|,txn.gui_ch_host),concat(|,txn.gui_ch_day),sha2(256),hex",
 		"http-request set-var(txn.gui_ch_n) req.cook(gui_pow)",
 		"http-request set-var(txn.gui_ch_proof) var(txn.gui_ch_seed),concat(.,txn.gui_ch_n),sha2(256),hex if { var(txn.gui_ch_n) -m found }",
 		"acl gui_ch_ok var(txn.gui_ch_proof) -m beg 0000",
-		"acl gui_ch_free path_beg /.well-known/acme-challenge/",
-		"acl gui_ch_free path_beg -f " + ChallengeExemptFile,
+		// path_beg reads the raw path, so "/api/../login" would pass as /api/
+		// while the backend serves /login. Dot segments are never exempt.
+		"acl gui_ch_path path_beg /.well-known/acme-challenge/",
+		"acl gui_ch_path path_beg -f " + ChallengeExemptFile,
+		"acl gui_ch_dots path,url_dec -m sub /..",
+		"http-request set-var(txn.gui_ch_skip) bool(true) if gui_ch_path !gui_ch_dots",
+		"acl gui_ch_free var(txn.gui_ch_skip) -m bool",
 		"acl gui_ch_free var(txn.gui_ch_ip) -m ip -f " + allowlistFile,
 	}
 	if len(searchUA) > 0 {
@@ -47,7 +52,10 @@ func challengeLines(secret string, on, watch bool, searchUA []string) []string {
 		out = append(out,
 			"acl gui_ch_on var(txn.gui_ch_host) -m str -i -f "+ChallengeOnFile,
 			// Browsers only offer the hash function over HTTPS.
-			"http-request redirect scheme https code 302 if gui_ch_on !gui_ch_free !{ ssl_fc }",
+			"http-request redirect scheme https code 302 if gui_ch_on !gui_ch_free !{ ssl_fc } !gui_ch_cf",
+			// Cloudflare may reach us over HTTP while the visitor is on HTTPS;
+			// redirecting then would loop forever.
+			"http-request redirect scheme https code 302 if gui_ch_on !gui_ch_free !{ ssl_fc } gui_ch_cf !{ req.hdr(X-Forwarded-Proto) -m str -i https }",
 			"http-request set-var(txn.gui_layer) str(challenge)"+unmet,
 			"http-request return status 403 content-type \"text/html; charset=utf-8\" hdr Cache-Control no-store lf-file "+ChallengePage+unmet)
 	}

@@ -29,7 +29,7 @@ func newChallengePage(t *testing.T) (*ChallengePage, *fakeConfigStore) {
 	dir := t.TempDir()
 	at := func(name string) string { return filepath.Join(dir, name) }
 	os.WriteFile(at("hosts_http.map"), []byte("# hosts\nWWW.a.test web\nb.test web\n"), 0o600)
-	os.WriteFile(at("hosts_https.map"), []byte("b.test web\n"), 0o600)
+	os.WriteFile(at("hosts_https.map"), []byte("b.test web\nwww.a.test web\n"), 0o600)
 	return &ChallengePage{
 		Service: &PoolService{Config: cfg, Audit: &fakeAudit{}}, Rollup: siteRollup{},
 		OnPath: at("on.lst"), LogPath: at("log.lst"), ExemptPath: at("exempt.lst"),

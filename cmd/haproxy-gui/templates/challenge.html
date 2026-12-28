@@ -28,7 +28,7 @@
     {{end}}
   </table>
   {{if .CanSave}}
-    <p><label for="exempt">Jalur yang tidak pernah dicek (API, webhook, callback), satu awalan per baris</label><br>
+    <p><label for="exempt">Jalur yang tidak pernah dicek (API, webhook, callback), satu awalan per baris (/api juga mencakup /apa-pun yang diawali /api)</label><br>
     <textarea id="exempt" name="exempt" rows="4" cols="40" placeholder="/api/">{{.Exempt}}</textarea></p>
     <p><label><input type="checkbox" name="confirm_check" value="1"> Saya paham: mode Cek menahan API dan webhook yang tidak didaftarkan di atas.</label></p>
     <button type="submit" class="primary">Terapkan</button>
