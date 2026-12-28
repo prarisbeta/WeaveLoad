@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"html/template"
 	"os"
 	"strings"
@@ -33,7 +34,7 @@ func TestNiceMax(t *testing.T) {
 func TestChartFromSeries_AxesPeakAndHover(t *testing.T) {
 	counts := []int{0, 100, 380, 20, 60}
 	labels := []string{"10:00", "10:01", "10:02", "10:03", "10:04"}
-	c := chartFromSeries(counts, labels, "permintaan")
+	c := chartFromSeries(counts, labels, "permintaan", 0)
 	if c.YMax != 500 || c.Avg != 112 || c.Last != 60 || c.PeakLabel != "10:02" {
 		t.Fatalf("chart = %+v", c)
 	}
@@ -52,7 +53,7 @@ func TestChartFromSeries_AxesPeakAndHover(t *testing.T) {
 }
 
 func TestChartFromSeries_NoLabelsNoTimeTicks(t *testing.T) {
-	c := chartFromSeries([]int{1, 2, 3}, nil, "kejadian")
+	c := chartFromSeries([]int{1, 2, 3}, nil, "kejadian", 0)
 	if len(c.XTicks) != 0 || c.PeakLabel != "" || c.Cols[1].Tip != "2 kejadian" {
 		t.Fatalf("chart = %+v", c)
 	}
@@ -67,7 +68,7 @@ func TestLineChartTemplate_RendersAxesAndHover(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := chartFromSeries([]int{0, 100, 380, 20, 60}, []string{"10:00", "10:01", "10:02", "10:03", "10:04"}, "permintaan")
+	c := chartFromSeries([]int{0, 100, 380, 20, 60}, []string{"10:00", "10:01", "10:02", "10:03", "10:04"}, "permintaan", 0)
 	var sb strings.Builder
 	if err := tpl.ExecuteTemplate(&sb, "line_chart", chartView(c, "Permintaan per menit", "Permintaan")); err != nil {
 		t.Fatal(err)
@@ -80,5 +81,14 @@ func TestLineChartTemplate_RendersAxesAndHover(t *testing.T) {
 	}
 	if strings.Contains(out, `style="`) {
 		t.Error("chart must not use inline styles")
+	}
+}
+
+func TestChartFromSeries_From(t *testing.T) {
+	counts := make([]int, 60)
+	counts[45] = 7
+	c := chartFromSeries(counts, nil, "x", 30)
+	if c.FirstX <= 0 || !strings.HasPrefix(c.Points, fmt.Sprintf("%d,", c.FirstX)) || len(c.Cols) != 30 {
+		t.Fatalf("FirstX=%d cols=%d points=%.20s", c.FirstX, len(c.Cols), c.Points)
 	}
 }

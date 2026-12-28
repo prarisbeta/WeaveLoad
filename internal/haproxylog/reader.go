@@ -270,3 +270,18 @@ func TailRecent(path string, n int) ([]Line, error) {
 	}
 	return out, nil
 }
+
+// Scan calls fn for every line of path, oldest first, without keeping them.
+func Scan(path string, fn func(Line)) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 64*1024), 1<<20)
+	for sc.Scan() {
+		fn(parseLine(sc.Text()))
+	}
+	return sc.Err()
+}

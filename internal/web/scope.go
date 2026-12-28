@@ -67,3 +67,10 @@ func (c Chrome) SiteLink(site string) string {
 	}
 	return s.Link(path)
 }
+
+// RangeLink is the current scoped page with another time range.
+func (c Chrome) RangeLink(r string) string {
+	s := c.Scope
+	s.Range = r
+	return s.Link("/" + c.Active)
+}

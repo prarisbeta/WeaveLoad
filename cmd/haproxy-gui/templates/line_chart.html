@@ -3,7 +3,7 @@
   <svg class="lc-yaxis" aria-hidden="true">{{range .Chart.YTicks}}<text x="100%" y="{{printf "%.2f%%" .Top}}" text-anchor="end" dominant-baseline="middle">{{.Label}}</text>{{end}}</svg>
   <svg class="lc-plot" role="img" aria-label="{{.Label}}">
     {{range .Chart.YTicks}}<line class="lc-grid" x1="0" x2="100%" y1="{{printf "%.2f%%" .Top}}" y2="{{printf "%.2f%%" .Top}}"/>{{end}}
-    <svg x="0" y="0" width="100%" height="100%" viewBox="0 0 600 80" preserveAspectRatio="none"><polygon class="lc-area" points="{{.Chart.Points}} 600,80 0,80"/><polyline class="lc-line" points="{{.Chart.Points}}"/></svg>
+    <svg x="0" y="0" width="100%" height="100%" viewBox="0 0 600 80" preserveAspectRatio="none"><polygon class="lc-area" points="{{.Chart.Points}} 600,80 {{.Chart.FirstX}},80"/><polyline class="lc-line" points="{{.Chart.Points}}"/></svg>
     <circle class="lc-peak" cx="{{printf "%.2f%%" .Chart.PeakLeft}}" cy="{{printf "%.2f%%" .Chart.PeakTop}}" r="4.5"/>
     <circle class="lc-now" cx="{{printf "%.2f%%" .Chart.LastLeft}}" cy="{{printf "%.2f%%" .Chart.LastTop}}" r="4"/>
     {{range .Chart.Cols}}<rect class="lc-hit" x="{{printf "%.2f%%" .Left}}" y="0" width="{{printf "%.2f%%" .Width}}" height="100%" transform="translate(-4 0)"><title>{{.Tip}}</title></rect>{{end}}
@@ -12,7 +12,7 @@
   <svg class="lc-xaxis" aria-hidden="true">{{range .Chart.XTicks}}<text x="{{printf "%.2f%%" .Left}}" y="12" text-anchor="middle">{{.Label}}</text>{{end}}</svg>
 </div>
 <ul class="lc-legend">
-  <li><span class="lc-key lc-key-line" aria-hidden="true"></span>{{.Unit}} per menit</li>
+  <li><span class="lc-key lc-key-line" aria-hidden="true"></span>{{.Unit}} {{.Per}}</li>
   <li><span class="lc-key lc-key-peak" aria-hidden="true"></span>Puncak <strong>{{.Chart.Max}}</strong>{{if .Chart.PeakLabel}} pukul {{.Chart.PeakLabel}}{{end}}</li>
   <li><span class="lc-key lc-key-now" aria-hidden="true"></span>Sekarang <strong>{{.Chart.Last}}</strong></li>
   <li>Rata-rata <strong>{{.Chart.Avg}}</strong></li>

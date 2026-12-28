@@ -134,11 +134,18 @@
     <header class="app-header">
       <button type="button" id="sidebar-toggle" class="icon-btn sidebar-toggle" aria-label="{{t .Language "shell_collapse"}}" title="{{t .Language "shell_collapse"}}">&#9776;</button>
       <div class="crumbs">{{if .Scope.Site}}{{.Scope.Site}}{{else}}{{t .Language "nav_all_domains"}}{{end}}{{range .Crumbs}} <span aria-hidden="true">/</span> {{t $.Language .}}{{end}}</div>
+      {{if .Scoped}}
+      <nav class="seg" aria-label="Rentang waktu">
+        <a href="{{.RangeLink "1h"}}"{{if eq .Scope.Range "1h"}} aria-current="true"{{end}}>1 jam</a>
+        <a href="{{.RangeLink "24h"}}"{{if eq .Scope.Range "24h"}} aria-current="true"{{end}}>24 jam</a>
+      </nav>
+      {{end}}
       {{if .Header.Known}}<span class="status-badge {{if .Header.Connected}}ok{{else}}bad{{end}}">{{if .Header.Connected}}{{t .Language "hdr_connected"}}{{else}}{{t .Language "hdr_disconnected"}}{{end}}</span>{{end}}
       <button type="button" id="theme-toggle-btn" class="icon-btn" onclick="toggleGatewayTheme()" aria-label="{{t .Language "theme_toggle"}}" title="{{t .Language "theme_toggle"}}">&#127763;</button>
       {{if .Header.ShowBell}}<a class="bell" href="/secops" aria-label="{{t .Language "hdr_bell"}}">&#128276;{{if .Header.Attention}}<span class="bell-count">{{.Header.Attention}}</span>{{end}}</a>{{end}}
     </header>
     <main id="main-content">
+      {{if .Scope.Unknown}}<p class="panel notice-warn">Domain tidak dikenal, menampilkan semua domain.</p>{{end}}
 {{end}}
 
 {{define "chrome_footer"}}

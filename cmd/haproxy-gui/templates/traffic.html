@@ -2,85 +2,61 @@
 
 {{define "traffic_content"}}
 <h1>{{t .Language "nav_traffic"}}</h1>
-<p class="hint">Analisis tren lalu lintas data, grafik performa, dan statistik sumber utama.</p>
+<p class="hint">Permintaan, galat, dan sumber utama untuk domain dan rentang waktu yang dipilih.</p>
 
-<div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 20px;">
-  <div class="kpi-card">
-    <span class="label">Total Permintaan (Sampel Log)</span>
-    <span class="value">{{.Summary.TotalRequests}}</span>
-  </div>
-  <div class="kpi-card">
-    <span class="label">Total Kesalahan 5xx</span>
-    <span class="value" style="color: {{if gt .Summary.Total5xx 0}}var(--bad){{else}}var(--ink){{end}}">{{.Summary.Total5xx}}</span>
-  </div>
-  <div class="kpi-card">
-    <span class="label">Rata-rata Latensi</span>
-    <span class="value">{{printf "%.2f" .Summary.AvgLatencyMs}} ms</span>
-  </div>
+{{if .LogErr}}
+<p class="panel notice-bad" role="alert">Log belum bisa dibaca, jadi tidak ada angka yang ditampilkan.</p>
+{{else}}
+{{if .Since}}<p class="panel notice-warn">Data tersedia sejak {{.Since}}.</p>{{end}}
+<div class="kpi-grid mb-16">
+  <div class="kpi-card"><span class="label">Total permintaan</span><span class="value">{{.Summary.TotalRequests}}</span></div>
+  <div class="kpi-card"><span class="label">Galat 5xx</span><span class="value{{if .Summary.Total5xx}} u-a22b6a{{end}}">{{.Summary.Total5xx}}</span></div>
+  <div class="kpi-card"><span class="label">Rata-rata latensi</span><span class="value">{{printf "%.2f" .Summary.AvgLatencyMs}} ms</span></div>
 </div>
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 24px;">
-  <div>{{.ChartReqSVG}}</div>
-  <div>{{.ChartErrSVG}}</div>
+<div class="panel">
+  <h3>Permintaan</h3>
+  {{if .Requests.Points}}{{template "line_chart" (chartView .Requests "Permintaan" "Permintaan" .Per)}}{{else}}<p class="muted">Belum ada permintaan pada rentang ini</p>{{end}}
+</div>
+<div class="panel">
+  <h3>Galat 5xx</h3>
+  {{if .Errors.Points}}{{template "line_chart" (chartView .Errors "Galat 5xx" "Galat" .Per)}}{{else}}<p class="muted">Tidak ada galat 5xx pada rentang ini</p>{{end}}
 </div>
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
+{{if .Approx}}<p class="hint">Daftar teratas adalah perkiraan karena nilainya terlalu banyak. Jumlah total tetap tepat.</p>{{end}}
+<div class="two-col">
   <div class="panel">
-    <h3>IP Asal Terbanyak</h3>
-    {{if not .Summary.TopSources}}
-    <p class="muted">Belum ada data</p>
-    {{else}}
+    <h3>IP asal terbanyak</h3>
+    {{if not .Summary.TopSources}}<p class="muted">Belum ada data</p>{{else}}
     <table>
-      <tr><th>IP</th><th style="text-align:right">Permintaan</th></tr>
-      {{range .Summary.TopSources}}
-      <tr><td><a href="/security/ip/{{.Name}}">{{.Name}}</a></td><td style="text-align:right">{{.Count}}</td></tr>
-      {{end}}
-    </table>
-    {{end}}
+      <tr><th>IP</th><th class="u-7851db">Permintaan</th></tr>
+      {{range .Summary.TopSources}}<tr><td>{{if $.User.Role.Can "view_security"}}<a href="/security/ip/{{.Name}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</td><td class="u-7851db">{{.Count}}</td></tr>{{end}}
+    </table>{{end}}
   </div>
-
   <div class="panel">
-    <h3>Path / URL Terbanyak</h3>
-    {{if not .Summary.TopPaths}}
-    <p class="muted">Belum ada data</p>
-    {{else}}
+    <h3>Path terbanyak</h3>
+    {{if not .Summary.TopPaths}}<p class="muted">Belum ada data</p>{{else}}
     <table>
-      <tr><th>Path</th><th style="text-align:right">Permintaan</th></tr>
-      {{range .Summary.TopPaths}}
-      <tr><td style="font-family:monospace; font-size:12px;">{{.Name}}</td><td style="text-align:right">{{.Count}}</td></tr>
-      {{end}}
-    </table>
-    {{end}}
+      <tr><th>Path</th><th class="u-7851db">Permintaan</th></tr>
+      {{range .Summary.TopPaths}}<tr><td class="log-line">{{.Name}}</td><td class="u-7851db">{{.Count}}</td></tr>{{end}}
+    </table>{{end}}
   </div>
-</div>
-
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-top: 16px;">
   <div class="panel">
-    <h3>Host Domain Terbanyak</h3>
-    {{if not .Summary.TopHosts}}
-    <p class="muted">Belum ada data</p>
-    {{else}}
+    <h3>Domain terbanyak</h3>
+    {{if not .Summary.TopHosts}}<p class="muted">Belum ada data</p>{{else}}
     <table>
-      <tr><th>Host</th><th style="text-align:right">Permintaan</th></tr>
-      {{range .Summary.TopHosts}}
-      <tr><td>{{.Name}}</td><td style="text-align:right">{{.Count}}</td></tr>
-      {{end}}
-    </table>
-    {{end}}
+      <tr><th>Host</th><th class="u-7851db">Permintaan</th></tr>
+      {{range .Summary.TopHosts}}<tr><td>{{.Name}}</td><td class="u-7851db">{{.Count}}</td></tr>{{end}}
+    </table>{{end}}
   </div>
-
   <div class="panel">
-    <h3>Backend Lambat</h3>
-    {{if not .Summary.SlowerBackends}}
-    <p class="muted">Belum ada data</p>
-    {{else}}
+    <h3>Backend lambat</h3>
+    {{if not .Summary.SlowerBackends}}<p class="muted">Belum ada data</p>{{else}}
     <table>
-      <tr><th>Backend</th><th style="text-align:right">Rata-rata Latensi</th><th style="text-align:right">Permintaan</th></tr>
-      {{range .Summary.SlowerBackends}}
-      <tr><td><a href="/pools/{{.Name}}">{{.Name}}</a></td><td style="text-align:right">{{printf "%.1f" .AvgMs}} ms</td><td style="text-align:right">{{.Requests}}</td></tr>
-      {{end}}
-    </table>
-    {{end}}
+      <tr><th>Backend</th><th class="u-7851db">Rata-rata latensi</th><th class="u-7851db">Permintaan</th></tr>
+      {{range .Summary.SlowerBackends}}<tr><td><a href="/pools/{{.Name}}">{{.Name}}</a></td><td class="u-7851db">{{printf "%.1f" .AvgMs}} ms</td><td class="u-7851db">{{.Requests}}</td></tr>{{end}}
+    </table>{{end}}
   </div>
 </div>
+{{end}}
 {{end}}
