@@ -125,3 +125,16 @@ func TestStatic_AppCSSServed(t *testing.T) {
 		t.Fatalf("GET /static/app.css = %d %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
 }
+
+func TestStatic_FontServed(t *testing.T) {
+	rec := httptest.NewRecorder()
+	http.StripPrefix("/static/", http.FileServerFS(staticFiles())).
+		ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/plus-jakarta-sans.woff2", nil))
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "font/woff2" {
+		t.Fatalf("font = %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	css, err := os.ReadFile("static/app.css")
+	if err != nil || !strings.Contains(string(css), "font-display: swap") {
+		t.Fatalf("app.css lacks font-display: swap (%v)", err)
+	}
+}

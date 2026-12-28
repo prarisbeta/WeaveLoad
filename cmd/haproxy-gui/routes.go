@@ -49,6 +49,7 @@ func init() {
 	// X-Content-Type-Options: nosniff policy.
 	mime.AddExtensionType(".js", "text/javascript; charset=utf-8")
 	mime.AddExtensionType(".css", "text/css; charset=utf-8")
+	mime.AddExtensionType(".woff2", "font/woff2")
 
 	css, err := staticFS.ReadFile("static/app.css")
 	if err != nil {
