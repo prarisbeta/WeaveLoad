@@ -15,6 +15,7 @@ var inlineStyleBaseline = map[string]int{
 	"acl.html":                 31,
 	"ask.html":                 0,
 	"audit.html":               3,
+	"bots.html":                0,
 	"blocked.html":             4,
 	"config.html":              26,
 	"dashboard.html":           9,

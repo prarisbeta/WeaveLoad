@@ -226,6 +226,9 @@ func buildRoutes(d routeDeps) http.Handler {
 	}
 	mux.Handle("GET /security/geo", chain(http.HandlerFunc(geoBlock.Page), requireAuth, requireViewSecurity))
 	mux.Handle("POST /api/geo", chain(http.HandlerFunc(geoBlock.Save), requireAuth, requireManageConfig, auth.RequireCSRF))
+	bots := &web.CrawlerPage{Service: pools, Rollup: d.store, Templates: d.templates, DenyPath: haproxycfg.CrawlerDenyFile, LogPath: haproxycfg.CrawlerLogFile}
+	mux.Handle("GET /security/bots", chain(http.HandlerFunc(bots.Page), requireAuth, requireViewSecurity))
+	mux.Handle("POST /api/bots", chain(http.HandlerFunc(bots.Save), requireAuth, requireManageConfig, auth.RequireCSRF))
 
 	attacks := &web.AttacksHandler{Rollup: d.store, Store: d.store, Templates: d.templates}
 	if d.policy != nil {

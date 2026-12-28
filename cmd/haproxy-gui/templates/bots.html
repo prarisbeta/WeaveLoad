@@ -1,0 +1,34 @@
+{{define "bots.html"}}{{template "chrome_header" .}}{{template "bots_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "bots_content"}}
+<h1>{{t .Language "nav_bots"}}</h1>
+{{if .Notice}}<p class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="status">{{.Notice}}</p>{{end}}
+{{if .Drift}}<p class="panel notice-warn">Aturan bot tidak ada di konfigurasi HAProxy (mungkin dipulihkan atau disunting). Tabel menunjukkan yang berjalan sekarang.</p>{{end}}
+{{if .Failed}}<p class="panel notice-bad" role="alert">Rekap tidak bisa dibaca, jadi angka permintaan tidak ditampilkan.</p>{{end}}
+{{if .NoCapture}}<p class="panel notice-warn">Angka per bot belum tersedia: HAProxy belum mencatat User-Agent (baris <code>capture request header User-Agent</code> di frontend). Izinkan, catat, dan tolak tetap berfungsi.</p>{{end}}
+{{if .MarksOff}}<p class="panel notice-warn">Pencatatan lapisan mati, jadi bot yang ditolak atau dicatat tidak terhitung per lapisan. <a href="/">Aktifkan di Ringkasan</a>.</p>{{end}}
+
+<div class="panel">
+  {{if .CanSave}}<form method="post" action="/api/bots" data-confirm="Terapkan pilihan bot? HAProxy dimuat ulang.">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="return" value="/security/bots">{{end}}
+  <table>
+    <tr><th>Bot</th>{{if not (or .NoCapture .Failed)}}<th class="u-7851db">24 jam</th><th class="u-7851db">7 hari</th>{{end}}<th>Tindakan</th></tr>
+    {{range .Rows}}
+    <tr>
+      <td>{{.Name}}{{if .Search}} <span class="muted">(mesin pencari)</span>{{end}}<br><code>{{.Token}}</code></td>
+      {{if not (or $.NoCapture $.Failed)}}<td class="u-7851db">{{.Day}}</td><td class="u-7851db">{{.Week}}</td>{{end}}
+      <td>{{if $.CanSave}}<select name="bot:{{.Name}}" aria-label="Tindakan untuk {{.Name}}">
+        <option value="allow"{{if eq .Action "allow"}} selected{{end}}>Izinkan</option>
+        <option value="log"{{if eq .Action "log"}} selected{{end}}>Catat</option>
+        <option value="deny"{{if eq .Action "deny"}} selected{{end}}>Tolak (403)</option>
+      </select>{{else if eq .Action "deny"}}Tolak{{else if eq .Action "log"}}Catat{{else}}Izinkan{{end}}</td>
+    </tr>
+    {{end}}
+  </table>
+  {{if .CanSave}}
+    <p><label><input type="checkbox" name="confirm_search" value="1"> Saya paham: menolak Googlebot atau Bingbot bisa menghilangkan situs dari hasil pencarian.</label></p>
+    <button type="submit" class="primary">Terapkan</button>
+  </form>{{end}}
+  <p class="hint">User-Agent mudah dipalsukan: aturan ini hanya menahan bot yang mengaku jujur. Bot palsu tetap diusulkan untuk diblokir lewat Pusat Keamanan.</p>
+</div>
+{{end}}
