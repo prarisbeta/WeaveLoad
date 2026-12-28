@@ -95,7 +95,7 @@ func EnsureLayerMarks(content string, frontends []string) (string, error) {
 			block = "bot"
 		case strings.Contains(l, WAFBegin):
 			block = "waf"
-		case strings.Contains(l, BlocklistEnd), strings.Contains(l, GeoEnd), strings.Contains(l, TrapEnd), strings.Contains(l, WAFEnd), strings.Contains(l, CrawlerEnd):
+		case strings.Contains(l, BlocklistEnd), strings.Contains(l, GeoEnd), strings.Contains(l, TrapEnd), strings.Contains(l, WAFEnd), strings.Contains(l, CrawlerEnd), strings.Contains(l, ChallengeEnd):
 			block = ""
 		}
 		if n := rateLimitSpan(text); n > 0 {
