@@ -38,6 +38,7 @@ import (
 	"haproxy-gui/internal/ratelimitqueue"
 	"haproxy-gui/internal/redisping"
 	"haproxy-gui/internal/retention"
+	"haproxy-gui/internal/rollup"
 	"haproxy-gui/internal/runtime"
 	"haproxy-gui/internal/security"
 	"haproxy-gui/internal/security/cluster"
@@ -431,6 +432,11 @@ func run() error {
 		go intel.Run(intelCtx, 6*time.Hour)
 	}
 	geo := startGeoIP(intelCtx)
+	collector := &rollup.Collector{LogPath: cfg.LogPath, Store: s, Frontends: web.BlocklistFrontends}
+	if geo != nil { // a nil *Locator in the interface would not compare equal to nil
+		collector.Geo = geo
+	}
+	go collector.Run(intelCtx)
 	defer geo.Close()
 
 	wafConfig := wafSetup(gate.Allows("waf"))

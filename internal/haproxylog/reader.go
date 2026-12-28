@@ -50,6 +50,7 @@ type Line struct {
 	// or ClientIP. See haproxycfg.EnsureLayerMarks.
 	Layer   string
 	Visitor string
+	Marked  bool // the line was written while layer logging was on
 }
 
 // Filter narrows Read's results. A zero Date means no date filtering; an
@@ -140,6 +141,7 @@ func parseLine(raw string) Line {
 		h := splitHeaders(m[13])
 		l.Host, l.UserAgent, l.AcceptLanguage, l.HeaderHash = h[0], h[1], h[2], h[3]
 		l.Visitor = l.ClientIP
+		l.Marked = m[14] != ""
 		if m[14] != "-" {
 			l.Layer = m[14]
 		}
@@ -334,3 +336,6 @@ func Scan(path string, since time.Time, fn func(Line)) error {
 	}
 	return sc.Err()
 }
+
+// Parse parses one log line.
+func Parse(raw string) Line { return parseLine(raw) }

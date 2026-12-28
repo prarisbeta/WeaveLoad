@@ -227,6 +227,28 @@ CREATE TABLE IF NOT EXISTS block_proofs (
 	proven_since TEXT,
 	checked_at   TEXT NOT NULL
 );
+
+-- Rollup of the access log: bucket, hour and last are unix seconds.
+CREATE TABLE IF NOT EXISTS rollup_counts (
+	bucket INTEGER NOT NULL, site TEXT NOT NULL, layer TEXT NOT NULL,
+	outcome TEXT NOT NULL, n INTEGER NOT NULL,
+	PRIMARY KEY (bucket, site, layer, outcome)
+);
+CREATE TABLE IF NOT EXISTS rollup_top (
+	hour INTEGER NOT NULL, site TEXT NOT NULL, dim TEXT NOT NULL, value TEXT NOT NULL,
+	outcome TEXT NOT NULL, layer TEXT NOT NULL, n INTEGER NOT NULL,
+	PRIMARY KEY (hour, site, dim, value, outcome, layer)
+);
+CREATE TABLE IF NOT EXISTS rollup_events (
+	bucket INTEGER NOT NULL, site TEXT NOT NULL, ip TEXT NOT NULL, layer TEXT NOT NULL,
+	path TEXT NOT NULL, outcome TEXT NOT NULL, country TEXT NOT NULL, network TEXT NOT NULL,
+	n INTEGER NOT NULL, last INTEGER NOT NULL,
+	PRIMARY KEY (bucket, site, ip, layer, path, outcome)
+);
+CREATE TABLE IF NOT EXISTS rollup_state (
+	id INTEGER PRIMARY KEY CHECK (id = 1),
+	file_id TEXT NOT NULL, read_offset INTEGER NOT NULL, marks_since INTEGER NOT NULL
+);
 `
 
 func (s *Store) migrate() error {

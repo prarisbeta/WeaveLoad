@@ -19,6 +19,7 @@ type Store interface {
 	PruneAlerts(olderThan time.Time) (int64, error)
 	PrunePolicyActions(olderThan time.Time) (int64, error)
 	PruneIPIntel(olderThan time.Time) (int64, error)
+	PruneRollups(olderThan time.Time) (int64, error)
 }
 
 // Backups prunes config backups, keeping the newest N.
@@ -36,6 +37,7 @@ type Policy struct {
 	Alerts         time.Duration
 	PolicyActions  time.Duration
 	IPIntel        time.Duration
+	Rollups        time.Duration
 	KeepBackups    int
 }
 
@@ -49,6 +51,7 @@ func DefaultPolicy() Policy {
 		Alerts:         90 * day,
 		PolicyActions:  90 * day,
 		IPIntel:        30 * day,
+		Rollups:        7 * day,
 		KeepBackups:    50,
 	}
 }
@@ -112,6 +115,10 @@ func (s *Sweeper) Sweep() Result {
 	if p.IPIntel > 0 {
 		n, err = s.Store.PruneIPIntel(t.Add(-p.IPIntel))
 		record("ip_intel", n, err)
+	}
+	if p.Rollups > 0 {
+		n, err = s.Store.PruneRollups(t.Add(-p.Rollups))
+		record("rollups", n, err)
 	}
 	if s.Backups != nil && p.KeepBackups > 0 {
 		b, err := s.Backups.PruneBackups(p.KeepBackups)
