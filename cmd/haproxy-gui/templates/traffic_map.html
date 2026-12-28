@@ -1,0 +1,44 @@
+{{define "traffic_map"}}
+<section class="panel" aria-labelledby="origin-title">
+  <h3 id="origin-title">Asal permintaan</h3>
+  {{if .GeoOff}}
+  <p class="muted">Peta butuh basis data lokasi IP. Setel <code>KONSOLGW_GEOIP=dbip</code> lalu jalankan ulang layanan.</p>
+  {{else}}
+  <nav class="seg" aria-label="Saringan peta">
+    {{range .Links}}<a href="{{.URL}}"{{if .On}} aria-current="true"{{end}}>{{.Name}}</a>{{end}}
+  </nav>
+  {{if .TwoHours}}<p class="hint">Rentang 1 jam mencakup jam berjalan dan sebelumnya.</p>{{end}}
+  {{if .MarksOff}}<p class="hint">Pencatatan lapisan mati, jadi pengunjung lewat Cloudflare terhitung di lokasi Cloudflare.</p>{{end}}
+  {{if .Failed}}
+  <p class="notice-bad" role="alert">Rekap tidak bisa dibaca, jadi peta tidak ditampilkan.</p>
+  {{else if .Empty}}
+  <p class="muted">Belum ada permintaan berlokasi pada rentang ini.{{if .Unlocated}} Tanpa lokasi: {{.Unlocated}}.{{end}}</p>
+  {{else}}
+  <div id="origin-map">
+    <svg class="world" viewBox="0 0 360 180" role="group" aria-label="Peta asal permintaan per negara">
+      {{range .Shapes}}<path class="heat-{{.Level}}" data-code="{{.Code}}" d="{{.Path}}"{{if .N}} tabindex="0"><title>{{.Name}}: {{.N}}</title></path>{{else}}></path>{{end}}{{end}}
+    </svg>
+  </div>
+  <ul class="heat-legend" aria-label="Skala warna">
+    {{range .Legend}}<li><svg width="12" height="12" aria-hidden="true"><rect class="heat-{{.Level}}" width="12" height="12"></rect></svg>mulai {{.From}}</li>{{end}}
+  </ul>
+  <div class="two-col two-col-wide">
+    <div class="table-scroll">
+      <table>
+        <tr><th>Negara</th><th class="u-7851db">Permintaan</th><th class="u-7851db">%</th></tr>
+        {{range .Rows}}<tr data-code="{{.Code}}"><td>{{.Name}}</td><td class="u-7851db">{{.N}}</td><td class="u-7851db">{{printf "%.1f" .Pct}}</td></tr>{{end}}
+      </table>
+    </div>
+    <div>
+      <table>
+        <tr><th>Benua</th><th class="u-7851db">Permintaan</th></tr>
+        {{range .Continents}}<tr><td>{{.Value}}</td><td class="u-7851db">{{.N}}</td></tr>{{end}}
+      </table>
+      <p class="hint">Tanpa lokasi: {{.Unlocated}}</p>
+    </div>
+  </div>
+  {{end}}
+  <p class="hint">IP Geolocation by <a href="https://db-ip.com" rel="noopener noreferrer">DB-IP</a></p>
+  {{end}}
+</section>
+{{end}}

@@ -4,7 +4,9 @@
 <h1>{{t .Language "nav_traffic"}}</h1>
 <p class="hint">Permintaan, galat, dan sumber utama untuk domain dan rentang waktu yang dipilih.</p>
 
-{{if .LogErr}}
+{{if .LongRange}}
+<p class="panel notice-warn">Grafik dari log hanya sampai 24 jam. Rentang 7 hari hanya menampilkan asal permintaan.</p>
+{{else if .LogErr}}
 <p class="panel notice-bad" role="alert">Log belum bisa dibaca, jadi tidak ada angka yang ditampilkan.</p>
 {{else if .Empty}}
 <p class="panel notice-warn">Log belum berisi permintaan.</p>
@@ -61,4 +63,5 @@
   </div>
 </div>
 {{end}}
+{{if .Origin}}{{template "traffic_map" .Origin}}{{end}}
 {{end}}

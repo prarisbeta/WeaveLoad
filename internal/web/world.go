@@ -6,12 +6,12 @@ import (
 	"strings"
 )
 
-// worldShape is one country outline, ready to draw on an SVG with
+// WorldShape is one country outline, ready to draw on an SVG with
 // viewBox="0 0 360 180".
-type worldShape struct{ Code, Continent, Path string }
+type WorldShape struct{ Code, Continent, Path string }
 
-// loadWorld reads static/world.json (written by tools/worldmap).
-func loadWorld(raw []byte) ([]worldShape, error) {
+// LoadWorld reads static/world.json (written by tools/worldmap).
+func LoadWorld(raw []byte) ([]WorldShape, error) {
 	var in []struct {
 		Code      string      `json:"c"`
 		Continent string      `json:"k"`
@@ -21,7 +21,7 @@ func loadWorld(raw []byte) ([]worldShape, error) {
 		return nil, err
 	}
 	num := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 32) }
-	out := make([]worldShape, len(in))
+	out := make([]WorldShape, len(in))
 	for i, s := range in {
 		var b strings.Builder
 		for _, ring := range s.Rings {
@@ -34,7 +34,7 @@ func loadWorld(raw []byte) ([]worldShape, error) {
 			}
 			b.WriteString("Z")
 		}
-		out[i] = worldShape{Code: s.Code, Continent: s.Continent, Path: b.String()}
+		out[i] = WorldShape{Code: s.Code, Continent: s.Continent, Path: b.String()}
 	}
 	return out, nil
 }

@@ -6,7 +6,7 @@ import (
 )
 
 func TestLoadWorldPath(t *testing.T) {
-	got, err := loadWorld([]byte(`[{"c":"ID","k":"Asia","p":[[0,0,10,0,10,10]]}]`))
+	got, err := LoadWorld([]byte(`[{"c":"ID","k":"Asia","p":[[0,0,10,0,10,10]]}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func TestWorldFile(t *testing.T) {
 	if len(raw) > 300*1024 {
 		t.Errorf("world.json is %d bytes, limit 300 KB", len(raw))
 	}
-	shapes, err := loadWorld(raw)
+	shapes, err := LoadWorld(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

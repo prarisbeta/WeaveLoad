@@ -39,6 +39,7 @@ var inlineStyleBaseline = map[string]int{
 	"security_ip.html":         9,
 	"security_table.html":      4,
 	"settings.html":            0,
+	"traffic_map.html":         0,
 	"traffic.html":             0,
 	"user_search_results.html": 3,
 	"users.html":               12,

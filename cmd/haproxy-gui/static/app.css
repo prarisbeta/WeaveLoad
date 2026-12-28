@@ -664,3 +664,17 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .geo-form textarea { min-height: 0; }
 .geo-form button { align-self: flex-start; margin-top: 8px; }
 .geo-form label { font-size: 13px; font-weight: 600; margin-top: 10px; }
+
+/* --- traffic origin map --- */
+.world { display: block; width: 100%; height: auto; margin: 10px 0; }
+.world path { stroke: var(--border); stroke-width: .3; }
+.world path:focus-visible, .world path:hover { stroke: var(--ink); stroke-width: .8; }
+.heat-0 { fill: var(--surface-2); }
+.heat-1 { fill: color-mix(in srgb, var(--accent) 25%, var(--surface-2)); }
+.heat-2 { fill: color-mix(in srgb, var(--accent) 43%, var(--surface-2)); }
+.heat-3 { fill: color-mix(in srgb, var(--accent) 62%, var(--surface-2)); }
+.heat-4 { fill: color-mix(in srgb, var(--accent) 81%, var(--surface-2)); }
+.heat-5 { fill: var(--accent); }
+.heat-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 0 0 12px; padding: 0; font-size: 12px; color: var(--ink-muted); }
+.heat-legend li { display: flex; align-items: center; gap: 5px; }
+.table-scroll { max-height: 340px; overflow: auto; }

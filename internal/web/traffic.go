@@ -17,6 +17,8 @@ type TrafficHandler struct {
 
 	Cache *traffic.WindowCache // shared with /logs; nil means its own
 	own   traffic.WindowCache
+
+	Map *TrafficMap // nil hides the origin panel and the 7 day range
 }
 
 func (h *TrafficHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -25,7 +27,13 @@ func (h *TrafficHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		now = h.Now
 	}
 	chrome := NewChrome(r, "traffic")
-	scope := ParseScope(r, chrome.Sites)
+	var ranges []string
+	if h.Map != nil {
+		ranges = []string{"7d"}
+		chrome.Ranges7 = true
+		chrome = chrome.Keeping(r, "map")
+	}
+	scope := ParseScope(r, chrome.Sites, ranges...)
 	data := struct {
 		Chrome
 		Summary          traffic.Summary
@@ -35,7 +43,18 @@ func (h *TrafficHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Approx           bool
 		LogErr           bool
 		Empty            bool // the log holds no request at all
+		LongRange        bool // 7 days: the charts read the log, so only the map is shown
+		Origin           *mapView
 	}{Chrome: chrome.WithScope(scope), Per: perLabel(scope.Step)}
+
+	if h.Map != nil {
+		data.Origin = h.Map.build(scope, r.URL.Query().Get("map"))
+	}
+	if scope.Range == "7d" {
+		data.LongRange = true
+		renderTemplate(w, h.Templates, "traffic.html", data)
+		return
+	}
 
 	cache := h.Cache
 	if cache == nil {

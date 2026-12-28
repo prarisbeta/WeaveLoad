@@ -72,6 +72,18 @@ func staticFiles() fs.FS {
 	return sub
 }
 
+func worldShapes() []web.WorldShape {
+	raw, err := staticFS.ReadFile("static/world.json")
+	if err != nil {
+		log.Fatalf("static assets: %v", err)
+	}
+	shapes, err := web.LoadWorld(raw)
+	if err != nil {
+		log.Fatalf("world.json: %v", err)
+	}
+	return shapes
+}
+
 type routeDeps struct {
 	templates        *template.Template
 	store            *store.Store
@@ -316,7 +328,8 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("POST /api/profile/password", chain(&web.ProfilePasswordHandler{Store: d.store, Audit: d.store}, requireAuth, auth.RequireCSRF))
 	mux.Handle("POST /api/profile/totp", chain(&web.ProfileTOTPHandler{Store: d.store, Audit: d.store}, requireAuth, auth.RequireCSRF))
 
-	mux.Handle("GET /traffic", chain(&web.TrafficHandler{LogPath: d.cfg.LogPath, Templates: d.templates, Cache: logCache}, requireAuth))
+	trafficMap := &web.TrafficMap{Rollup: d.store, Config: d.cfgfile, GeoOn: d.geo != nil, World: worldShapes()}
+	mux.Handle("GET /traffic", chain(&web.TrafficHandler{LogPath: d.cfg.LogPath, Templates: d.templates, Cache: logCache, Map: trafficMap}, requireAuth))
 	// Alerts live on the Perhatian tab of the Pusat Keamanan; the old page
 	// name keeps working for bookmarks and notification links.
 	secopsPage := &web.SecopsHandler{Store: d.store, Templates: d.templates, LogPath: d.cfg.LogPath, Config: pools.Config, Policy: d.policy}
