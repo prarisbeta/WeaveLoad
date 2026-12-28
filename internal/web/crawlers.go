@@ -7,7 +7,9 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +17,8 @@ import (
 	"haproxy-gui/internal/security/crawler"
 	"haproxy-gui/internal/store"
 )
+
+var captureLen = regexp.MustCompile(`(?i)capture request header User-Agent len (\d+)`)
 
 // CrawlerPage serves the bot page. What it shows is read from the list files
 // and the config, so it cannot disagree with what HAProxy runs.
@@ -40,6 +44,10 @@ type botsView struct {
 	Drift   bool // the lists name bots the config no longer acts on
 
 	NoCapture, Failed, MarksOff bool
+
+	Missing      []string // public frontends without a rule the lists call for
+	TrapLimits   bool     // the bot traps also act on AI crawlers
+	ShortCapture bool     // User-Agent is cut too short to find every bot
 }
 
 // listed reads a list file into the set of tokens it holds.
@@ -76,6 +84,15 @@ func (p *CrawlerPage) View(r *http.Request, c Chrome, notice string) *botsView {
 		v.Notice = "Gagal: daftar bot tidak bisa dibaca."
 	}
 	v.Drift = (len(denied) > 0 && !denyOn) || (len(logged) > 0 && !logOn)
+	if !v.Drift {
+		v.Missing = haproxycfg.CrawlerMissing(content, publicFrontends(content), len(denied) > 0, len(logged) > 0)
+	}
+	v.TrapLimits = strings.Contains(content, "acl gui_ai_crawler ")
+	for _, m := range captureLen.FindAllStringSubmatch(content, -1) {
+		if n, _ := strconv.Atoi(m[1]); n < 256 {
+			v.ShortCapture = true
+		}
+	}
 
 	now := time.Now
 	if p.Now != nil {

@@ -168,7 +168,7 @@ func CanonicalIP(s string) string {
 }
 
 // maxUserAgent bounds the stored User-Agent; clients control its length.
-const maxUserAgent = 128
+const maxUserAgent = 256
 
 // splitHeaders splits a captured-header block into its first four "|"
 // separated values (Host, User-Agent, Accept-Language, header hash); missing

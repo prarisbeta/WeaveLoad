@@ -47,7 +47,7 @@ func TestSetFingerprint_AddsFencedLinesAfterHostCapture(t *testing.T) {
 	}
 	want := []string{
 		"# haproxy-gui:fingerprint begin",
-		"capture request header User-Agent len 128",
+		"capture request header User-Agent len 256",
 		"capture request header Accept-Language len 32",
 		"http-request capture req.hdr_names(:),xxh32 len 10",
 		"# haproxy-gui:fingerprint end",

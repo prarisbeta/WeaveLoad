@@ -4,6 +4,9 @@
 <h1>{{t .Language "nav_bots"}}</h1>
 {{if .Notice}}<p class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="status">{{.Notice}}</p>{{end}}
 {{if .Drift}}<p class="panel notice-warn">Aturan bot tidak ada di konfigurasi HAProxy (mungkin dipulihkan atau disunting). Tabel menunjukkan yang berjalan sekarang.</p>{{end}}
+{{if .Missing}}<p class="panel notice-bad" role="alert">Aturan bot tidak berjalan di frontend: {{range $i, $f := .Missing}}{{if $i}}, {{end}}{{$f}}{{end}}. Tekan Terapkan untuk memasangnya lagi.</p>{{end}}
+{{if .TrapLimits}}<p class="panel notice-warn">Jebakan bot aktif: crawler AI juga dibatasi oleh aturan itu, walau di sini disetel Izinkan.</p>{{end}}
+{{if .ShortCapture}}<p class="panel notice-warn">User-Agent dicatat terlalu pendek, jadi sebagian bot (misalnya Googlebot versi ponsel) tidak terhitung. Ubah baris <code>capture request header User-Agent</code> menjadi <code>len 256</code> di Konfigurasi.</p>{{end}}
 {{if .Failed}}<p class="panel notice-bad" role="alert">Rekap tidak bisa dibaca, jadi angka permintaan tidak ditampilkan.</p>{{end}}
 {{if .NoCapture}}<p class="panel notice-warn">Angka per bot belum tersedia: HAProxy belum mencatat User-Agent (baris <code>capture request header User-Agent</code> di frontend). Izinkan, catat, dan tolak tetap berfungsi.</p>{{end}}
 {{if .MarksOff}}<p class="panel notice-warn">Pencatatan lapisan mati, jadi bot yang ditolak atau dicatat tidak terhitung per lapisan. <a href="/">Aktifkan di Ringkasan</a>.</p>{{end}}

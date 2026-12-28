@@ -22,7 +22,7 @@ const (
 func FingerprintLines(indent string) []string {
 	return []string{
 		indent + FingerprintBegin,
-		indent + "capture request header User-Agent len 128",
+		indent + "capture request header User-Agent len 256",
 		indent + "capture request header Accept-Language len 32",
 		indent + "http-request capture req.hdr_names(:),xxh32 len 10",
 		indent + FingerprintEnd,

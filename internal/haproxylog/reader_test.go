@@ -260,8 +260,8 @@ func TestParseLine_EncodedSeparatorsInUserAgent(t *testing.T) {
 
 func TestParseLine_LongUserAgentIsTruncated(t *testing.T) {
 	l := parseLine(fmt.Sprintf(fpLine, "h.id|"+strings.Repeat("A", 500)+"|en|abcd1234"))
-	if len(l.UserAgent) != 128 {
-		t.Errorf("ua length = %d, want 128", len(l.UserAgent))
+	if len(l.UserAgent) != 256 {
+		t.Errorf("ua length = %d, want 256", len(l.UserAgent))
 	}
 }
 

@@ -48,6 +48,7 @@ func CrawlerRules(content string) (deny, watch bool) {
 	in := false
 	for _, l := range strings.Split(content, "\n") {
 		switch {
+		case strings.HasPrefix(strings.TrimSpace(l), "#") && !strings.Contains(l, CrawlerBegin) && !strings.Contains(l, CrawlerEnd):
 		case strings.Contains(l, CrawlerBegin):
 			in = true
 		case strings.Contains(l, CrawlerEnd):
@@ -59,4 +60,27 @@ func CrawlerRules(content string) (deny, watch bool) {
 		}
 	}
 	return deny, watch
+}
+
+// CrawlerMissing names the HTTP frontends that lack a rule the lists call for.
+func CrawlerMissing(content string, frontends []string, deny, watch bool) []string {
+	lines := strings.Split(content, "\n")
+	var out []string
+	for _, f := range frontends {
+		start, end := frontendRange(lines, f)
+		if start < 0 {
+			continue
+		}
+		tcp := false
+		for _, l := range lines[start+1 : end] {
+			if fields := strings.Fields(l); len(fields) > 1 && fields[0] == "mode" && fields[1] == "tcp" {
+				tcp = true
+			}
+		}
+		d, w := CrawlerRules(strings.Join(lines[start:end], "\n"))
+		if !tcp && ((deny && !d) || (watch && !w)) {
+			out = append(out, f)
+		}
+	}
+	return out
 }
