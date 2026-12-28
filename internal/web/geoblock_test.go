@@ -253,7 +253,7 @@ func TestRebuildKeepsFileOnError(t *testing.T) {
 			t.Errorf("%s: list %q, setting %+v", name, f.list(), f.g.setting())
 		}
 	}
-	f.lists.byCode["ID"] = []string{"1.0.0.0/24", "2001:db9::/32"}
+	f.lists.err, f.lists.byCode["ID"] = nil, []string{"1.0.0.0/24", "2001:db9::/32"}
 	if err := f.g.Rebuild(); err != nil || f.g.setting().Error != "" {
 		t.Errorf("error not cleared: %v %+v", err, f.g.setting())
 	}
@@ -263,5 +263,49 @@ func TestRebuildDoesNothingWhenOff(t *testing.T) {
 	f := newGeoFixture(t)
 	if err := f.g.Rebuild(); err != nil || len(f.cfg.savedDrafts) != 0 || f.list() != "" {
 		t.Errorf("off: %v", err)
+	}
+}
+
+func TestGeoSaveAuditFailureAfterApplyKeepsList(t *testing.T) {
+	f := newGeoFixture(t)
+	f.audit.failErr = errors.New("database is locked")
+	notice := f.save(geoForm("deny", "ID", ""))
+	if !strings.HasPrefix(notice, "Gagal") {
+		t.Error(notice)
+	}
+	// HAProxy already runs the new rule, so the list and setting stay.
+	if !strings.Contains(f.list(), "1.0.0.0/24") || f.g.setting().Mode != "deny" || len(f.cfg.savedDrafts) != 1 {
+		t.Errorf("list %q, setting %+v, drafts %d", f.list(), f.g.setting(), len(f.cfg.savedDrafts))
+	}
+}
+
+func TestGeoSaveApplyFailureReloadsOldList(t *testing.T) {
+	f := newGeoFixture(t)
+	f.cfg.applyRes = cfgfile.ApplyResult{OK: false}
+	f.save(geoForm("deny", "ID", ""))
+	if len(f.cfg.savedDrafts) != 2 || f.cfg.savedDrafts[1] != f.cfg.active {
+		t.Errorf("old config not applied again after restoring the list: %d drafts", len(f.cfg.savedDrafts))
+	}
+}
+
+func TestRebuildFollowsModeInConfig(t *testing.T) {
+	f := newGeoFixture(t)
+	f.save(geoForm("deny", "ID", ""))
+	// A log mode backup was restored from the config page.
+	restored, err := haproxycfg.SetGeoBlock(f.cfg.savedDrafts[0], []string{"http_in"}, "log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.cfg.active = restored
+	v := f.g.View(httptest.NewRequest("GET", "/", nil), Chrome{}, "")
+	if v.Mode != "log" || v.Setting.Mode != "deny" {
+		t.Fatalf("view %q %q", v.Mode, v.Setting.Mode)
+	}
+	f.lists.byCode["ID"] = []string{"1.0.1.0/24"}
+	if err := f.g.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	if got := haproxycfg.GeoMode(f.cfg.savedDrafts[len(f.cfg.savedDrafts)-1]); got != "log" || f.g.setting().Mode != "log" {
+		t.Errorf("rebuild switched to %q, setting %q", got, f.g.setting().Mode)
 	}
 }

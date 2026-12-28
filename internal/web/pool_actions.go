@@ -409,6 +409,8 @@ func (s *PoolService) applyChange(w http.ResponseWriter, r *http.Request, action
 type applyFailure struct {
 	code int
 	msg  string
+	// applied: HAProxy already runs the new config, only the record failed.
+	applied bool
 }
 
 // applyConfig is the shared validate, stage, apply and audit pipeline. A
@@ -445,7 +447,7 @@ func (s *PoolService) apply(r *http.Request, action, target, line, updated strin
 
 	v, err := s.Config.Validate(updated)
 	if err != nil {
-		return poolResult{}, false, &applyFailure{http.StatusInternalServerError, "Validator tidak bisa dijalankan: " + err.Error()}
+		return poolResult{}, false, &applyFailure{http.StatusInternalServerError, "Validator tidak bisa dijalankan: " + err.Error(), false}
 	}
 	if !v.OK {
 		_ = record("rejected: failed haproxy -c: " + line)
@@ -454,11 +456,11 @@ func (s *PoolService) apply(r *http.Request, action, target, line, updated strin
 
 	draft, err := s.Config.SaveDraft(u.Email, updated)
 	if err != nil {
-		return poolResult{}, false, &applyFailure{http.StatusInternalServerError, "Draf tidak bisa disimpan: " + err.Error()}
+		return poolResult{}, false, &applyFailure{http.StatusInternalServerError, "Draf tidak bisa disimpan: " + err.Error(), false}
 	}
 	res, err := s.Config.Apply(draft)
 	if err != nil {
-		return poolResult{}, false, &applyFailure{http.StatusInternalServerError, "Helper penerapan tidak bisa dijalankan: " + err.Error()}
+		return poolResult{}, false, &applyFailure{http.StatusInternalServerError, "Helper penerapan tidak bisa dijalankan: " + err.Error(), false}
 	}
 
 	detail := "applied: " + line
@@ -466,7 +468,7 @@ func (s *PoolService) apply(r *http.Request, action, target, line, updated strin
 		detail = "apply helper failed (auto rollback expected): " + line
 	}
 	if err := record(detail); err != nil {
-		return poolResult{}, false, &applyFailure{http.StatusInternalServerError, "Perubahan mungkin sudah diterapkan tetapi gagal dicatat di riwayat: " + err.Error()}
+		return poolResult{}, false, &applyFailure{http.StatusInternalServerError, "Perubahan mungkin sudah diterapkan tetapi gagal dicatat di riwayat: " + err.Error(), res.OK}
 	}
 
 	if !res.OK {

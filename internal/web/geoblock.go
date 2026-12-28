@@ -273,6 +273,9 @@ func writeList(path string, data []byte) error {
 	return os.Rename(tmp.Name(), path)
 }
 
+// errApplied marks a failure after HAProxy already took the new rule.
+var errApplied = errors.New("aturan sudah diterapkan")
+
 // install writes the list (nil ranges leave it alone) and applies the config
 // with the block in the given mode. On failure the old list comes back.
 // The caller holds Service.mu.
@@ -293,7 +296,7 @@ func (g *GeoBlock) install(r *http.Request, mode, line string, ranges []netip.Pr
 		return errors.New("tidak ada frontend HTTP publik yang bisa diberi aturan")
 	}
 
-	restore := func() {}
+	restore := func() error { return nil }
 	if ranges != nil {
 		old, err := os.ReadFile(g.ListPath)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -304,7 +307,21 @@ func (g *GeoBlock) install(r *http.Request, mode, line string, ranges []netip.Pr
 		if err := writeList(g.ListPath, geoFile(ranges)); err != nil {
 			return fmt.Errorf("daftar tidak bisa ditulis: %w", err)
 		}
-		restore = func() { _ = writeList(g.ListPath, old) }
+		// The apply helper reloads on its own roll-back while the new list is
+		// still on disk, so the old config is applied once more after it.
+		restore = func() error {
+			if err := writeList(g.ListPath, old); err != nil {
+				return fmt.Errorf(" Daftar lama tidak bisa dikembalikan: %w", err)
+			}
+			res, ok, fail := g.Service.apply(r, "geo.restore", "frontend", "previous geo list loaded again", content)
+			switch {
+			case fail != nil && !fail.applied:
+				return fmt.Errorf(" Daftar lama belum dimuat ulang: %s", fail.msg)
+			case fail == nil && !ok:
+				return fmt.Errorf(" Daftar lama belum dimuat ulang: %s", res.Message)
+			}
+			return nil
+		}
 	}
 
 	if ranges == nil && updated == content {
@@ -313,11 +330,17 @@ func (g *GeoBlock) install(r *http.Request, mode, line string, ranges []netip.Pr
 	}
 	res, ok, fail := g.Service.applyConfig(r, "geo.block", "frontend", line, updated)
 	switch {
+	case fail != nil && fail.applied:
+		return fmt.Errorf("%w, tetapi: %s", errApplied, fail.msg)
 	case fail != nil:
-		restore()
+		if err := restore(); err != nil {
+			return errors.New(fail.msg + err.Error())
+		}
 		return errors.New(fail.msg)
 	case !ok:
-		restore()
+		if err := restore(); err != nil {
+			return errors.New(res.Message + err.Error())
+		}
 		return errors.New(res.Message + " Tidak ada yang berubah.")
 	}
 	return nil
@@ -337,8 +360,14 @@ func (g *GeoBlock) Rebuild() error {
 		return nil
 	}
 	content, err := g.Service.Config.Active()
-	if err != nil || haproxycfg.GeoMode(content) == "off" {
-		return err // somebody took the block out by hand
+	if err != nil {
+		return err
+	}
+	// The config says what runs: it may have been restored or edited by hand,
+	// and a rebuild must never turn a log mode back into refusing.
+	mode := haproxycfg.GeoMode(content)
+	if mode == "off" {
+		return nil
 	}
 	failed := func(err error) error {
 		s.Error = err.Error()
@@ -349,10 +378,10 @@ func (g *GeoBlock) Rebuild() error {
 		return failed(err)
 	}
 	if old, err := os.ReadFile(g.ListPath); err == nil && bytes.Equal(old, geoFile(ranges)) {
-		if s.Error == "" {
+		if s.Error == "" && s.Mode == mode {
 			return nil
 		}
-		s.Error = ""
+		s.Mode, s.Error = mode, ""
 		return g.keep(s)
 	}
 	r, err := http.NewRequest(http.MethodPost, "/api/geo", nil)
@@ -361,10 +390,10 @@ func (g *GeoBlock) Rebuild() error {
 	}
 	r = r.WithContext(auth.WithUser(r.Context(), store.User{Email: "system"}, store.Session{}))
 	next := s
-	next.Ranges, next.BuiltAt, next.Error = len(ranges), g.now(), ""
+	next.Mode, next.Ranges, next.BuiltAt, next.Error = mode, len(ranges), g.now(), ""
 	// shortcut: a list HAProxy refuses is tried again every hour, back off if
 	// that ever shows up in the logs.
-	if err := g.install(r, s.Mode, geoLine(next), ranges); err != nil {
+	if err := g.install(r, mode, geoLine(next), ranges); err != nil && !errors.Is(err, errApplied) {
 		return failed(err)
 	}
 	return g.keep(next)
@@ -408,12 +437,17 @@ func (g *GeoBlock) Save(w http.ResponseWriter, r *http.Request) {
 		}
 		s.Ranges, s.BuiltAt = len(ranges), g.now()
 	}
-	if err := g.install(r, s.Mode, geoLine(s), ranges); err != nil {
-		fail(err)
+	installed := g.install(r, s.Mode, geoLine(s), ranges)
+	if installed != nil && !errors.Is(installed, errApplied) {
+		fail(installed)
 		return
 	}
 	if err := g.keep(s); err != nil {
 		fail(fmt.Errorf("aturan sudah diterapkan tetapi pilihan tidak tersimpan: %w", err))
+		return
+	}
+	if installed != nil {
+		fail(installed)
 		return
 	}
 	switch s.Mode {

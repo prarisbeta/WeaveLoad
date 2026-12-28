@@ -53,3 +53,13 @@ func TestGeoRoutePermissions(t *testing.T) {
 		}
 	}
 }
+
+func TestGeoPageWarnsWhenConfigDiffers(t *testing.T) {
+	raw, err := templatesFS.ReadFile("templates/geo.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "ne .Mode .Setting.Mode") {
+		t.Error("no warning when the config and the saved choice differ")
+	}
+}

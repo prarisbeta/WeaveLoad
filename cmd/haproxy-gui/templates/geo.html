@@ -5,6 +5,7 @@
 {{if .Notice}}<p class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="status">{{.Notice}}</p>{{end}}
 {{if .Setting.Error}}<p class="panel notice-bad" role="alert">Daftar tidak disusun ulang, yang lama tetap dipakai: {{.Setting.Error}}</p>{{end}}
 {{if not .Ready}}<p class="panel notice-warn">Database GeoIP belum dimuat. Setel <code>KONSOLGW_GEOIP=dbip</code> di <code>/etc/haproxy-gui/env</code>, lalu mulai ulang GUI.</p>{{end}}
+{{if ne .Mode .Setting.Mode}}<p class="panel notice-warn">Konfigurasi HAProxy tidak sama dengan pilihan yang tersimpan di bawah (mungkin dipulihkan atau disunting). Tekan Terapkan untuk menyamakannya.</p>{{end}}
 {{if and .MarksOff (ne .Mode "off")}}<p class="panel notice-warn">Pencatatan lapisan mati, jadi penolakan tetap jalan tetapi tidak dihitung. <a href="/">Aktifkan di Ringkasan</a>.</p>{{end}}
 
 <div class="panel">

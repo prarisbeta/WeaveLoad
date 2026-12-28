@@ -25,7 +25,8 @@ func geoLines(mode string) []string {
 		action = geoWatch
 	}
 	match := func(sample string) string {
-		return "{ " + sample + " -f " + GeoFile + " } !{ " + sample + " -f " + allowlistFile + " }"
+		// Certificate authorities validate from anywhere, so ACME stays open.
+		return "{ " + sample + " -f " + GeoFile + " } !{ " + sample + " -f " + allowlistFile + " } !{ path_beg /.well-known/acme-challenge/ }"
 	}
 	return []string{
 		GeoBegin,
