@@ -41,7 +41,7 @@
   <a class="sec-tab{{if or (eq .Active "secops") (eq .Active "alerts")}} current{{end}}" href="/secops"{{if or (eq .Active "secops") (eq .Active "alerts")}} aria-current="page"{{end}}>Perhatian</a>
   <a class="sec-tab{{if eq .Active "security"}} current{{end}}" href="/security"{{if eq .Active "security"}} aria-current="page"{{end}}>Kejadian</a>
   <a class="sec-tab{{if eq .Active "incidents"}} current{{end}}" href="/incidents"{{if eq .Active "incidents"}} aria-current="page"{{end}}>Insiden</a>
-  <a class="sec-tab{{if eq .Active "policy"}} current{{end}}" href="/policy"{{if eq .Active "policy"}} aria-current="page"{{end}}>Policy</a>
+  <a class="sec-tab{{if eq .Active "policy"}} current{{end}}" href="/policy"{{if eq .Active "policy"}} aria-current="page"{{end}}>Aturan otomatis</a>
   <a class="sec-tab{{if eq .Active "waf"}} current{{end}}" href="/waf"{{if eq .Active "waf"}} aria-current="page"{{end}}>WAF</a>
   {{if .User.Role.Can "view_audit"}}<a class="sec-tab{{if eq .Active "audit"}} current{{end}}" href="/audit"{{if eq .Active "audit"}} aria-current="page"{{end}}>Jejak Audit</a>{{end}}
 </nav>
@@ -59,6 +59,7 @@
   (function(){
     var t = localStorage.getItem("gateway_theme") || "dark";
     document.documentElement.setAttribute("data-theme", t);
+    if (localStorage.getItem("gateway_sidebar") === "collapsed") document.documentElement.classList.add("sidebar-collapsed");
   })();
 </script>
 <link rel="stylesheet" href="{{asset "app.css"}}">
@@ -70,138 +71,32 @@
   <nav class="sidebar" aria-label="{{t .Language "open_nav"}}">
     <div class="brand">
       <span class="brand-mark">G</span>
-      <span>
+      <span class="nav-text">
         <div class="brand-name">{{t .Language "brand_name"}}</div>
         <div class="brand-sub">{{t .Language "brand_sub"}}</div>
       </span>
     </div>
     <div class="nav-group">
-      <div class="nav-section">{{t .Language "nav_grp_pantau"}}</div>
-      <a class="nav-link{{if eq .Active "dashboard"}} active{{end}}" href="/">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l2-8 4 16 2-8h6"/></svg>
-        {{t .Language "nav_dashboard"}}
-      </a>
-      <a class="nav-link{{if eq .Active "traffic"}} active{{end}}" href="/traffic">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
-        {{t .Language "nav_traffic"}}
-      </a>
-      {{if .User.Role.Can "view_security"}}
-      <a class="nav-link{{if or (eq .Active "secops") (eq .Active "alerts")}} active{{end}}" href="/secops">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6z"/></svg>
-        {{t .Language "nav_secops"}}
-      </a>
-      <a class="nav-link{{if eq .Active "fleet"}} active{{end}}" href="/fleet">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/><path d="M7 7h.01M7 17h.01"/></svg>
-        {{t .Language "nav_fleet"}}
+      {{range .Nav}}
+      <div class="nav-section">{{t $.Language .LabelKey}}</div>
+      {{range .Items}}
+      <a class="nav-link{{if eq .Key $.Current}} active{{end}}" href="{{.Href}}"{{if eq .Key $.Current}} aria-current="page"{{end}} title="{{t $.Language .LabelKey}}" aria-label="{{t $.Language .LabelKey}}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{{.Icon}}</svg>
+        <span class="nav-text">{{t $.Language .LabelKey}}</span>
       </a>
       {{end}}
-      {{if or (.User.Role.Can "view_logs") (.User.Role.Can "view_security") (.User.Role.Can "view_audit")}}
-      <div class="nav-section">{{t .Language "nav_grp_selidiki"}}</div>
-      {{end}}
-      {{if .User.Role.Can "view_logs"}}
-      <a class="nav-link{{if eq .Active "logs"}} active{{end}}" href="/logs">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h4"/></svg>
-        {{t .Language "nav_logs"}}
-      </a>
-      {{end}}
-      {{if .User.Role.Can "view_security"}}
-      <a class="nav-link{{if eq .Active "blocked"}} active{{end}}" href="/security/blocked">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>
-        {{t .Language "nav_blocked"}}
-      </a>
-      <a class="nav-link{{if eq .Active "security"}} active{{end}}" href="/security">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l9 16H3zM12 10v4M12 17h.01"/></svg>
-        {{t .Language "nav_events"}}
-      </a>
-      <a class="nav-link{{if eq .Active "incidents"}} active{{end}}" href="/incidents">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h10M4 18h16"/></svg>
-        {{t .Language "nav_incidents"}}
-      </a>
-      <a class="nav-link{{if eq .Active "ask"}} active{{end}}" href="/ask">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg>
-        {{t .Language "nav_ask"}}
-      </a>
-      {{end}}
-      {{if .User.Role.Can "view_audit"}}
-      <a class="nav-link{{if eq .Active "audit"}} active{{end}}" href="/audit">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h9l3 3v15H6zM9 11h6M9 15h6"/></svg>
-        {{t .Language "nav_audit"}}
-      </a>
-      {{end}}
-      {{if or (.User.Role.Can "view_queue") (.User.Role.Can "view_security")}}
-      <div class="nav-section">{{t .Language "nav_grp_tindak"}}</div>
-      {{end}}
-      {{if .User.Role.Can "view_queue"}}
-      <a class="nav-link{{if eq .Active "queue"}} active{{end}}" href="/queue">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="12" height="4" rx="1"/><path d="M7 6h10"/></svg>
-        {{t .Language "nav_queue"}}
-      </a>
-      {{end}}
-      {{if .User.Role.Can "view_security"}}
-      <a class="nav-link{{if eq .Active "policy"}} active{{end}}" href="/policy">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5zM9 9h6M9 13h6"/></svg>
-        {{t .Language "nav_policy"}}
-      </a>
-      <a class="nav-link{{if eq .Active "waf"}} active{{end}}" href="/waf">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 5h18v6H3zM3 15h18v4H3z"/></svg>
-        {{t .Language "nav_waf"}}
-      </a>
-      {{end}}
-      <div class="nav-section">{{t .Language "nav_grp_atur"}}</div>
-      <a class="nav-link{{if eq .Active "pools"}} active{{end}}" href="/pools">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="15" width="18" height="5" rx="1.5"/><path d="M7 6.5h.01M7 17.5h.01"/></svg>
-        {{t .Language "nav_pools"}}
-      </a>
-      <a class="nav-link{{if eq .Active "nodes"}} active{{end}}" href="/nodes">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v4M12 11.5L6.5 17M12 11.5l5.5 5.5"/></svg>
-        {{t .Language "nav_nodes"}}
-      </a>
-      {{if .User.Role.Can "manage_config"}}
-      <a class="nav-link{{if eq .Active "config"}} active{{end}}" href="/config">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v6H4zM4 14h10v6H4z"/></svg>
-        {{t .Language "nav_config"}}
-      </a>
-      {{end}}
-      {{if .User.Role.Can "manage_settings"}}
-      <a class="nav-link{{if eq .Active "settings"}} active{{end}}" href="/settings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>
-        {{t .Language "nav_settings"}}
-      </a>
-      <a class="nav-link{{if eq .Active "integrations"}} active{{end}}" href="/ai-integrations">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/></svg>
-        MCP / AI
-      </a>
-      {{end}}
-      <a class="nav-link{{if eq .Active "certs"}} active{{end}}" href="/certs">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>
-        {{t .Language "nav_certs"}}
-      </a>
-      <a class="nav-link{{if eq .Active "acl"}} active{{end}}" href="/acl">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h10M4 18h16"/></svg>
-        {{t .Language "nav_acl"}}
-      </a>
-      {{if .User.Role.Can "manage_users"}}
-      <a class="nav-link{{if eq .Active "users"}} active{{end}}" href="/users">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 8.2c1.4.3 2.5 1.6 2.5 3.1M16.5 14c2 .4 3.5 2 3.5 4"/></svg>
-        {{t .Language "nav_users"}}
-      </a>
       {{end}}
     </div>
     <div class="nav-spacer"></div>
     <div class="nav-footer">
       <div class="user-card">
         <span class="user-avatar">{{if .User.Email}}{{slice .User.Email 0 1 | upper}}{{end}}</span>
-        <span class="user-meta">
+        <span class="user-meta nav-text">
           <div class="user-email">{{.User.Email}}</div>
           <div class="user-role">{{if eq .User.Role "super_admin"}}{{t .Language "role_super_admin"}}{{else if eq .User.Role "platform_admin"}}{{t .Language "role_platform_admin"}}{{else if eq .User.Role "noc_operator"}}{{t .Language "role_noc_operator"}}{{else if eq .User.Role "soc_analyst"}}{{t .Language "role_soc_analyst"}}{{else if eq .User.Role "sre"}}{{t .Language "role_sre"}}{{else if eq .User.Role "security_admin"}}{{t .Language "role_security_admin"}}{{else if eq .User.Role "auditor"}}{{t .Language "role_auditor"}}{{else}}{{t .Language "role_viewer"}}{{end}}</div>
         </span>
       </div>
-      <div class="sidebar-pad">
-        <button type="button" id="theme-toggle-btn" class="theme-btn" onclick="toggleGatewayTheme()">
-          <span id="theme-icon">🌓</span> <span id="theme-text">{{t .Language "theme_toggle"}}</span>
-        </button>
-      </div>
-      <form class="language-form" method="post" action="/api/profile/language">
+      <form class="language-form nav-text" method="post" action="/api/profile/language">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         <select name="language" class="lang-select">
           <option value="id" {{if eq .Language "id"}}selected{{end}}>ID (Bahasa Indonesia)</option>
@@ -210,7 +105,8 @@
           <option value="ja" {{if eq .Language "ja"}}selected{{end}}>JA (日本語 / Japanese)</option>
         </select>
       </form>
-      <form class="logout-form" method="post" action="/auth/logout">
+      <form class="logout-form nav-text" method="post" action="/auth/logout">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         <button type="submit" class="logout-btn">{{t .Language "logout"}}</button>
       </form>
     </div>
@@ -226,24 +122,18 @@
     </div>
     <a class="skip-link" href="#main-content">{{t .Language "skip_to_content"}}</a>
     <header class="app-header">
+      <button type="button" id="sidebar-toggle" class="icon-btn sidebar-toggle" aria-label="{{t .Language "shell_collapse"}}" title="{{t .Language "shell_collapse"}}">&#9776;</button>
+      <div class="crumbs">{{t .Language "nav_all_domains"}}{{range .Crumbs}} <span aria-hidden="true">/</span> {{t $.Language .}}{{end}}</div>
       {{if .Header.Known}}<span class="status-badge {{if .Header.Connected}}ok{{else}}bad{{end}}">{{if .Header.Connected}}{{t .Language "hdr_connected"}}{{else}}{{t .Language "hdr_disconnected"}}{{end}}</span>{{end}}
+      <button type="button" id="theme-toggle-btn" class="icon-btn" onclick="toggleGatewayTheme()" aria-label="{{t .Language "theme_toggle"}}" title="{{t .Language "theme_toggle"}}">&#127763;</button>
       {{if .Header.ShowBell}}<a class="bell" href="/secops" aria-label="{{t .Language "hdr_bell"}}">&#128276;{{if .Header.Attention}}<span class="bell-count">{{.Header.Attention}}</span>{{end}}</a>{{end}}
-      <details class="account-menu">
-        <summary>{{t .Language "hdr_account"}}</summary>
-        <div class="account-body">
-          <div class="account-email">{{.User.Email}}</div>
-          <form method="post" action="/auth/logout">
-            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-            <button type="submit" class="logout-btn">{{t .Language "logout"}}</button>
-          </form>
-        </div>
-      </details>
     </header>
     <main id="main-content">
 {{end}}
 
 {{define "chrome_footer"}}
     </main>
+    <footer class="app-footer">{{t .Language "shell_version"}} {{.Version}}</footer>
   </div>
 </div>
 <script>

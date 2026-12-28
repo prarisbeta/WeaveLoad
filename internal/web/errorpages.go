@@ -56,7 +56,7 @@ func (h *ErrorPagesHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	view := ErrorPagesView{
-		Chrome:     NewChrome(r, "config"),
+		Chrome:     NewChrome(r, "error_pages"),
 		Pages:      pages,
 		ActivePage: activePage,
 		ActiveCode: activeCode,

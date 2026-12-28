@@ -21,6 +21,11 @@ type Chrome struct {
 	Language string
 	// Status feeds the header badge and bell; zero when no probe is set.
 	Header ChromeStatus
+	// Nav is the menu for this role, Current the item to light.
+	Nav     []NavGroup
+	Current string
+	Crumbs  []string
+	Version string
 }
 
 // NewChrome builds Chrome for the current request. Call once per handler,
@@ -51,5 +56,6 @@ func NewChrome(r *http.Request, active string) Chrome {
 	if p := currentChromeProbe(); p != nil {
 		status = p(r)
 	}
-	return Chrome{User: u, CSRFToken: sess.CSRFToken, Active: active, Language: lang, Header: status}
+	return Chrome{User: u, CSRFToken: sess.CSRFToken, Active: active, Language: lang, Header: status,
+		Nav: NavFor(u.Role), Current: NavKey(active), Crumbs: Crumbs(active), Version: currentShell().Version}
 }

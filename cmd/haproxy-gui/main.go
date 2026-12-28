@@ -304,6 +304,7 @@ func run() error {
 	defer s.Close()
 
 	rt := runtime.New(cfg.HAProxySocket)
+	web.SetShell(web.ShellSource{Version: version})
 	web.SetChromeProbe(web.NewChromeProbe(rt, s, 5*time.Second, time.Now))
 
 	cf := cfgfile.New(cfg.HAProxyCfg)

@@ -884,3 +884,10 @@
     if (btn && !btn.disabled) btn.click();
   });
 })();
+
+// Sidebar collapse; the layout's head script restores it on the next page.
+document.addEventListener("click", function (evt) {
+  if (!evt.target || !evt.target.closest || !evt.target.closest("#sidebar-toggle")) return;
+  var collapsed = document.documentElement.classList.toggle("sidebar-collapsed");
+  try { localStorage.setItem("gateway_sidebar", collapsed ? "collapsed" : "open"); } catch (e) {}
+});

@@ -556,3 +556,16 @@ body.login-page .field input:focus { outline: 2px solid var(--accent); outline-o
 body.login-page .divider { display: flex; align-items: center; margin: 20px 0; color: var(--ink-muted); font-size: 12px; }
 body.login-page .divider::before, body.login-page .divider::after { content: ""; flex: 1; border-bottom: 1px solid var(--border); }
 body.login-page .divider span { padding: 0 10px; }
+
+/* --- shell: header, footer, collapsed sidebar --- */
+.app-header { justify-content: flex-start; flex-wrap: wrap; }
+.crumbs { margin-right: auto; font-size: 13px; color: var(--ink-muted); }
+.app-footer { padding: 0 32px 20px; max-width: 1180px; margin: 0 auto; font-size: 12px; color: var(--ink-muted); }
+@media (min-width: 901px) {
+  .sidebar-collapsed .sidebar { width: 68px; flex-basis: 68px; }
+  .sidebar-collapsed .nav-text, .sidebar-collapsed .nav-section { display: none; }
+  .sidebar-collapsed .nav-link { justify-content: center; }
+}
+@media (max-width: 900px) {
+  .sidebar-toggle { display: none; }
+}
