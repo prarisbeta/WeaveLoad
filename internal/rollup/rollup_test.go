@@ -212,3 +212,21 @@ func TestTickKeepsKnownDomains(t *testing.T) {
 		t.Fatalf("a.id %d", n)
 	}
 }
+
+func TestTickCountsGeoMarks(t *testing.T) {
+	c, db, log := setup(t)
+	write(t, log, line("http_in", "gui=geo/- ", "203.0.113.1", "/a")+line("http_in", "gui=geolog/- ", "203.0.113.2", "/b"))
+	drain(t, c)
+	q := store.RollupQuery{From: at.Add(-time.Hour)}
+	rows, err := db.Counts(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range rows {
+		got[r.Layer] = r.Outcome
+	}
+	if got["geo"] != "denied" || got["geolog"] != "logged" {
+		t.Errorf("outcomes %v", got)
+	}
+}

@@ -239,7 +239,7 @@ func (a *aggregate) add(raw string) {
 	outcome := "passed"
 	switch l.Layer {
 	case "":
-	case "waflog":
+	case "waflog", "geolog":
 		outcome = "logged"
 	default:
 		outcome = "denied"

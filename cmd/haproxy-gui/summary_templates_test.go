@@ -73,3 +73,13 @@ func TestSummaryCanTurnMarksOff(t *testing.T) {
 		t.Error("viewer can turn marks off")
 	}
 }
+
+func TestSummaryWAFHintOnlyForWAF(t *testing.T) {
+	raw, err := templatesFS.ReadFile("templates/summary.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `(eq .State "watch") (eq .Code "waf")`) {
+		t.Error("the WAF page hint would show for other layers too")
+	}
+}

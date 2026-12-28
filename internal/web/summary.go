@@ -27,7 +27,7 @@ type RollupReader interface {
 // code are not built yet.
 var layerNames = []struct{ Code, Name string }{
 	{"ip", "Daftar IP"},
-	{"", "Negara dan jaringan"},
+	{"geo", "Negara dan jaringan"},
 	{"lim", "Batas permintaan"},
 	{"bot", "Bot dan AI"},
 	{"", "Cek browser"},
@@ -35,9 +35,7 @@ var layerNames = []struct{ Code, Name string }{
 }
 
 func layerName(code string) string {
-	if code == "waflog" {
-		code = "waf"
-	}
+	code = strings.TrimSuffix(code, "log") // waflog and geolog only record
 	for _, l := range layerNames {
 		if l.Code == code && code != "" {
 			return l.Name
@@ -139,6 +137,12 @@ func layerStates(content string) map[string]string {
 	}
 	if anyOf(haproxycfg.TrapsEnabled(content, BlocklistFrontends)) {
 		out["bot"] = "on"
+	}
+	switch haproxycfg.GeoMode(content) {
+	case "deny":
+		out["geo"] = "on"
+	case "log":
+		out["geo"] = "watch"
 	}
 	if st := waf.Installed(content); st.Filter {
 		out["waf"] = "watch"

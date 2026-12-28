@@ -143,3 +143,33 @@ func TestSummaryListShares(t *testing.T) {
 		t.Fatalf("%+v", v.Rows)
 	}
 }
+
+func TestSummaryGeoCard(t *testing.T) {
+	for mode, want := range map[string]string{"off": "off", "log": "watch", "deny": "on"} {
+		cfg, err := haproxycfg.SetGeoBlock("frontend http_in\n    bind :80\n", []string{"http_in"}, mode)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := layerStates(cfg)["geo"]; got != strings.TrimPrefix(want, "off") {
+			t.Errorf("mode %s: state %q", mode, got)
+		}
+	}
+	v := buildSummary(t, "/?layer=geo", store.RoleSuperAdmin, true, true)
+	for _, l := range v.Layers {
+		if l.Name == "Negara dan jaringan" && (l.Code != "geo" || !l.Selected) {
+			t.Errorf("card %+v", l)
+		}
+	}
+	if layerName("geolog") != "Negara dan jaringan" {
+		t.Error("layerName", layerName("geolog"))
+	}
+}
+
+func TestAttackFilterAcceptsGeo(t *testing.T) {
+	for _, layer := range []string{"geo", "geolog"} {
+		r := httptest.NewRequest("GET", "/security?layer="+layer, nil)
+		if _, err := parseAttackFilter(r, ParseScope(r, nil, "7d")); err != nil {
+			t.Errorf("%s: %v", layer, err)
+		}
+	}
+}

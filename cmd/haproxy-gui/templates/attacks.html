@@ -31,6 +31,8 @@
       <select name="layer">
         <option value="">Semua</option>
         <option value="ip" {{if eq .Filter.Layer "ip"}}selected{{end}}>Daftar IP</option>
+        <option value="geo" {{if eq .Filter.Layer "geo"}}selected{{end}}>Negara dan jaringan (tolak)</option>
+        <option value="geolog" {{if eq .Filter.Layer "geolog"}}selected{{end}}>Negara dan jaringan (catat)</option>
         <option value="lim" {{if eq .Filter.Layer "lim"}}selected{{end}}>Batas permintaan</option>
         <option value="bot" {{if eq .Filter.Layer "bot"}}selected{{end}}>Bot dan AI</option>
         <option value="waf" {{if eq .Filter.Layer "waf"}}selected{{end}}>Deteksi serangan (tolak)</option>
