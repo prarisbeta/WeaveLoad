@@ -14,11 +14,17 @@
   {{else if .Empty}}
   <p class="muted">Belum ada permintaan berlokasi pada rentang ini.{{if .Unlocated}} Tanpa lokasi: {{.Unlocated}}.{{end}}</p>
   {{else}}
-  <div id="origin-map">
+  <div id="origin-map" data-world="/static/world.json">
+    <div class="seg" role="group" aria-label="Tampilan peta" hidden>
+      <button type="button" data-map-view="flat" aria-pressed="true">Peta</button>
+      <button type="button" data-map-view="globe" aria-pressed="false">Globe</button>
+    </div>
+    <canvas id="origin-globe" tabindex="0" role="img" aria-label="Globe asal permintaan. Seret atau tekan tombol panah untuk memutar. Angka per negara ada di tabel." hidden></canvas>
     <svg class="world" viewBox="0 0 360 180" role="group" aria-label="Peta asal permintaan per negara">
       {{range .Shapes}}<path class="heat-{{.Level}}" data-code="{{.Code}}" d="{{.Path}}"{{if .N}} tabindex="0"><title>{{.Name}}: {{.N}}</title></path>{{else}}></path>{{end}}{{end}}
     </svg>
   </div>
+  <script src="/static/map.js" defer></script>
   <ul class="heat-legend" aria-label="Skala warna">
     {{range .Legend}}<li><svg width="12" height="12" aria-hidden="true"><rect class="heat-{{.Level}}" width="12" height="12"></rect></svg>mulai {{.From}}</li>{{end}}
   </ul>

@@ -68,3 +68,23 @@ func TestTrafficMapLiveTemplate(t *testing.T) {
 		t.Error("no live list without a URL")
 	}
 }
+
+func TestTrafficMapGlobeTemplate(t *testing.T) {
+	tpl, err := template.New("").Funcs(web.TemplateFuncs()).ParseFS(templatesFS, "templates/*.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	view := map[string]any{"Shapes": []map[string]any{{"Code": "ID", "Name": "Indonesia", "Path": "M1 1Z", "N": 1, "Level": 5}}}
+	if err := tpl.ExecuteTemplate(&b, "traffic_map", view); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`data-world="/static/world.json"`, `data-map-view="flat"`, `data-map-view="globe"`,
+		`<canvas id="origin-globe" tabindex="0"`, "aria-label=", `<script src="/static/map.js" defer></script>`,
+	} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+}
