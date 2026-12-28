@@ -149,3 +149,15 @@ func TestVerifier_LookupsAreRateLimited(t *testing.T) {
 		t.Errorf("over the limit = %v, want Unknown", got)
 	}
 }
+
+func TestByUASearchEngines(t *testing.T) {
+	for ua, want := range map[string]string{
+		"Mozilla/5.0 (compatible; Googlebot/2.1)": "Googlebot",
+		"compatible; BingBot/2.0":                 "Bingbot",
+	} {
+		c, ok := ByUA(ua)
+		if !ok || c.Name != want || !c.Search || len(c.VerifyDomains) == 0 {
+			t.Errorf("ByUA(%q) = %+v, %v", ua, c, ok)
+		}
+	}
+}

@@ -101,7 +101,9 @@ func TrapLines(cfg TrapConfig, indent string) ([]string, error) {
 func crawlerTokens() []string {
 	var out []string
 	for _, c := range crawler.Known() {
-		out = append(out, c.UAToken)
+		if !c.Search {
+			out = append(out, c.UAToken)
+		}
 	}
 	return out
 }

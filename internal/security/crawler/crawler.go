@@ -16,13 +16,14 @@ import (
 	"time"
 )
 
-// Crawler is one known AI crawler.
+// Crawler is one known AI crawler or search engine.
 type Crawler struct {
 	Name    string // the name shown to operators and used as the range file name
 	UAToken string // matched case-insensitively inside the User-Agent
 	// VerifyDomains are the DNS suffixes the crawler's reverse record must end
 	// in (reverse lookup, then forward lookup back to the same address).
 	VerifyDomains []string
+	Search        bool // a search engine, which the AI crawler traps leave alone
 }
 
 // known lists the crawlers. A crawler with no VerifyDomains is checked only
@@ -43,6 +44,8 @@ var known = []Crawler{
 	{Name: "Meta-ExternalAgent", UAToken: "meta-externalagent"},
 	{Name: "Amazonbot", UAToken: "amazonbot", VerifyDomains: []string{".crawl.amazonbot.amazon", ".amazonbot.amazon"}},
 	{Name: "Applebot", UAToken: "applebot", VerifyDomains: []string{".applebot.apple.com"}},
+	{Name: "Googlebot", UAToken: "googlebot", VerifyDomains: []string{".googlebot.com", ".google.com"}, Search: true},
+	{Name: "Bingbot", UAToken: "bingbot", VerifyDomains: []string{".search.msn.com"}, Search: true},
 }
 
 // Known returns a copy of the crawler list.
