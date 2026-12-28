@@ -13,18 +13,24 @@ import (
 // Scope is the domain and time range a scoped page is showing.
 type Scope struct {
 	Site    string // "" means every domain
-	Range   string // "1h" or "24h"
+	Range   string // "1h", "24h" or, on pages that offer it, "7d"
 	Unknown bool   // ?site= named a domain that is in no map
 	Window  time.Duration
 	Step    time.Duration
 }
 
 // ParseScope reads ?site= and ?range=. Only a domain in sites is accepted.
-func ParseScope(r *http.Request, sites []string) Scope {
+// more names the ranges the page offers beyond 1h and 24h.
+func ParseScope(r *http.Request, sites []string, more ...string) Scope {
 	s := Scope{Range: "1h", Window: time.Hour, Step: time.Minute}
 	q := r.URL.Query()
-	if q.Get("range") == "24h" {
+	switch q.Get("range") {
+	case "24h":
 		s.Range, s.Window, s.Step = "24h", 24*time.Hour, 15*time.Minute
+	case "7d":
+		if slices.Contains(more, "7d") {
+			s.Range, s.Window, s.Step = "7d", 7*24*time.Hour, 2*time.Hour
+		}
 	}
 	if site := haproxylog.NormalizeHost(q.Get("site")); site != "" {
 		if slices.Contains(sites, site) {
@@ -42,7 +48,7 @@ func (s Scope) Link(path string) string {
 	if s.Site != "" {
 		v.Set("site", s.Site)
 	}
-	if s.Range == "24h" {
+	if s.Range != "" && s.Range != "1h" {
 		v.Set("range", s.Range)
 	}
 	if len(v) == 0 {
@@ -63,10 +69,10 @@ func (c Chrome) SiteLink(site string) string {
 	s := c.Scope
 	s.Site = site
 	path := "/traffic"
-	if c.Scoped && c.Active == "logs" {
-		path = "/logs"
+	if c.Scoped && c.Active != "traffic" {
+		path = c.path()
 	}
-	if path == "/logs" {
+	if path == c.path() {
 		return c.kept(s.Link(path))
 	}
 	return s.Link(path)
@@ -82,6 +88,14 @@ func (c Chrome) Keeping(r *http.Request, keys ...string) Chrome {
 		}
 	}
 	return c
+}
+
+// path is the address of the current scoped page.
+func (c Chrome) path() string {
+	if c.Active == "dashboard" {
+		return "/"
+	}
+	return "/" + c.Active
 }
 
 // kept adds the kept values to link.
@@ -104,5 +118,5 @@ func (c Chrome) kept(link string) string {
 func (c Chrome) RangeLink(r string) string {
 	s := c.Scope
 	s.Range = r
-	return c.kept(s.Link("/" + c.Active))
+	return c.kept(s.Link(c.path()))
 }

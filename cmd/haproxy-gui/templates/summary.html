@@ -1,0 +1,103 @@
+{{define "summary_content"}}
+{{if .Notice}}<p class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="status">{{.Notice}}</p>{{end}}
+{{if .Failed}}
+<p class="panel notice-bad" role="alert">Rekap belum bisa dibaca, jadi tidak ada angka yang ditampilkan.</p>
+{{else}}
+<p class="summary-lead"><strong>{{.Stopped}}</strong> dari <strong>{{.Total}}</strong> permintaan dihentikan dalam {{.Period}} terakhir.</p>
+
+{{if not .Marks}}
+<div class="panel notice-warn">
+  <p>Rincian per lapisan belum dicatat.</p>
+  {{if .CanMark}}
+  <form method="post" action="/api/layers/enable">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="return" value="/">
+    <button type="submit" class="primary">Aktifkan pencatatan lapisan</button>
+  </form>
+  {{end}}
+</div>
+{{else}}
+<div class="panel flow" id="request-path">
+  <div class="flow-head">
+    <div>
+      <h3>Jalur permintaan</h3>
+      <p class="hint">Pilih satu lapisan untuk menyaring angka di halaman ini.{{if .MarksSince}} Lapisan tercatat sejak {{.MarksSince}}.{{end}}</p>
+    </div>
+    <button type="button" class="btn" data-flow-pause aria-pressed="false">Jeda gerak</button>
+  </div>
+  <div class="flow-totals">
+    <div><span class="flow-big">{{.Total}}</span><span class="muted">permintaan datang</span></div>
+    <div class="flow-stopped"><span class="flow-big">{{.Stopped}}</span><span class="muted">{{printf "%.1f" .StoppedPct}}% dihentikan</span></div>
+  </div>
+  {{if .Sources}}
+  <ul class="flow-sources">
+    {{range .Sources}}<li><span class="badge">{{.Value}}</span><strong>{{.N}}</strong></li>{{end}}
+  </ul>
+  {{end}}
+  <ol class="flow-layers">
+    {{range .Layers}}
+    <li class="flow-layer{{if eq .State "off"}} is-off{{end}}{{if .Selected}} is-selected{{end}}">
+      <svg class="flow-pipe" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="M20 0V26M35 0V26M50 0V26M65 0V26M80 0V26"/></svg>
+      <div class="flow-row">
+        {{if eq .State "off"}}
+        <div class="flow-card"><span>{{.Name}}</span><span class="muted">Belum aktif</span></div>
+        {{else}}
+        <a class="flow-card" href="{{.Link}}"{{if .Selected}} aria-current="true"{{end}}><span>{{.Name}}</span>{{if eq .State "watch"}}<span class="muted">Hanya mencatat</span>{{end}}{{if .Flagged}}<span class="muted">{{.Flagged}} dicatat</span>{{end}}</a>
+        <svg class="flow-stub{{if not .N}} is-quiet{{end}}" viewBox="0 0 40 24" aria-hidden="true"><path d="M0 8C16 8 20 4 36 4M0 12H36M0 16C16 16 20 20 36 20M37 2V22"/></svg>
+        <span class="flow-count"><strong>{{.N}}</strong><span class="muted">{{printf "%.1f" .Pct}}%</span></span>
+        {{end}}
+      </div>
+    </li>
+    {{end}}
+  </ol>
+</div>
+{{end}}
+
+<div class="panel" id="top-lists">
+  <div class="flow-head">
+    <h3>Teratas yang ditolak</h3>
+    {{if .CanSecurity}}<a href="/security">Semua serangan &rarr;</a>{{end}}
+  </div>
+  <nav class="sec-tabs" aria-label="Daftar teratas">
+    {{range .Tabs}}<a class="sec-tab{{if .Current}} current{{end}}" href="{{.Link}}"{{if .Current}} aria-current="true"{{end}}>{{.Title}}</a>{{end}}
+  </nav>
+  {{if .TwoHours}}<p class="hint">Daftar ini memakai jam berjalan dan jam sebelumnya.</p>{{end}}
+  {{if and .GeoOff (or (eq .TopKey "country") (eq .TopKey "network"))}}
+  <p class="muted">GeoIP belum aktif. Setel <code>KONSOLGW_GEOIP=dbip</code> di <code>/etc/haproxy-gui/env</code>, lalu mulai ulang GUI.</p>
+  {{else if not .Rows}}
+  <p class="muted">Belum ada permintaan yang ditolak pada rentang ini</p>
+  {{else}}
+  <ul class="top-list">
+    {{range .Rows}}
+    <li>
+      <div class="top-line"><span class="top-value">{{.Value}}</span><strong>{{.N}}</strong><span class="muted">{{printf "%.0f" .Pct}}%</span></div>
+      <svg class="top-bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="top-track" width="100" height="4"/><rect class="top-fill" width="{{.Width}}" height="4"/></svg>
+    </li>
+    {{end}}
+  </ul>
+  {{end}}
+</div>
+
+{{if .CanSecurity}}
+<div class="panel" id="live-events">
+  <div class="flow-head">
+    <h3>Kejadian langsung</h3>
+    <button type="button" class="btn" data-live-pause aria-pressed="false">Jeda</button>
+  </div>
+  <div hx-get="{{.LiveURL}}" hx-trigger="every 5s [!window.guiLivePaused]" hx-swap="innerHTML">{{template "summary_live" .Events}}</div>
+</div>
+{{end}}
+{{end}}
+{{end}}
+
+{{define "summary_live"}}
+{{if not .}}<p class="muted">Belum ada permintaan yang ditolak atau dicatat</p>{{else}}
+<ul class="live-list">
+  {{range .}}
+  <li>
+    <div><span class="log-line">{{.Site}}{{.Path}}</span><span class="muted">{{.Time}} &middot; <a href="/security/ip/{{.IP}}">{{.IP}}</a>{{if .Country}} &middot; {{.Country}}{{end}} &middot; {{.Layer}} &middot; {{.N}}&times;</span></div>
+    <span class="badge {{if eq .Outcome "denied"}}badge-down{{else}}badge-maint{{end}}">{{if eq .Outcome "denied"}}Ditolak{{else}}Dicatat{{end}}</span>
+  </li>
+  {{end}}
+</ul>
+{{end}}
+{{end}}

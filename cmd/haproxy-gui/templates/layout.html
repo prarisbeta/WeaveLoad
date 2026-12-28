@@ -149,6 +149,7 @@
       <nav class="seg" aria-label="Rentang waktu">
         <a href="{{.RangeLink "1h"}}"{{if eq .Scope.Range "1h"}} aria-current="true"{{end}}>1 jam</a>
         <a href="{{.RangeLink "24h"}}"{{if eq .Scope.Range "24h"}} aria-current="true"{{end}}>24 jam</a>
+        {{if .Ranges7}}<a href="{{.RangeLink "7d"}}"{{if eq .Scope.Range "7d"}} aria-current="true"{{end}}>7 hari</a>{{end}}
       </nav>
       {{end}}
       {{if .User.Role.Can "view_logs"}}

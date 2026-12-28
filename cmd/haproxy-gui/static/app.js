@@ -900,3 +900,15 @@ document.addEventListener("input", function (evt) {
     a.hidden = a.getAttribute("data-site").indexOf(q) === -1;
   });
 });
+
+// Ringkasan: pause the moving lines and the live events.
+document.addEventListener("click", function (e) {
+  var flow = e.target.closest("[data-flow-pause]");
+  var live = e.target.closest("[data-live-pause]");
+  var button = flow || live;
+  if (!button) return;
+  var paused = button.getAttribute("aria-pressed") !== "true";
+  button.setAttribute("aria-pressed", paused ? "true" : "false");
+  if (flow) flow.closest(".flow").classList.toggle("is-paused", paused);
+  else window.guiLivePaused = paused;
+});

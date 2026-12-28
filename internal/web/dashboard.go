@@ -47,6 +47,7 @@ type dashboardData struct {
 	Sys        sysinfo.Snapshot
 	Attn       *attention // pending actions, alerts, incidents; nil when not shown
 	Chart      requestChart
+	Summary    *summaryView // nil without a rollup
 }
 
 // DashboardHandler renders the live frontend/backend/server table plus host
@@ -62,6 +63,8 @@ type DashboardHandler struct {
 	// LogPath is the access log behind the one-hour request chart.
 	LogPath string
 	chart   chartCache
+	// Summary, when set, puts the path of a request above the server status.
+	Summary *SummaryBuilder
 }
 
 // statusError pairs a user-facing message with the HTTP status it should
@@ -118,6 +121,14 @@ func (h *DashboardHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if isHTMXRequest(r) {
 		renderTemplate(w, h.Templates, "dashboard_table.html", data)
 		return
+	}
+	if h.Summary != nil {
+		sites := data.Sites
+		scope := ParseScope(r, sites, "7d")
+		data.Chrome = data.Chrome.WithScope(scope).Keeping(r, "layer", "top")
+		data.Ranges7 = true
+		data.Summary = h.Summary.Build(r, data.Chrome)
+		data.Summary.Notice = takeFlash(w, r)
 	}
 	renderTemplate(w, h.Templates, "dashboard.html", data)
 }

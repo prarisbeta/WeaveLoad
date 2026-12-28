@@ -35,6 +35,7 @@ type Chrome struct {
 	Scoped   bool
 	RangeOff bool       // the page ignores the range right now (a date is chosen)
 	Keep     url.Values // parameters domain and range links carry along
+	Ranges7  bool       // the page also offers 7 days
 	Server   HealthCard
 }
 
