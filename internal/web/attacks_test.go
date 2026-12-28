@@ -123,3 +123,27 @@ func TestPolicyReturnTargetManualTab(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// Excel with an Indonesian locale splits cells on ";".
+func TestCSVCellHasNoSeparator(t *testing.T) {
+	if got := csvCell("/x;=cmd|a"); strings.Contains(got, ";") {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestAttacksSaysWhenDetailIsMissing(t *testing.T) {
+	h := attacksHandler(t)
+	h.Templates = template.Must(template.New("attacks.html").Parse(`undetailed={{.Undetailed}}`))
+	if err := h.Rollup.(*store.Store).SaveRollup(store.RollupBatch{Counts: []store.RollupCount{
+		{Bucket: sumNow.Add(-5 * time.Minute), Site: "a.id", Layer: "lim", Outcome: "denied", N: 500},
+	}}, store.RollupState{FileID: "c"}); err != nil {
+		t.Fatal(err)
+	}
+	// Counts: ip 20 + lim 10 + lim 500; events: ip 20, waf 3, waflog 2, lim 5.
+	if got := getAttacks(t, h.ServeHTTP, "/security?layer=lim").Body.String(); got != "undetailed=505" {
+		t.Errorf("got %q", got)
+	}
+	if got := getAttacks(t, h.ServeHTTP, "/security?path=api").Body.String(); got != "undetailed=0" {
+		t.Errorf("got %q", got)
+	}
+}

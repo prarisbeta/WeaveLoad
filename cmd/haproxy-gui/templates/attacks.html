@@ -56,6 +56,7 @@
 </div>
 
 <p class="summary-lead"><strong>{{.Requests}}</strong> permintaan dalam <strong>{{.Incidents}}</strong> kejadian cocok dengan filter ini.</p>
+{{if .Undetailed}}<p class="hint">{{.Undetailed}} permintaan lain terhitung tetapi tidak dirinci (batas rincian per jam).</p>{{end}}
 
 <div class="panel">
   <svg class="attack-chart" viewBox="0 0 {{.ChartWidth}} 100" preserveAspectRatio="none" role="img" aria-label="Grafik permintaan yang ditolak dan dicatat menurut waktu">

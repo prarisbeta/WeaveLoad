@@ -42,8 +42,9 @@ type GeoLocator interface{ Lookup(ip string) geoip.Info }
 type Collector struct {
 	LogPath   string
 	Store     Store
-	Geo       GeoLocator // nil leaves country and network out
-	Frontends []string   // only these frontends are counted
+	Geo       GeoLocator               // nil leaves country and network out
+	Frontends []string                 // only these frontends are counted
+	Sites     func() ([]string, error) // domains from the maps, never capped
 }
 
 // Run ticks every minute until ctx ends, sooner while there is a backlog.
@@ -127,6 +128,10 @@ func (c *Collector) Tick() (more bool, err error) {
 			}
 		}
 		if errors.Is(err, io.EOF) {
+			if path != c.LogPath {
+				// Nothing more will be written to a rotated file.
+				st.Offset += int64(len(raw))
+			}
 			break // a half-written line waits for the next Tick
 		}
 		if err != nil {
@@ -137,7 +142,11 @@ func (c *Collector) Tick() (more bool, err error) {
 	}
 	full = read == maxLines
 	st.MarksSince = agg.marksSince
-	if err := c.Store.SaveRollup(agg.batch(), st); err != nil {
+	batch := agg.batch()
+	if c.Sites != nil {
+		batch.Known, _ = c.Sites() // without the maps every domain is capped
+	}
+	if err := c.Store.SaveRollup(batch, st); err != nil {
 		return false, err
 	}
 	// After an old file there is still the current one to read.

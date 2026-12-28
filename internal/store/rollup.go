@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -41,6 +42,7 @@ type RollupEvent struct {
 
 // RollupBatch is what one read of the log adds.
 type RollupBatch struct {
+	Known  []string // domains from the maps, which the per-hour cap never folds
 	Counts []RollupCount
 	Top    []RollupTop
 	Events []RollupEvent
@@ -150,6 +152,9 @@ func (s *Store) SaveRollup(b RollupBatch, st RollupState) error {
 		return value, nil
 	}
 	site := func(t time.Time, v string) (string, error) {
+		if slices.Contains(b.Known, v) {
+			return v, nil
+		}
 		h := t.Truncate(time.Hour).Unix()
 		return capped(fmt.Sprintf("s/%d", h), v, rollupSites, `SELECT DISTINCT site FROM rollup_counts WHERE bucket >= ? AND bucket < ?`, h, h+3600)
 	}
@@ -164,14 +169,18 @@ func (s *Store) SaveRollup(b RollupBatch, st RollupState) error {
 			return fmt.Errorf("save rollup counts: %w", err)
 		}
 	}
-	for _, t := range b.Top {
+	// Biggest first, so the cap folds the smallest. Each outcome has its own
+	// room: passed traffic must not push out the refused addresses.
+	top := slices.Clone(b.Top)
+	slices.SortStableFunc(top, func(x, y RollupTop) int { return y.N - x.N })
+	for _, t := range top {
 		h := t.Hour.Unix()
 		name, err := site(t.Hour, t.Site)
 		if err != nil {
 			return fmt.Errorf("save rollup: %w", err)
 		}
-		value, err := capped(fmt.Sprintf("t/%d/%s/%s", h, name, t.Dim), t.Value, rollupListValues,
-			`SELECT DISTINCT value FROM rollup_top WHERE hour = ? AND site = ? AND dim = ? AND value <> ?`, h, name, t.Dim, RollupOther)
+		value, err := capped(fmt.Sprintf("t/%d/%s/%s/%s", h, name, t.Dim, t.Outcome), t.Value, rollupListValues,
+			`SELECT DISTINCT value FROM rollup_top WHERE hour = ? AND site = ? AND dim = ? AND outcome = ? AND value <> ?`, h, name, t.Dim, t.Outcome, RollupOther)
 		if err != nil {
 			return fmt.Errorf("save rollup: %w", err)
 		}
@@ -181,7 +190,9 @@ func (s *Store) SaveRollup(b RollupBatch, st RollupState) error {
 		}
 	}
 	groups := map[int64]int{}
-	for _, e := range b.Events {
+	events := slices.Clone(b.Events)
+	slices.SortStableFunc(events, func(x, y RollupEvent) int { return y.N - x.N })
+	for _, e := range events {
 		name, err := site(e.Bucket, e.Site)
 		if err != nil {
 			return fmt.Errorf("save rollup: %w", err)

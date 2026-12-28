@@ -101,7 +101,7 @@ var httplogRE = regexp.MustCompile(
 		`\d+/\d+/\d+/\d+/\d+\s+\d+/\d+\s+` +
 		// Response captures may follow; then the layer mark, which the server
 		// writes before the request so that nothing a client sends can sit there.
-		`(?:\{([^}]*)\}\s+)?(?:\{[^}]*\}\s+)?(?:gui=([a-z-]+)/(\S+)\s+)?"(\S+)(?:\s+(\S+))?[^"]*"`,
+		`(?:\{([^}]*)\}\s+)?(?:\{[^}]*\}\s+)?(?:gui=([a-z-]+)/(\S+)\s+)?"(\S+)(?:\s+(\S+))?[^"]*(?:"|$)`,
 )
 
 // acceptTime is the request's accept date, zero for any other line.

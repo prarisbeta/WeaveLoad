@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -158,5 +159,56 @@ func TestPruneRollups(t *testing.T) {
 	n, err := db.PruneRollups(at.Add(time.Hour))
 	if err != nil || n == 0 || total(t, db, store.RollupQuery{}) != 0 {
 		t.Fatalf("pruned %d %v", n, err)
+	}
+}
+
+// A rotated log that ends mid-line must not hold the collector back.
+func TestTickLeavesARotatedFileWithAHalfLine(t *testing.T) {
+	c, db, log := setup(t)
+	write(t, log, line("http_in", "", "10.0.0.1", "/a")+"Sep 25 lb haproxy[1]: 10.0")
+	drain(t, c)
+	if err := os.Rename(log, log+".1"); err != nil {
+		t.Fatal(err)
+	}
+	write(t, log, line("http_in", "", "10.0.0.2", "/b"))
+	drain(t, c)
+	if n := total(t, db, store.RollupQuery{}); n != 2 {
+		t.Fatalf("total %d", n)
+	}
+}
+
+func TestTickKeepsRefusedValuesAfterPassedTraffic(t *testing.T) {
+	c, db, log := setup(t)
+	body := ""
+	for i := 0; i < 201; i++ {
+		body += line("http_in", "gui=-/- ", fmt.Sprintf("10.1.%d.%d", i/100, i%100), "/")
+	}
+	write(t, log, body)
+	drain(t, c)
+	write(t, log, line("http_in", "gui=bot/- ", "203.0.113.9", "/x"))
+	drain(t, c)
+	top, err := db.Top("ip", store.RollupQuery{Outcome: "denied"}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(top) != 1 || top[0].Value != "203.0.113.9" {
+		t.Fatalf("top %+v", top)
+	}
+}
+
+// Random Host headers must not push a real domain into "lainnya".
+func TestTickKeepsKnownDomains(t *testing.T) {
+	c, db, log := setup(t)
+	c.Sites = func() ([]string, error) { return []string{"a.id"}, nil }
+	body := ""
+	for i := 0; i < 201; i++ {
+		body += strings.Replace(line("http_in", "", "10.0.0.1", "/"), "{a.id}", fmt.Sprintf("{r%03d.test}", i), 1)
+	}
+	write(t, log, body)
+	drain(t, c)
+	write(t, log, line("http_in", "", "10.0.0.2", "/"))
+	drain(t, c)
+	if n := total(t, db, store.RollupQuery{Site: "a.id"}); n != 1 {
+		t.Fatalf("a.id %d", n)
 	}
 }

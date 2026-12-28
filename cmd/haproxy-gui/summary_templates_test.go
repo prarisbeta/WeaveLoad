@@ -33,7 +33,7 @@ func renderSummary(t *testing.T, role store.Role) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := &web.SummaryBuilder{Rollup: db, Config: fileConfig{content: "frontend http_in\n    bind :80\n    http-request set-var(txn.gui_ip) src # haproxy-gui:layer\n"}}
+	b := &web.SummaryBuilder{Rollup: db, Config: fileConfig{content: "frontend http_in\n    bind :80\n    filter spoe engine coraza config /etc/haproxy/waf.cfg\n    http-request set-var(txn.gui_ip) src # haproxy-gui:layer\n"}}
 	r := httptest.NewRequest("GET", "/?top=page", nil)
 	c := web.Chrome{Active: "dashboard", User: store.User{Role: role}}.WithScope(web.ParseScope(r, nil, "7d"))
 	var out bytes.Buffer
@@ -58,5 +58,17 @@ func TestSummaryTemplate(t *testing.T) {
 		if strings.Contains(viewer, never) {
 			t.Errorf("viewer sees %q", never)
 		}
+	}
+}
+
+func TestSummaryCanTurnMarksOff(t *testing.T) {
+	got := renderSummary(t, store.RoleSuperAdmin)
+	for _, want := range []string{`action="/api/layers/disable"`, "Temuan ada di halaman WAF"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(renderSummary(t, store.RoleViewer), "/api/layers/disable") {
+		t.Error("viewer can turn marks off")
 	}
 }

@@ -125,3 +125,21 @@ func TestSevenDaysOnlyWhereOffered(t *testing.T) {
 		t.Fatalf("site link %q", got)
 	}
 }
+
+// The lists cover up to two clock hours, so shares are of the list itself.
+func TestSummaryListShares(t *testing.T) {
+	db := rollupStore(t)
+	old := sumNow.Add(-65 * time.Minute)
+	if err := db.SaveRollup(store.RollupBatch{Top: []store.RollupTop{
+		{Hour: old.Truncate(time.Hour), Site: "a.id", Dim: "ip", Value: "198.51.100.7", Outcome: "denied", Layer: "ip", N: 980},
+	}}, store.RollupState{FileID: "z"}); err != nil {
+		t.Fatal(err)
+	}
+	b := &SummaryBuilder{Rollup: db, Config: activeOnly{}, Now: func() time.Time { return sumNow }}
+	r := httptest.NewRequest("GET", "/?top=ip", nil)
+	c := Chrome{Active: "dashboard", User: store.User{Role: store.RoleSuperAdmin}}.WithScope(ParseScope(r, nil, "7d"))
+	v := b.Build(r, c)
+	if len(v.Rows) != 2 || v.Rows[0].Pct != 98 || v.Rows[1].Pct != 2 {
+		t.Fatalf("%+v", v.Rows)
+	}
+}

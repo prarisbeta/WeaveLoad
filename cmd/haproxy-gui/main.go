@@ -432,7 +432,7 @@ func run() error {
 		go intel.Run(intelCtx, 6*time.Hour)
 	}
 	geo := startGeoIP(intelCtx)
-	collector := &rollup.Collector{LogPath: cfg.LogPath, Store: s, Frontends: web.BlocklistFrontends}
+	collector := &rollup.Collector{LogPath: cfg.LogPath, Store: s, Frontends: web.BlocklistFrontends, Sites: web.NewSiteList("", "", time.Now).List}
 	if geo != nil { // a nil *Locator in the interface would not compare equal to nil
 		collector.Geo = geo
 	}

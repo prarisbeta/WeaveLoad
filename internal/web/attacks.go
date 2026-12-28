@@ -61,6 +61,7 @@ type AttacksHandler struct {
 
 // csvCell stops a spreadsheet from reading attacker text as a formula.
 func csvCell(s string) string {
+	s = strings.ReplaceAll(s, ";", "%3B") // a separator in some spreadsheet locales
 	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
 		return "'" + s
 	}
@@ -223,6 +224,24 @@ func (h *AttacksHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for _, row := range rows {
 		total += row.N
 	}
+	// Past the hourly caps a request is counted but not detailed; say so
+	// where the two numbers can be compared.
+	undetailed := 0
+	if f.Path == "" && f.IP == "" && f.Country == "" && f.Network == "" && f.Preset == "" {
+		counts, err := h.Rollup.Counts(store.RollupQuery{
+			From: h.now().Add(-c.Scope.Window).Truncate(5 * time.Minute), Site: f.Site, Layer: f.Layer, Outcome: f.Outcome,
+		})
+		if err != nil {
+			http.Error(w, "failed to load counts: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		for _, n := range counts {
+			if n.Outcome != "passed" {
+				undetailed += n.N
+			}
+		}
+		undetailed = max(undetailed-total, 0)
+	}
 	export := r.URL.Query()
 	export.Del("tab")
 	u, _ := auth.UserFromContext(r.Context())
@@ -232,6 +251,7 @@ func (h *AttacksHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Tab, Notice, ExportURL string
 		PendingReturn          string
 		Requests, Incidents    int
+		Undetailed             int
 		Rows                   []attackRow
 		Bars                   []attackBar
 		ChartWidth             int
@@ -239,7 +259,7 @@ func (h *AttacksHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		CanDecide, KillSwitch  bool
 	}{
 		Chrome: c, Filter: f, Tab: tab, Notice: takeFlash(w, r), ExportURL: "/security/export.csv?" + export.Encode(),
-		PendingReturn: "/security?tab=manual", Requests: total, Incidents: len(rows),
+		PendingReturn: "/security?tab=manual", Requests: total, Incidents: len(rows), Undetailed: undetailed,
 		Rows: rows[:min(len(rows), attacksShown)], Bars: attackBars(events, h.now(), c.Scope.Window),
 		ChartWidth: 10 * len(attackBars(nil, h.now(), c.Scope.Window)),
 		Attention:  attention{Pending: pending}, CanDecide: u.Role.Can(store.CapRuntimeControl),

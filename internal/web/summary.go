@@ -305,10 +305,15 @@ func (b *SummaryBuilder) Build(r *http.Request, c Chrome) *summaryView {
 			return top[i].N > top[j].N || (top[i].N == top[j].N && top[i].Value < top[j].Value)
 		})
 		top = top[:min(len(top), 8)]
-	} else if values, err := b.Rollup.Top(v.TopKey, lists, 8); err == nil {
-		top = values
+		v.Rows = summaryRows(top, v.Stopped)
+	} else if values, err := b.Rollup.Top(v.TopKey, lists, 100000); err == nil {
+		// The list covers whole hours, so its shares are of the list itself.
+		total := 0
+		for _, t := range values {
+			total += t.N
+		}
+		v.Rows = summaryRows(values[:min(len(values), 8)], total)
 	}
-	v.Rows = summaryRows(top, v.Stopped)
 
 	if v.CanSecurity {
 		q := url.Values{}

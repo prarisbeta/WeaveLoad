@@ -294,3 +294,11 @@ func TestParseLayerMark(t *testing.T) {
 		t.Errorf("captures moved: %+v", l)
 	}
 }
+
+// HAProxy cuts long log lines, losing the closing quote.
+func TestParseCutRequestLine(t *testing.T) {
+	l := parseLine(`Sep 25 lb haproxy[1]: 172.16.0.9:2222 [25/Sep/2026:09:00:00.000] http_in web/a 0/0/0/1/1 403 1 - - PR-- 1/1/0/0/0 0/0 {a.id} gui=waf/- "GET /search?q=aaaaaaaa`)
+	if l.ClientIP != "172.16.0.9" || l.Layer != "waf" || l.Path != "/search" {
+		t.Fatalf("%+v", l)
+	}
+}

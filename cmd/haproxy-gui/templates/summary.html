@@ -49,6 +49,13 @@
     </li>
     {{end}}
   </ol>
+  {{range .Layers}}{{if eq .State "watch"}}<p class="hint">Hanya mencatat: angka di sini bisa tetap 0. <a href="/waf">Temuan ada di halaman WAF</a>.</p>{{end}}{{end}}
+  {{if .CanMark}}
+  <form method="post" action="/api/layers/disable" data-confirm="Matikan pencatatan lapisan? Baris penanda dicabut dari konfigurasi dan HAProxy dimuat ulang.">
+    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="return" value="/">
+    <button type="submit">Matikan pencatatan lapisan</button>
+  </form>
+  {{end}}
 </div>
 {{end}}
 
