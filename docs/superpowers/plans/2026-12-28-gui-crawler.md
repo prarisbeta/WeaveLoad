@@ -47,10 +47,10 @@
 
 **Interfaces — Produces:**
 - Konstanta `CrawlerBegin = "# haproxy-gui:crawlers begin"`, `CrawlerEnd`, `CrawlerDenyFile`, `CrawlerLogFile`.
-- `func SetCrawlerBlock(content string, frontends []string, deny, watch bool) (string, error)` — keduanya false mencabut blok; baris tolak hanya bila `deny`, baris `set-var(txn.gui_layer) str(botlog)` hanya bila `watch`.
-- `func CrawlerBlock(content string) (deny, watch bool)`.
+- `func SetCrawlerRules(content string, frontends []string, deny, watch bool) (string, error)` — keduanya false mencabut blok; baris tolak hanya bila `deny`, baris `set-var(txn.gui_layer) str(botlog)` hanya bila `watch`.
+- `func CrawlerRules(content string) (deny, watch bool)`.
 
-- [ ] **Step 1: Tes gagal** (meniru `geo_test.go`): sisip sekali dan idempoten; semua frontend HTTP publik, `mode tcp` dilewati; posisi sebelum `use_backend`; cabut mengembalikan teks asli; cocok `req.hdr(user-agent) -i -m sub -f`; dua varian IP (`src` dan `req.hdr_ip(CF-Connecting-IP)`) dengan pengecualian allowlist dan ACME; `CrawlerBlock`; `EnsureLayerMarks` memberi `str(bot)` pada baris tolak di blok ini.
+- [ ] **Step 1: Tes gagal** (meniru `geo_test.go`): sisip sekali dan idempoten; semua frontend HTTP publik, `mode tcp` dilewati; posisi sebelum `use_backend`; cabut mengembalikan teks asli; cocok `req.hdr(user-agent) -i -m sub -f`; dua varian IP (`src` dan `req.hdr_ip(CF-Connecting-IP)`) dengan pengecualian allowlist dan ACME; `CrawlerRules`; `EnsureLayerMarks` memberi `str(bot)` pada baris tolak di blok ini.
 - [ ] **Step 2:** `t.sh ./internal/haproxycfg/` — Expected: FAIL.
 - [ ] **Step 3: Implementasi;** nama acl `gui_bot_cf`. Di `layers.go`, `CrawlerBegin` menyetel blok `"bot"` dan `CrawlerEnd` menutupnya.
 - [ ] **Step 4:** Expected: `ok`. Tambahkan dua file ke `cfgfile.StandardMapFiles` dan skrip pasang (seperti `geo_block.lst`).
@@ -61,7 +61,7 @@
 
 **Files:** Modify `internal/rollup/rollup.go`, `rollup_test.go`, `internal/web/attacks.go`, `internal/web/summary.go`, `summary_test.go`
 
-**Interfaces — Consumes:** `crawler.ByUA`, `haproxycfg.CrawlerBlock`. **Produces:** `rollup_top` dimensi `bot`, nilai = `Crawler.Name`.
+**Interfaces — Consumes:** `crawler.ByUA`, `haproxycfg.CrawlerRules`. **Produces:** `rollup_top` dimensi `bot`, nilai = `Crawler.Name`.
 
 - [ ] **Step 1: Tes gagal:** `TestCollectBots` (baris log dengan header `{a.id|Mozilla GPTBot/1.0}` → `Top("bot")` = GPTBot 1; baris tanpa header → kosong; `gui=botlog/` → outcome `logged`); `attackLayers` menerima `botlog`; `layerStates` memberi `bot` = `on` untuk blok tolak, `watch` untuk catat saja.
 - [ ] **Step 2:** `t.sh ./internal/rollup/ ./internal/web/` — Expected: FAIL.

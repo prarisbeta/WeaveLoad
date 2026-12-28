@@ -2,6 +2,7 @@ package haproxycfg
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -49,6 +50,13 @@ func SetGeoBlock(content string, frontends []string, mode string) (string, error
 	if mode == "off" {
 		return strings.Join(lines, "\n"), nil
 	}
+	return insertFenced(content, lines, frontends, geoLines(mode), BlocklistEnd)
+}
+
+// insertFenced puts block into every named frontend that speaks HTTP: after
+// the last of the after markers, else before the routing lines. content is
+// what lines came from and what is returned on error.
+func insertFenced(content string, lines, frontends, block []string, after ...string) (string, error) {
 	eol := ""
 	if strings.Contains(content, "\r\n") {
 		eol = "\r"
@@ -64,7 +72,7 @@ func SetGeoBlock(content string, frontends []string, mode string) (string, error
 			if len(fields) > 1 && fields[0] == "mode" && fields[1] == "tcp" {
 				tcp = true
 			}
-			if strings.Contains(lines[i], BlocklistEnd) {
+			if slices.ContainsFunc(after, func(m string) bool { return strings.Contains(lines[i], m) }) {
 				at = i + 1
 			}
 			if d := directive(lines[i]); route < 0 && (d == "use_backend" || d == "default_backend") {
@@ -82,7 +90,7 @@ func SetGeoBlock(content string, frontends []string, mode string) (string, error
 			}
 		}
 		out := append([]string{}, lines[:at]...)
-		for _, l := range geoLines(mode) {
+		for _, l := range block {
 			out = append(out, "        "+l+eol)
 		}
 		lines = append(out, lines[at:]...)

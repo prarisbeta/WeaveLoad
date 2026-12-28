@@ -91,11 +91,11 @@ func EnsureLayerMarks(content string, frontends []string) (string, error) {
 			block = "ip"
 		case strings.Contains(l, GeoBegin):
 			block = "geo"
-		case strings.Contains(l, TrapBegin):
+		case strings.Contains(l, TrapBegin), strings.Contains(l, CrawlerBegin):
 			block = "bot"
 		case strings.Contains(l, WAFBegin):
 			block = "waf"
-		case strings.Contains(l, BlocklistEnd), strings.Contains(l, GeoEnd), strings.Contains(l, TrapEnd), strings.Contains(l, WAFEnd):
+		case strings.Contains(l, BlocklistEnd), strings.Contains(l, GeoEnd), strings.Contains(l, TrapEnd), strings.Contains(l, WAFEnd), strings.Contains(l, CrawlerEnd):
 			block = ""
 		}
 		if n := rateLimitSpan(text); n > 0 {
