@@ -335,7 +335,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"secops_trend_legend", http.MethodGet, "/secops", nil, `class="chart-legend"`},
 		{"secops_recent_alerts", http.MethodGet, "/secops", nil, `id="recent-alerts"`},
 		{"theme_default_dark", http.MethodGet, "/secops", nil, `getItem("gateway_theme") || "dark"`},
-		{"theme_light_selector", http.MethodGet, "/secops", nil, `[data-theme="light"] {`},
+		{"theme_light_selector", http.MethodGet, "/secops", nil, `/static/app.css?v=`},
 		{"header_account_menu", http.MethodGet, "/secops", nil, `class="account-menu"`},
 		{"header_no_badge_without_probe", http.MethodGet, "/secops", nil, "app-header"},
 		{"nav_blocked_link", http.MethodGet, "/secops", nil, `href="/security/blocked"`},
@@ -388,9 +388,9 @@ func (cannedWAF) Status(context.Context) waf.Status {
 // command center pages rely on. They must exist in the stylesheet, not only
 // in markup, so a page can use them without inline styles.
 func TestLayout_CommandCenterComponents(t *testing.T) {
-	raw, err := os.ReadFile("templates/layout.html")
+	raw, err := os.ReadFile("static/app.css")
 	if err != nil {
-		t.Fatalf("read layout.html: %v", err)
+		t.Fatalf("read app.css: %v", err)
 	}
 	css := string(raw)
 	for _, sel := range []string{
@@ -406,7 +406,7 @@ func TestLayout_CommandCenterComponents(t *testing.T) {
 		"text-transform: uppercase",
 	} {
 		if !strings.Contains(css, sel) {
-			t.Errorf("layout.html stylesheet missing %q", sel)
+			t.Errorf("app.css missing %q", sel)
 		}
 	}
 }

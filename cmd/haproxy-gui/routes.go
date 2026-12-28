@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"html/template"
 	"io/fs"
 	"log"
@@ -45,6 +47,14 @@ func init() {
 	// otherwise the browser refuses to run the script under our
 	// X-Content-Type-Options: nosniff policy.
 	mime.AddExtensionType(".js", "text/javascript; charset=utf-8")
+	mime.AddExtensionType(".css", "text/css; charset=utf-8")
+
+	css, err := staticFS.ReadFile("static/app.css")
+	if err != nil {
+		log.Fatalf("static assets: %v", err)
+	}
+	sum := sha256.Sum256(css)
+	web.SetAssetVersion(hex.EncodeToString(sum[:5]))
 }
 
 // staticFiles roots the embedded FS at "static/" — //go:embed keeps that

@@ -11,8 +11,8 @@
         {{.Incident.Severity}}
       </span>
       {{if eq .Incident.Status "open"}}<span class="badge badge-maint">Open</span>
-      {{else if eq .Incident.Status "investigating"}}<span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fde68a;">Investigating</span>
-      {{else if eq .Incident.Status "mitigated"}}<span class="badge" style="background:#e0e7ff; color:#3730a3; border:1px solid #c7d2fe;">Mitigated</span>
+      {{else if eq .Incident.Status "investigating"}}<span class="badge badge-warn">Investigating</span>
+      {{else if eq .Incident.Status "mitigated"}}<span class="badge badge-nocheck">Mitigated</span>
       {{else if eq .Incident.Status "resolved"}}<span class="badge badge-up">Resolved</span>
       {{end}}
     </div>

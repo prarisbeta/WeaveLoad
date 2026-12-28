@@ -82,7 +82,7 @@
           <button type="submit" title="{{t $.Language "save"}}" style="padding:4px 10px; font-size:12px;">{{t $.Language "save"}}</button>
         </form>
         {{else}}
-        <span class="badge" style="background:rgba(255,255,255,0.05); color:var(--ink);">&rarr; {{.Value}}</span>
+        <span class="badge" style="background:var(--surface-2); color:var(--ink);">&rarr; {{.Value}}</span>
         {{end}}
       </td>
       {{end}}
@@ -98,7 +98,7 @@
   {{end}}
 
   {{if $.User.Role.Can "runtime_control"}}
-  <div style="margin-top:14px; padding:12px; background:rgba(255,255,255,0.02); border-radius:6px; border:1px solid var(--border);">
+  <div style="margin-top:14px; padding:12px; background:var(--surface-2); border-radius:6px; border:1px solid var(--border);">
     <strong style="font-size:12px; display:block; margin-bottom:8px; color:var(--ink);">+ {{t $.Language "acl_btn_entry"}}</strong>
     <form class="member-form" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;" hx-post="/api/acl/add" hx-target="#acl-root" hx-headers='{"X-CSRF-Token":"{{$.CSRFToken}}"}'>
       <input type="hidden" name="path" value="{{.Path}}">

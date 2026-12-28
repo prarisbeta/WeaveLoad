@@ -16,6 +16,7 @@ func TemplateFuncs() template.FuncMap {
 		"upper": strings.ToUpper,
 		"bytes": formatSize,
 		"t":     i18n.T,
+		"asset": assetURL,
 		"list":  func(v ...string) []string { return v },
 		"mulf":  func(a, b float64) float64 { return a * b },
 		// ip writes an IPv4-mapped address ("::ffff:1.2.3.4", kept as stored

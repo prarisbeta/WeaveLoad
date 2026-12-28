@@ -90,7 +90,7 @@
       <button type="button" {{if eq .Event.Status "dismissed"}}class="primary" disabled style="opacity:0.8; cursor:default;"{{end}} hx-post="/api/security/events/{{.Event.ID}}/status" hx-vals='{"status":"dismissed"}' hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Abaikan kejadian ini?">
         {{if eq .Event.Status "dismissed"}}✓ Sedang Diabaikan{{else}}Abaikan{{end}}
       </button>
-      <button type="button" class="danger{{if eq .Event.Status "escalated"}} primary{{end}}" {{if eq .Event.Status "escalated"}}disabled style="opacity:0.8; cursor:default; background:var(--bad); border-color:var(--bad); color:#fff;"{{end}} hx-post="/api/security/events/{{.Event.ID}}/status" hx-vals='{"status":"escalated"}' hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Eskalasi kejadian ini?">
+      <button type="button" class="danger{{if eq .Event.Status "escalated"}} primary{{end}}" {{if eq .Event.Status "escalated"}}disabled style="opacity:0.8; cursor:default; background:var(--bad); border-color:var(--bad); color:var(--accent-ink);"{{end}} hx-post="/api/security/events/{{.Event.ID}}/status" hx-vals='{"status":"escalated"}' hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}' hx-confirm="Eskalasi kejadian ini?">
         {{if eq .Event.Status "escalated"}}✓ Sedang Dieskalasi{{else}}Eskalasi{{end}}
       </button>
       <a href="/incidents/new?event_id={{.Event.ID}}" class="btn primary" style="font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">

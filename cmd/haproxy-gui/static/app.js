@@ -224,12 +224,12 @@
     var cards = document.querySelectorAll(".preset-card");
     for (var i = 0; i < cards.length; i++) {
       cards[i].style.borderColor = "var(--border)";
-      cards[i].style.background = "rgba(255,255,255,0.01)";
+      cards[i].style.background = "var(--surface)";
     }
     var active = document.getElementById("card-" + prof);
     if (active) {
       active.style.borderColor = "var(--accent)";
-      active.style.background = "rgba(255,255,255,0.05)";
+      active.style.background = "var(--surface-2)";
     }
     var inputProf = document.getElementById("input_profile");
     if (inputProf) inputProf.value = prof;
