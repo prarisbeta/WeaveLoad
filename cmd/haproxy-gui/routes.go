@@ -151,6 +151,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("GET /pools/new", chain(&web.PoolNewFormHandler{PoolService: pools}, requireAuth, requireManageConfig))
 	mux.Handle("GET /pools/{name}", chain(&web.PoolDetailHandler{PoolService: pools}, requireAuth))
 	mux.Handle("GET /pools/{name}/members/{member}/edit", chain(&web.PoolMemberEditForm{PoolService: pools}, requireAuth, requireManageConfig))
+	mux.Handle("GET /domains", chain(&web.DomainsHandler{PoolService: pools}, requireAuth))
 	mux.Handle("GET /nodes", chain(&web.NodesHandler{PoolService: pools}, requireAuth))
 	mux.Handle("GET /nodes/add-to-pool", chain(http.HandlerFunc(web.NodeAddRedirect), requireAuth, requireManageConfig))
 	mux.Handle("POST /api/nodes/action", chain(&web.NodeActionHandler{PoolService: pools}, requireAuth, requireRuntimeControl, auth.RequireCSRF))

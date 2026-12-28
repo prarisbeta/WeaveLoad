@@ -76,11 +76,21 @@
         <div class="brand-sub">{{t .Language "brand_sub"}}</div>
       </span>
     </div>
+    <details class="site-picker nav-text">
+      <summary>{{if .Scope.Site}}{{.Scope.Site}}{{else}}{{t .Language "nav_all_domains"}}{{end}}<small>{{if .SitesErr}}Daftar domain tidak terbaca{{else}}{{len .Sites}} domain dipantau{{end}}</small></summary>
+      {{if .Sites}}
+      <input type="search" id="site-filter" placeholder="Saring domain" aria-label="Saring domain">
+      <div class="site-list">
+        <a href="{{.SiteLink ""}}"{{if not .Scope.Site}} aria-current="true"{{end}}>{{t .Language "nav_all_domains"}}</a>
+        {{range .Sites}}<a href="{{$.SiteLink .}}" data-site="{{.}}"{{if eq . $.Scope.Site}} aria-current="true"{{end}}>{{.}}</a>{{end}}
+      </div>
+      {{end}}
+    </details>
     <div class="nav-group">
       {{range .Nav}}
       <div class="nav-section">{{t $.Language .LabelKey}}</div>
       {{range .Items}}
-      <a class="nav-link{{if eq .Key $.Current}} active{{end}}" href="{{.Href}}"{{if eq .Key $.Current}} aria-current="page"{{end}} title="{{t $.Language .LabelKey}}" aria-label="{{t $.Language .LabelKey}}">
+      <a class="nav-link{{if eq .Key $.Current}} active{{end}}" href="{{if and .Scoped $.Scoped}}{{$.Scope.Link .Href}}{{else}}{{.Href}}{{end}}"{{if eq .Key $.Current}} aria-current="page"{{end}} title="{{t $.Language .LabelKey}}" aria-label="{{t $.Language .LabelKey}}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">{{.Icon}}</svg>
         <span class="nav-text">{{t $.Language .LabelKey}}</span>
       </a>
@@ -123,7 +133,7 @@
     <a class="skip-link" href="#main-content">{{t .Language "skip_to_content"}}</a>
     <header class="app-header">
       <button type="button" id="sidebar-toggle" class="icon-btn sidebar-toggle" aria-label="{{t .Language "shell_collapse"}}" title="{{t .Language "shell_collapse"}}">&#9776;</button>
-      <div class="crumbs">{{t .Language "nav_all_domains"}}{{range .Crumbs}} <span aria-hidden="true">/</span> {{t $.Language .}}{{end}}</div>
+      <div class="crumbs">{{if .Scope.Site}}{{.Scope.Site}}{{else}}{{t .Language "nav_all_domains"}}{{end}}{{range .Crumbs}} <span aria-hidden="true">/</span> {{t $.Language .}}{{end}}</div>
       {{if .Header.Known}}<span class="status-badge {{if .Header.Connected}}ok{{else}}bad{{end}}">{{if .Header.Connected}}{{t .Language "hdr_connected"}}{{else}}{{t .Language "hdr_disconnected"}}{{end}}</span>{{end}}
       <button type="button" id="theme-toggle-btn" class="icon-btn" onclick="toggleGatewayTheme()" aria-label="{{t .Language "theme_toggle"}}" title="{{t .Language "theme_toggle"}}">&#127763;</button>
       {{if .Header.ShowBell}}<a class="bell" href="/secops" aria-label="{{t .Language "hdr_bell"}}">&#128276;{{if .Header.Attention}}<span class="bell-count">{{.Header.Attention}}</span>{{end}}</a>{{end}}

@@ -891,3 +891,12 @@ document.addEventListener("click", function (evt) {
   var collapsed = document.documentElement.classList.toggle("sidebar-collapsed");
   try { localStorage.setItem("gateway_sidebar", collapsed ? "collapsed" : "open"); } catch (e) {}
 });
+
+// Domain picker: typing hides the domains that do not match.
+document.addEventListener("input", function (evt) {
+  if (!evt.target || evt.target.id !== "site-filter") return;
+  var q = evt.target.value.toLowerCase();
+  document.querySelectorAll(".site-list a[data-site]").forEach(function (a) {
+    a.hidden = a.getAttribute("data-site").indexOf(q) === -1;
+  });
+});

@@ -18,6 +18,7 @@ var inlineStyleBaseline = map[string]int{
 	"blocked.html":             4,
 	"config.html":              26,
 	"dashboard.html":           9,
+	"domains.html":             0,
 	"error_pages.html":         43,
 	"incident_detail.html":     50,
 	"incident_new.html":        16,

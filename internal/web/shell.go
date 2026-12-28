@@ -5,6 +5,7 @@ import "sync"
 // ShellSource supplies what the page shell shows besides the current user.
 type ShellSource struct {
 	Version string
+	Sites   func() ([]string, error)
 }
 
 var (

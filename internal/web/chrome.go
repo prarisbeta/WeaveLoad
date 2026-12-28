@@ -26,6 +26,12 @@ type Chrome struct {
 	Current string
 	Crumbs  []string
 	Version string
+	// Sites feeds the domain picker. Scope stays empty, and the picker says
+	// "all domains", unless the page filters (see WithScope).
+	Sites    []string
+	SitesErr bool
+	Scope    Scope
+	Scoped   bool
 }
 
 // NewChrome builds Chrome for the current request. Call once per handler,
@@ -56,6 +62,12 @@ func NewChrome(r *http.Request, active string) Chrome {
 	if p := currentChromeProbe(); p != nil {
 		status = p(r)
 	}
-	return Chrome{User: u, CSRFToken: sess.CSRFToken, Active: active, Language: lang, Header: status,
-		Nav: NavFor(u.Role), Current: NavKey(active), Crumbs: Crumbs(active), Version: currentShell().Version}
+	sh := currentShell()
+	var sites []string
+	var sitesErr error
+	if sh.Sites != nil {
+		sites, sitesErr = sh.Sites()
+	}
+	return Chrome{Sites: sites, SitesErr: sitesErr != nil, Scope: Scope{Range: "1h"}, User: u, CSRFToken: sess.CSRFToken, Active: active, Language: lang, Header: status,
+		Nav: NavFor(u.Role), Current: NavKey(active), Crumbs: Crumbs(active), Version: sh.Version}
 }

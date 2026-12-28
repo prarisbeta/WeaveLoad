@@ -22,7 +22,7 @@ func TestNav_EveryHrefHasRoute(t *testing.T) {
 			if pattern == "/" {
 				pattern = "/{$}"
 			}
-			if it.Key != "domains" && !strings.Contains(string(raw), `"GET `+pattern+`"`) {
+			if !strings.Contains(string(raw), `"GET `+pattern+`"`) {
 				t.Errorf("menu %s: no route for %s", it.Key, it.Href)
 			}
 		}

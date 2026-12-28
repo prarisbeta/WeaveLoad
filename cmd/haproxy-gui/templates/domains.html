@@ -1,0 +1,26 @@
+{{define "domains.html"}}{{template "chrome_header" .}}{{template "domains_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "domains_content"}}
+<h1>{{t .Language "nav_domains"}}</h1>
+<p class="hint">Domain yang diarahkan oleh file map, pool tujuannya, dan status node.</p>
+{{if .MapErr}}<p class="panel notice-bad" role="alert">{{.MapErr}}</p>{{end}}
+{{if .StatsErr}}<p class="panel notice-warn">{{.StatsErr}}</p>{{end}}
+<div class="panel">
+  {{if not .Rows}}<div class="empty-state"><h3>Belum ada domain</h3></div>{{else}}
+  <div class="table-scroll">
+  <table>
+    <tr><th>Domain</th><th>Pool HTTP</th><th>Pool HTTPS</th><th>Node aktif</th><th></th></tr>
+    {{range .Rows}}
+    <tr>
+      <td>{{.Domain}}{{if .Missing}} <span class="badge badge-down">Pool tidak ditemukan</span>{{end}}</td>
+      <td>{{if .HTTPPool}}{{.HTTPPool}}{{else}}<span class="muted">-</span>{{end}}</td>
+      <td>{{if .HTTPSPool}}{{.HTTPSPool}}{{else}}<span class="muted">-</span>{{end}}</td>
+      <td>{{if .Total}}<span class="badge {{if eq .Up .Total}}badge-up{{else}}badge-warn{{end}}">{{.Up}}/{{.Total}}</span>{{else}}<span class="muted">-</span>{{end}}</td>
+      <td class="nowrap"><a href="/traffic?site={{.Domain}}">Lihat trafik</a>{{if .Manage}} · <a href="/pools/{{.Manage}}">Kelola</a>{{end}}</td>
+    </tr>
+    {{end}}
+  </table>
+  </div>
+  {{end}}
+</div>
+{{end}}
