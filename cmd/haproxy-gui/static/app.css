@@ -599,3 +599,13 @@ body.login-page .divider span { padding: 0 10px; }
 /* --- web font, served by the panel itself (SIL OFL 1.1) --- */
 @font-face { font-family: "Plus Jakarta Sans"; font-style: normal; font-weight: 200 800; font-display: swap; src: url("plus-jakarta-sans.woff2") format("woff2"); }
 :lang(zh) body, :lang(ja) body, html:lang(zh) body, html:lang(ja) body { font-family: -apple-system, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif; }
+
+/* native scrollbars and controls follow the theme */
+:root { color-scheme: dark; }
+[data-theme="light"] { color-scheme: light; }
+
+/* narrow screens: rows with fixed inline or u- layouts stack instead of pushing the page sideways */
+@media (max-width: 520px) {
+  main [style*="display:flex"], main [style*="display: flex"], main [class*="u-"], main .header-actions { flex-wrap: wrap !important; }
+  main [style*="grid-template-columns"] { grid-template-columns: minmax(0, 1fr) !important; }
+}
