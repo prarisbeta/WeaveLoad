@@ -24,3 +24,14 @@ func TestAttacksRoutesNeedViewSecurity(t *testing.T) {
 		}
 	}
 }
+
+// A .btn sets display, which would otherwise beat the hidden attribute.
+func TestSavedViewButtonStaysHidden(t *testing.T) {
+	css, err := os.ReadFile("static/app.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(css), ".attack-filter [hidden] { display: none; }") {
+		t.Error("the hidden saved-view link would still show")
+	}
+}
