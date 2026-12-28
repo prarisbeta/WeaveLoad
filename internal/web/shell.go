@@ -1,11 +1,17 @@
 package web
 
-import "sync"
+import (
+	"sync"
+
+	"haproxy-gui/internal/sysinfo"
+)
 
 // ShellSource supplies what the page shell shows besides the current user.
 type ShellSource struct {
 	Version string
 	Sites   func() ([]string, error)
+	Host    string
+	Health  func() ([]sysinfo.HealthPoint, bool)
 }
 
 var (

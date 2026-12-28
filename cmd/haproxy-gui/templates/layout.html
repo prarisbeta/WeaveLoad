@@ -99,6 +99,15 @@
     </div>
     <div class="nav-spacer"></div>
     <div class="nav-footer">
+      {{if .Server.Host}}
+      <div class="server-card nav-text">
+        <div class="server-name">{{if .Header.Known}}<span class="dot {{if .Header.Connected}}dot-up{{else}}dot-down{{end}}" title="{{if .Header.Connected}}{{t .Language "hdr_connected"}}{{else}}{{t .Language "hdr_disconnected"}}{{end}}"></span>{{end}}{{.Server.Host}}</div>
+        {{if .Server.Readable}}{{if .Server.Ready}}
+        <div class="server-metric"><span>CPU {{printf "%.0f" .Server.CPU}}%</span><svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{.Server.CPULine}}"/></svg></div>
+        <div class="server-metric"><span>Memori {{printf "%.0f" .Server.Mem}}%</span><svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><polyline points="{{.Server.MemLine}}"/></svg></div>
+        {{else}}<div class="muted">Mengumpulkan data</div>{{end}}{{end}}
+      </div>
+      {{end}}
       <div class="user-card">
         <span class="user-avatar">{{if .User.Email}}{{slice .User.Email 0 1 | upper}}{{end}}</span>
         <span class="user-meta nav-text">

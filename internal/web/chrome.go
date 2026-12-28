@@ -33,6 +33,7 @@ type Chrome struct {
 	Scope    Scope
 	Scoped   bool
 	RangeOff bool // the page ignores the range right now (a date is chosen)
+	Server   HealthCard
 }
 
 // NewChrome builds Chrome for the current request. Call once per handler,
@@ -69,6 +70,11 @@ func NewChrome(r *http.Request, active string) Chrome {
 	if sh.Sites != nil {
 		sites, sitesErr = sh.Sites()
 	}
-	return Chrome{Sites: sites, SitesErr: sitesErr != nil, Scope: Scope{Range: "1h"}, User: u, CSRFToken: sess.CSRFToken, Active: active, Language: lang, Header: status,
+	card := HealthCard{Host: sh.Host}
+	if sh.Health != nil {
+		pts, readable := sh.Health()
+		card = healthCard(sh.Host, pts, readable)
+	}
+	return Chrome{Server: card, Sites: sites, SitesErr: sitesErr != nil, Scope: Scope{Range: "1h"}, User: u, CSRFToken: sess.CSRFToken, Active: active, Language: lang, Header: status,
 		Nav: NavFor(u.Role), Current: NavKey(active), Crumbs: Crumbs(active), Version: sh.Version}
 }
