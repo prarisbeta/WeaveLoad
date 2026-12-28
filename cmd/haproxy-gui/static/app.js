@@ -912,3 +912,20 @@ document.addEventListener("click", function (e) {
   if (flow) flow.closest(".flow").classList.toggle("is-paused", paused);
   else window.guiLivePaused = paused;
 });
+
+// Serangan: remember one filtered view in this browser.
+(function () {
+  var link = document.querySelector("[data-saved-view]");
+  if (!link) return;
+  function show() {
+    var saved = localStorage.getItem("guiAttackView");
+    if (!saved || saved.charAt(0) !== "?") return;
+    link.href = "/security" + saved;
+    link.hidden = false;
+  }
+  document.querySelector("[data-save-view]").addEventListener("click", function () {
+    localStorage.setItem("guiAttackView", location.search || "?");
+    show();
+  });
+  show();
+})();

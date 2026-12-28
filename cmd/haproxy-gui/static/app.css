@@ -643,3 +643,14 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .top-fill { fill: var(--bad); }
 .live-list li { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--border); }
 .live-list li > div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+
+/* Serangan */
+.attack-filter { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.attack-chart { display: block; width: 100%; height: 140px; }
+.attack-chart .bar-hit { fill: transparent; }
+.attack-chart .bar-denied { fill: var(--bad); }
+.attack-chart .bar-logged { fill: var(--warn); }
+.legend { margin-right: 12px; }
+.legend::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.legend-denied::before { background: var(--bad); }
+.legend-logged::before { background: var(--warn); }

@@ -58,7 +58,7 @@ type AISecurityAnalyzeHandler struct {
 
 func (h *AISecurityAnalyzeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Redirect(w, r, "/security", http.StatusSeeOther)
+		http.Redirect(w, r, "/security/engine", http.StatusSeeOther)
 		return
 	}
 	idStr := r.PathValue("id")

@@ -39,7 +39,7 @@
 {{define "flow_strip"}}
 <nav class="sec-tabs" aria-label="Pusat Keamanan">
   <a class="sec-tab{{if or (eq .Active "secops") (eq .Active "alerts")}} current{{end}}" href="/secops"{{if or (eq .Active "secops") (eq .Active "alerts")}} aria-current="page"{{end}}>Perhatian</a>
-  <a class="sec-tab{{if eq .Active "security"}} current{{end}}" href="/security"{{if eq .Active "security"}} aria-current="page"{{end}}>Kejadian</a>
+  <a class="sec-tab{{if eq .Active "security"}} current{{end}}" href="/security/engine"{{if eq .Active "security"}} aria-current="page"{{end}}>Kejadian</a>
   <a class="sec-tab{{if eq .Active "incidents"}} current{{end}}" href="/incidents"{{if eq .Active "incidents"}} aria-current="page"{{end}}>Insiden</a>
   <a class="sec-tab{{if eq .Active "policy"}} current{{end}}" href="/policy"{{if eq .Active "policy"}} aria-current="page"{{end}}>Aturan otomatis</a>
   <a class="sec-tab{{if eq .Active "waf"}} current{{end}}" href="/waf"{{if eq .Active "waf"}} aria-current="page"{{end}}>WAF</a>

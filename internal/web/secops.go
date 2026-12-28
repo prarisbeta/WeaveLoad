@@ -230,48 +230,50 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	trend := securityTrend(h.Store, time.Now())
 	renderTemplate(w, h.Templates, "secops.html", struct {
 		Chrome
-		Attention   attention
-		CanAck      bool
-		CanDecide   bool
-		AttnTotal   int
-		Tab         string
-		Blocked     []blockedRow
-		LogOK       bool
-		Notice      string
-		Gaps        []string
-		FPGaps      []string
-		TrapGaps    []string
-		CanConfig   bool
-		KillSwitch  bool
-		WAFState    string
-		Frontends   []frontendRow
-		BlockedAll  int
-		OtherBlocks []blocked.Entry
-		Trend       requestChart
-		Tiles       secopsTiles
-		Recent      []store.Alert
+		Attention     attention
+		CanAck        bool
+		CanDecide     bool
+		PendingReturn string
+		AttnTotal     int
+		Tab           string
+		Blocked       []blockedRow
+		LogOK         bool
+		Notice        string
+		Gaps          []string
+		FPGaps        []string
+		TrapGaps      []string
+		CanConfig     bool
+		KillSwitch    bool
+		WAFState      string
+		Frontends     []frontendRow
+		BlockedAll    int
+		OtherBlocks   []blocked.Entry
+		Trend         requestChart
+		Tiles         secopsTiles
+		Recent        []store.Alert
 	}{
-		Chrome:      NewChrome(r, "secops"),
-		Attention:   a,
-		CanAck:      u.Role.Can(store.CapManageIncidents),
-		CanDecide:   u.Role.Can(store.CapRuntimeControl),
-		AttnTotal:   a.Total(),
-		Tab:         tab,
-		Blocked:     blockedRowsOut,
-		LogOK:       logOK,
-		Notice:      takeFlash(w, r),
-		Gaps:        gaps,
-		FPGaps:      fpGaps,
-		TrapGaps:    trGaps,
-		CanConfig:   u.Role.Can(store.CapManageConfig),
-		KillSwitch:  h.Policy != nil && h.Policy.Config().KillSwitch,
-		WAFState:    wafState(h.Config),
-		Frontends:   frontendAttacks(h.Store, time.Now()),
-		BlockedAll:  blockedCount,
-		OtherBlocks: others,
-		Trend:       trend,
-		Tiles:       secopsTiles{Alerts: len(a.Alerts), Incidents: len(a.Incidents), Blocked: blockedCount, Events: trend.Total},
-		Recent:      recentAlerts(a, recentAlertsLimit),
+		Chrome:        NewChrome(r, "secops"),
+		Attention:     a,
+		CanAck:        u.Role.Can(store.CapManageIncidents),
+		CanDecide:     u.Role.Can(store.CapRuntimeControl),
+		PendingReturn: "/secops?tab=pending",
+		AttnTotal:     a.Total(),
+		Tab:           tab,
+		Blocked:       blockedRowsOut,
+		LogOK:         logOK,
+		Notice:        takeFlash(w, r),
+		Gaps:          gaps,
+		FPGaps:        fpGaps,
+		TrapGaps:      trGaps,
+		CanConfig:     u.Role.Can(store.CapManageConfig),
+		KillSwitch:    h.Policy != nil && h.Policy.Config().KillSwitch,
+		WAFState:      wafState(h.Config),
+		Frontends:     frontendAttacks(h.Store, time.Now()),
+		BlockedAll:    blockedCount,
+		OtherBlocks:   others,
+		Trend:         trend,
+		Tiles:         secopsTiles{Alerts: len(a.Alerts), Incidents: len(a.Incidents), Blocked: blockedCount, Events: trend.Total},
+		Recent:        recentAlerts(a, recentAlertsLimit),
 	})
 }
 

@@ -2,11 +2,11 @@ package web
 
 import (
 	"fmt"
-	"strings"
 	"html/template"
 	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"haproxy-gui/internal/auth"
@@ -171,7 +171,7 @@ func (h *SecurityWhitelistAction) ServeHTTP(w http.ResponseWriter, r *http.Reque
 			Detail: fmt.Sprintf("Whitelist deteksi diperbarui: %d entri", len(entries)),
 		})
 	}
-	http.Redirect(w, r, "/security?wl="+code, http.StatusSeeOther)
+	http.Redirect(w, r, "/security/engine?wl="+code, http.StatusSeeOther)
 }
 
 func sinceFromQuery(v string) time.Time {

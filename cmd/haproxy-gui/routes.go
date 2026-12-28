@@ -204,7 +204,13 @@ func buildRoutes(d routeDeps) http.Handler {
 		securityHandler.Geo, ipHandler.Geo = d.geo, d.geo
 		apiSecEvents.Geo, apiSecEvent.Geo = d.geo, d.geo
 	}
-	mux.Handle("GET /security", chain(securityHandler, requireAuth, requireViewSecurity))
+	attacks := &web.AttacksHandler{Rollup: d.store, Store: d.store, Templates: d.templates}
+	if d.policy != nil {
+		attacks.Policy = d.policy
+	}
+	mux.Handle("GET /security", chain(attacks, requireAuth, requireViewSecurity))
+	mux.Handle("GET /security/export.csv", chain(http.HandlerFunc(attacks.Export), requireAuth, requireViewSecurity))
+	mux.Handle("GET /security/engine", chain(securityHandler, requireAuth, requireViewSecurity))
 	mux.Handle("POST /api/security/whitelist", chain(&web.SecurityWhitelistAction{Whitelist: securityHandler.Whitelist, Audit: d.store}, requireAuth, requireManageSettings, auth.RequireCSRF))
 	mux.Handle("GET /security/events/{id}", chain(&web.SecurityEventDetail{Store: d.store, Templates: d.templates}, requireAuth, requireViewSecurity))
 	mux.Handle("GET /security/ip/{ip}", chain(ipHandler, requireAuth, requireViewSecurity))

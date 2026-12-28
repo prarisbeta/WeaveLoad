@@ -3,7 +3,7 @@
 {{define "security_event_content"}}
 {{template "flow_strip" .}}
 <h1>Kejadian Keamanan #{{.Event.ID}}</h1>
-<p class="hint"><a href="/security">&larr; Kembali ke daftar</a></p>
+<p class="hint"><a href="/security/engine">&larr; Kembali ke daftar</a></p>
 
 <div class="panel">
   {{if eq .Event.Status "acknowledged"}}

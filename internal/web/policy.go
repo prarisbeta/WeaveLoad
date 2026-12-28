@@ -391,7 +391,7 @@ func redirectPolicy(w http.ResponseWriter, r *http.Request, notice string) {
 // Only /secops paths and the blocked page on this site are accepted, so the form
 // field cannot be used as an open redirect.
 func policyReturnTarget(ret string) string {
-	if ret == "/security/blocked" || ret == "/" {
+	if ret == "/security/blocked" || ret == "/security?tab=manual" || ret == "/" {
 		return ret
 	}
 	if ret == "/secops" || strings.HasPrefix(ret, "/secops?") {

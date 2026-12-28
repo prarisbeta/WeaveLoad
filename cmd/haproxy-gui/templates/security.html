@@ -23,7 +23,7 @@
 {{end}}
 
 <div class="panel" style="padding:12px 16px">
-  <form hx-get="/security" hx-target="#sec-table" hx-push-url="true" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end">
+  <form hx-get="/security/engine" hx-target="#sec-table" hx-push-url="true" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end">
     <label>{{t .Language "sec_filter_rule"}}
       <select name="rule">
         <option value="">{{t .Language "all"}}</option>

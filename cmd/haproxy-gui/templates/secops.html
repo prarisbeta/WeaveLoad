@@ -93,49 +93,7 @@
 </div>
 {{end}}
 
-{{if eq .Tab "pending"}}{{with .Attention.Pending}}
-{{if $.KillSwitch}}
-<div class="panel notice-bad" role="alert">
-  <strong>Semua aksi dihentikan sementara (kill switch aktif).</strong>
-  <p>Usulan tidak bisa disetujui sampai kill switch dimatikan. Menolak tetap bisa. <a href="/policy">Buka pengaturan</a></p>
-</div>
-{{end}}
-<div class="panel">
-  <h3 class="attn-title">Aksi menunggu persetujuan <span class="badge badge-warn">{{len .}}</span></h3>
-  <p class="hint">Usulan yang tidak diputuskan dalam 7 hari gugur sendiri. Riwayat keputusan ada di <a href="/policy">Aturan &amp; riwayat</a>.</p>
-  <form method="POST" action="/api/policy/bulk">
-    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="return" value="/secops?tab=pending">
-    {{if $.CanDecide}}
-    <div class="row-actions" style="margin-bottom:8px">
-      <button type="submit" name="verb" value="approve" class="primary"{{if $.KillSwitch}} disabled title="Kill switch aktif"{{end}} data-confirm="Setujui semua usulan yang dicentang? Tiap alamat langsung diblokir sesuai durasinya.">Setujui terpilih</button>
-      <button type="submit" name="verb" value="reject" data-confirm="Tolak semua usulan yang dicentang?">Tolak terpilih</button>
-    </div>
-    {{end}}
-    <div class="table-scroll">
-      <table>
-        <thead><tr>{{if $.CanDecide}}<th><input type="checkbox" data-select-all="id" aria-label="Pilih semua"></th>{{end}}<th>Umur</th><th>Target</th><th>Efek</th><th>Alasan</th><th></th></tr></thead>
-        <tbody>
-        {{range .}}
-        <tr id="pa-{{.ID}}">
-          {{if $.CanDecide}}<td><input type="checkbox" name="id" value="{{.ID}}" aria-label="Pilih usulan {{.ID}}"></td>{{end}}
-          <td title="{{.CreatedAt.Format "2006-01-02 15:04"}}">{{age .CreatedAt}}</td>
-          <td><strong>{{ip .Target}}</strong></td>
-          <td title="{{.Type}}">{{actionLabel .Type}}{{if .TTLSeconds}} selama {{ttlLabel .TTLSeconds}}{{end}}</td>
-          <td>{{.Reason}}</td>
-          <td style="white-space:nowrap">
-            {{if $.CanDecide}}
-            <button type="submit" class="primary" formaction="/api/policy/{{.ID}}/approve"{{if $.KillSwitch}} disabled title="Kill switch aktif"{{end}} data-confirm="{{actionLabel .Type}} {{ip .Target}}{{if .TTLSeconds}} selama {{ttlLabel .TTLSeconds}}{{end}}?">Setujui</button>
-            <button type="submit" formaction="/api/policy/{{.ID}}/reject">Tolak</button>
-            {{else}}<span class="muted">perlu Admin Keamanan untuk menyetujui</span>{{end}}
-          </td>
-        </tr>
-        {{end}}
-        </tbody>
-      </table>
-    </div>
-  </form>
-</div>
-{{end}}{{end}}
+{{if eq .Tab "pending"}}{{template "pending_panel" .}}{{end}}
 
 {{if eq .Tab "alerts"}}{{with .Attention.Alerts}}
 <div class="panel">
@@ -279,3 +237,47 @@
 </div>
 {{end}}
 {{end}}
+
+{{define "pending_panel"}}{{with .Attention.Pending}}
+{{if $.KillSwitch}}
+<div class="panel notice-bad" role="alert">
+  <strong>Semua aksi dihentikan sementara (kill switch aktif).</strong>
+  <p>Usulan tidak bisa disetujui sampai kill switch dimatikan. Menolak tetap bisa. <a href="/policy">Buka pengaturan</a></p>
+</div>
+{{end}}
+<div class="panel">
+  <h3 class="attn-title">Aksi menunggu persetujuan <span class="badge badge-warn">{{len .}}</span></h3>
+  <p class="hint">Usulan yang tidak diputuskan dalam 7 hari gugur sendiri. Riwayat keputusan ada di <a href="/policy">Aturan &amp; riwayat</a>.</p>
+  <form method="POST" action="/api/policy/bulk">
+    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="return" value="{{$.PendingReturn}}">
+    {{if $.CanDecide}}
+    <div class="row-actions" style="margin-bottom:8px">
+      <button type="submit" name="verb" value="approve" class="primary"{{if $.KillSwitch}} disabled title="Kill switch aktif"{{end}} data-confirm="Setujui semua usulan yang dicentang? Tiap alamat langsung diblokir sesuai durasinya.">Setujui terpilih</button>
+      <button type="submit" name="verb" value="reject" data-confirm="Tolak semua usulan yang dicentang?">Tolak terpilih</button>
+    </div>
+    {{end}}
+    <div class="table-scroll">
+      <table>
+        <thead><tr>{{if $.CanDecide}}<th><input type="checkbox" data-select-all="id" aria-label="Pilih semua"></th>{{end}}<th>Umur</th><th>Target</th><th>Efek</th><th>Alasan</th><th></th></tr></thead>
+        <tbody>
+        {{range .}}
+        <tr id="pa-{{.ID}}">
+          {{if $.CanDecide}}<td><input type="checkbox" name="id" value="{{.ID}}" aria-label="Pilih usulan {{.ID}}"></td>{{end}}
+          <td title="{{.CreatedAt.Format "2006-01-02 15:04"}}">{{age .CreatedAt}}</td>
+          <td><strong>{{ip .Target}}</strong></td>
+          <td title="{{.Type}}">{{actionLabel .Type}}{{if .TTLSeconds}} selama {{ttlLabel .TTLSeconds}}{{end}}</td>
+          <td>{{.Reason}}</td>
+          <td style="white-space:nowrap">
+            {{if $.CanDecide}}
+            <button type="submit" class="primary" formaction="/api/policy/{{.ID}}/approve"{{if $.KillSwitch}} disabled title="Kill switch aktif"{{end}} data-confirm="{{actionLabel .Type}} {{ip .Target}}{{if .TTLSeconds}} selama {{ttlLabel .TTLSeconds}}{{end}}?">Setujui</button>
+            <button type="submit" formaction="/api/policy/{{.ID}}/reject">Tolak</button>
+            {{else}}<span class="muted">perlu Admin Keamanan untuk menyetujui</span>{{end}}
+          </td>
+        </tr>
+        {{end}}
+        </tbody>
+      </table>
+    </div>
+  </form>
+</div>
+{{end}}{{end}}

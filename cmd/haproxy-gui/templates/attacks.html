@@ -1,0 +1,97 @@
+{{define "attacks.html"}}{{template "chrome_header" .}}{{template "attacks_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "attacks_content"}}
+<h1>{{t .Language "nav_attacks"}}</h1>
+<p class="hint"><a href="/security/engine">Kejadian mesin deteksi</a> &middot; <a href="/reports/weekly">Laporan mingguan</a></p>
+{{if .Notice}}<p class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="status">{{.Notice}}</p>{{end}}
+
+<nav class="sec-tabs" aria-label="Tampilan serangan">
+  <a class="sec-tab{{if ne .Tab "manual"}} current{{end}}" href="/security"{{if ne .Tab "manual"}} aria-current="page"{{end}}>Daftar</a>
+  <a class="sec-tab{{if eq .Tab "manual"}} current{{end}}" href="/security?tab=manual"{{if eq .Tab "manual"}} aria-current="page"{{end}}>Cek manual ({{len .Attention.Pending}})</a>
+</nav>
+
+{{if eq .Tab "manual"}}
+{{if .Attention.Pending}}{{template "pending_panel" .}}
+{{else}}<p class="panel muted">Tidak ada usulan yang menunggu keputusan.</p>{{end}}
+{{else}}
+<div class="panel">
+  <form method="get" action="/security" class="attack-filter">
+    {{if .Scope.Site}}<input type="hidden" name="site" value="{{.Scope.Site}}">{{end}}
+    {{if ne .Scope.Range "1h"}}<input type="hidden" name="range" value="{{.Scope.Range}}">{{end}}
+    <label>Tampilan
+      <select name="preset">
+        <option value="">Semua</option>
+        <option value="waf" {{if eq .Filter.Preset "waf"}}selected{{end}}>Deteksi serangan</option>
+        <option value="login" {{if eq .Filter.Preset "login"}}selected{{end}}>Halaman masuk</option>
+        <option value="risk" {{if eq .Filter.Preset "risk"}}selected{{end}}>IP berskor tinggi</option>
+        <option value="logged" {{if eq .Filter.Preset "logged"}}selected{{end}}>Hanya dicatat</option>
+      </select>
+    </label>
+    <label>Lapisan
+      <select name="layer">
+        <option value="">Semua</option>
+        <option value="ip" {{if eq .Filter.Layer "ip"}}selected{{end}}>Daftar IP</option>
+        <option value="lim" {{if eq .Filter.Layer "lim"}}selected{{end}}>Batas permintaan</option>
+        <option value="bot" {{if eq .Filter.Layer "bot"}}selected{{end}}>Bot dan AI</option>
+        <option value="waf" {{if eq .Filter.Layer "waf"}}selected{{end}}>Deteksi serangan (tolak)</option>
+        <option value="waflog" {{if eq .Filter.Layer "waflog"}}selected{{end}}>Deteksi serangan (catat)</option>
+      </select>
+    </label>
+    <label>Hasil
+      <select name="outcome">
+        <option value="">Semua</option>
+        <option value="denied" {{if eq .Filter.Outcome "denied"}}selected{{end}}>Ditolak</option>
+        <option value="logged" {{if eq .Filter.Outcome "logged"}}selected{{end}}>Dicatat</option>
+      </select>
+    </label>
+    <label>IP <input type="text" name="ip" value="{{.Filter.IP}}"></label>
+    <label>Path memuat <input type="text" name="path" value="{{.Filter.Path}}" maxlength="200"></label>
+    <label>Negara <input type="text" name="country" value="{{.Filter.Country}}" maxlength="2" size="3" placeholder="ID"></label>
+    <label>Jaringan <input type="text" name="network" value="{{.Filter.Network}}" maxlength="200"></label>
+    <button type="submit" class="primary">Saring</button>
+    <a class="btn" href="/security">Hapus filter</a>
+    <button type="button" class="btn" data-save-view>Simpan tampilan</button>
+    <a class="btn" data-saved-view hidden href="/security">Buka tampilan tersimpan</a>
+  </form>
+</div>
+
+<p class="summary-lead"><strong>{{.Requests}}</strong> permintaan dalam <strong>{{.Incidents}}</strong> kejadian cocok dengan filter ini.</p>
+
+<div class="panel">
+  <svg class="attack-chart" viewBox="0 0 {{.ChartWidth}} 100" preserveAspectRatio="none" role="img" aria-label="Grafik permintaan yang ditolak dan dicatat menurut waktu">
+    {{range .Bars}}<g><title>{{.Title}}</title><rect class="bar-hit" x="{{.X}}" y="0" width="10" height="100"/><rect class="bar-denied" x="{{.X}}" y="{{.DeniedY}}" width="8" height="{{.DeniedH}}"/><rect class="bar-logged" x="{{.X}}" y="{{.LoggedY}}" width="8" height="{{.LoggedH}}"/></g>{{end}}
+  </svg>
+  <p class="hint"><span class="legend legend-denied">Ditolak</span> <span class="legend legend-logged">Dicatat</span></p>
+</div>
+
+<div class="panel">
+  <div class="flow-head">
+    <h3>Sumber teratas</h3>
+    <a href="{{.ExportURL}}">Unduh CSV</a>
+  </div>
+  {{if not .Rows}}
+  <p class="muted">Tidak ada permintaan yang cocok. Pencatatan lapisan diaktifkan di <a href="/">Ringkasan</a>.</p>
+  {{else}}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>IP</th><th>Negara</th><th>Domain dan path terakhir</th><th>Lapisan</th><th>Hasil</th><th>Jumlah</th><th>Terakhir</th></tr></thead>
+      <tbody>
+      {{range .Rows}}
+      <tr>
+        <td><a href="/security/ip/{{.IP}}">{{.IP}}</a></td>
+        <td>{{or .Country "-"}}</td>
+        <td><span class="log-line">{{.Site}}{{.Path}}</span></td>
+        <td>{{.Layer}}</td>
+        <td><span class="badge {{if eq .Outcome "denied"}}badge-down{{else}}badge-warn{{end}}">{{if eq .Outcome "denied"}}Ditolak{{else}}Dicatat{{end}}</span></td>
+        <td>{{.N}}</td>
+        <td>{{.Last.Format "02 Jan 15:04"}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{if gt .Incidents (len .Rows)}}<p class="hint">Menampilkan {{len .Rows}} dari {{.Incidents}} kejadian. CSV memuat semuanya.</p>{{end}}
+  {{end}}
+</div>
+{{end}}
+{{end}}
