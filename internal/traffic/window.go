@@ -2,6 +2,7 @@ package traffic
 
 import (
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,10 +18,11 @@ const (
 // WindowQuery asks for the requests of the window ending at Now, in buckets of
 // Step, optionally for one host (normalised).
 type WindowQuery struct {
-	Now    time.Time
-	Window time.Duration
-	Step   time.Duration
-	Host   string
+	Now     time.Time
+	Window  time.Duration
+	Step    time.Duration
+	Host    string
+	Keyword string // case-insensitive match on the raw line
 }
 
 // WindowStats is what one pass over the log yields.
@@ -53,6 +55,7 @@ func ScanWindow(path string, q WindowQuery) (WindowStats, error) {
 	sources, paths, hosts := map[string]int{}, map[string]int{}, map[string]int{}
 	backendReq, backendMs := map[string]int{}, map[string]float64{}
 	sumLatency := 0.0
+	keyword := strings.ToLower(strings.TrimSpace(q.Keyword))
 
 	err := haproxylog.Scan(path, func(l haproxylog.Line) {
 		if l.ClientIP == "" || l.Time.IsZero() {
@@ -66,6 +69,9 @@ func ScanWindow(path string, q WindowQuery) (WindowStats, error) {
 		}
 		i := int(l.Time.Sub(first) / q.Step)
 		if i >= n {
+			return
+		}
+		if keyword != "" && !strings.Contains(strings.ToLower(l.Raw), keyword) {
 			return
 		}
 		b := &st.Buckets[i]
@@ -122,6 +128,7 @@ type windowKey struct {
 	path         string
 	window, step time.Duration
 	host         string
+	keyword      string
 }
 
 type windowEntry struct {
@@ -141,7 +148,7 @@ type WindowCache struct {
 func (c *WindowCache) Get(path string, q WindowQuery) (WindowStats, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	key := windowKey{path, q.Window, q.Step, q.Host}
+	key := windowKey{path, q.Window, q.Step, q.Host, q.Keyword}
 	if e, ok := c.entries[key]; ok && q.Now.Sub(e.at) < windowTTL {
 		return e.stats, nil
 	}

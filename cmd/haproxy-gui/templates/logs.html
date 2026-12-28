@@ -22,14 +22,16 @@
 {{end}}
 
 <div class="panel" id="request-chart">
-  <h3 class="attn-title">Traffic per Jam <span class="badge">60 menit</span></h3>
+  <h3 class="attn-title">Permintaan <span class="badge">{{.Heading}}</span></h3>
   {{if .Chart.Points}}
-  {{template "line_chart" (chartView .Chart "Permintaan per menit, 60 menit terakhir" "Permintaan")}}
+  {{template "line_chart" (chartView .Chart "Permintaan" "Permintaan" .Per)}}
   {{else}}<p class="muted">Belum ada data trafik</p>{{end}}
 </div>
 
 <div class="panel">
   <form method="get" action="/logs" class="filter-form">
+    {{if .Scope.Site}}<input type="hidden" name="site" value="{{.Scope.Site}}">{{end}}
+    {{if eq .Scope.Range "24h"}}<input type="hidden" name="range" value="24h">{{end}}
     <div>
       <label class="hint field-label" for="log-date">{{t .Language "logs_filter_date"}}</label>
       <input type="date" id="log-date" name="date" value="{{.Date}}" max="{{.Today}}">
@@ -43,7 +45,7 @@
     </div>
     {{if or .Date .Keyword}}
     <div>
-      <a class="btn" href="/logs">{{t .Language "logs_btn_clear"}}</a>
+      <a class="btn" href="{{.Scope.Link "/logs"}}">{{t .Language "logs_btn_clear"}}</a>
     </div>
     {{end}}
     <div>

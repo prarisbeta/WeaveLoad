@@ -52,6 +52,8 @@ type Filter struct {
 	Date    time.Time
 	Keyword string
 	Limit   int
+	Host    string    // normalised host; "" means every host
+	Since   time.Time // drop older lines; zero means no bound
 }
 
 // DefaultLimit caps how many matching lines Read returns, so a busy log
@@ -227,6 +229,12 @@ func Read(path string, filter Filter) ([]Line, error) {
 		}
 		l := parseLine(raw)
 		if wantDate && (l.Time.IsZero() || !sameDay(l.Time, filter.Date)) {
+			continue
+		}
+		if filter.Host != "" && NormalizeHost(l.Host) != filter.Host {
+			continue
+		}
+		if !filter.Since.IsZero() && l.Time.Before(filter.Since) {
 			continue
 		}
 		window = append(window, l)

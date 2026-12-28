@@ -221,7 +221,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 	if err := os.WriteFile(logPath, []byte("Sep 25 09:00:00 haproxy-cni haproxy[100]: 10.0.0.2:2222 [25/Sep/2026:09:00:00.000] http_in http_oms/node1 0/0/0/1/1 404 200 - - ---- 1/1/0/0/0 0/0 \"GET /missing HTTP/1.1\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	mux.Handle("GET /logs", &web.LogHandler{Path: logPath, Templates: realTemplates(t)})
+	mux.Handle("GET /logs", &web.LogHandler{Path: logPath, Templates: realTemplates(t), Now: func() time.Time { return time.Date(2026, 9, 25, 9, 10, 0, 0, time.Local) }})
 	mux.Handle("GET /ask", &web.CopilotPageHandler{Templates: realTemplates(t), Enabled: true})
 	mux.Handle("GET /security/blocked", &web.BlockedPage{Deps: blocked.Deps{Policy: ps, Events: ps}, Templates: realTemplates(t)})
 	mux.Handle("POST /api/ai/ask", &web.CopilotAskHandler{
@@ -295,6 +295,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"ask_result.html", http.MethodPost, "/api/ai/ask", url.Values{"question": {"kenapa lambat?"}}, "Linimasa korelasi"},
 		{"ask_result_recs", http.MethodPost, "/api/ai/ask", url.Values{"question": {"kenapa lambat?"}}, "203.0.113.77"},
 		{"fleet.html", http.MethodGet, "/fleet", nil, "site-b"},
+		{"logs_scope_form", http.MethodGet, "/logs?range=24h", nil, `name="range" value="24h"`},
 		{"logs_4xx_tile", http.MethodGet, "/logs", nil, `id="log-4xx"`},
 		{"fleet_tiles", http.MethodGet, "/fleet", nil, `id="fleet-tiles"`},
 		{"fleet_setup.html", http.MethodGet, "/fleet/setup", nil, "Langkah 1"},

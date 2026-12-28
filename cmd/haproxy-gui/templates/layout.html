@@ -134,7 +134,9 @@
     <header class="app-header">
       <button type="button" id="sidebar-toggle" class="icon-btn sidebar-toggle" aria-label="{{t .Language "shell_collapse"}}" title="{{t .Language "shell_collapse"}}">&#9776;</button>
       <div class="crumbs">{{if .Scope.Site}}{{.Scope.Site}}{{else}}{{t .Language "nav_all_domains"}}{{end}}{{range .Crumbs}} <span aria-hidden="true">/</span> {{t $.Language .}}{{end}}</div>
-      {{if .Scoped}}
+      {{if and .Scoped .RangeOff}}
+      <span class="seg" aria-disabled="true" title="Tanggal dipilih, rentang diabaikan"><span>1 jam</span><span>24 jam</span></span>
+      {{else if .Scoped}}
       <nav class="seg" aria-label="Rentang waktu">
         <a href="{{.RangeLink "1h"}}"{{if eq .Scope.Range "1h"}} aria-current="true"{{end}}>1 jam</a>
         <a href="{{.RangeLink "24h"}}"{{if eq .Scope.Range "24h"}} aria-current="true"{{end}}>24 jam</a>

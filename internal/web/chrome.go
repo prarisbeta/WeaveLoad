@@ -32,6 +32,7 @@ type Chrome struct {
 	SitesErr bool
 	Scope    Scope
 	Scoped   bool
+	RangeOff bool // the page ignores the range right now (a date is chosen)
 }
 
 // NewChrome builds Chrome for the current request. Call once per handler,
