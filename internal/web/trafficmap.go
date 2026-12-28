@@ -49,6 +49,18 @@ type mapView struct {
 	TwoHours   bool // a one hour range reads two hourly buckets
 
 	GeoOff, Empty, Failed, MarksOff bool
+
+	LiveURL string // empty when the viewer may not see addresses
+	Events  []liveEvent
+}
+
+// addLive adds the newest refused and logged requests, which carry addresses.
+func (m *TrafficMap) addLive(v *mapView, site string, canSecurity bool) {
+	if !canSecurity {
+		return
+	}
+	v.LiveURL = "/api/summary/live?" + url.Values{"site": {site}}.Encode()
+	v.Events = (&SummaryBuilder{Rollup: m.Rollup, Now: m.Now}).live(site, "")
 }
 
 var mapFilters = []struct{ Value, Name string }{{"", "Semua"}, {"denied", "Ditolak"}, {"logged", "Dicatat"}}

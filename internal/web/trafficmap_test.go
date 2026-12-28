@@ -88,3 +88,22 @@ func TestMapStates(t *testing.T) {
 		t.Errorf("geo off = %+v", v)
 	}
 }
+
+type liveRollup struct{ mapRollup }
+
+func (liveRollup) Events(store.RollupQuery, int) ([]store.RollupEvent, error) {
+	return []store.RollupEvent{{IP: "192.0.2.9", Country: "SG", Outcome: "denied", Layer: "geo", N: 1}}, nil
+}
+
+func TestMapLive(t *testing.T) {
+	m := testMap(liveRollup{})
+	v := m.build(Scope{Range: "1h"}, "")
+	m.addLive(v, "a.id", false)
+	if v.LiveURL != "" || len(v.Events) != 0 {
+		t.Errorf("without view_security: %+v", v)
+	}
+	m.addLive(v, "a.id", true)
+	if v.LiveURL != "/api/summary/live?site=a.id" || len(v.Events) != 1 || v.Events[0].IP != "192.0.2.9" {
+		t.Errorf("live = %q %+v", v.LiveURL, v.Events)
+	}
+}

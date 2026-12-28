@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/traffic"
 )
 
@@ -49,6 +50,7 @@ func (h *TrafficHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	if h.Map != nil {
 		data.Origin = h.Map.build(scope, r.URL.Query().Get("map"))
+		h.Map.addLive(data.Origin, scope.Site, chrome.User.Role.Can(store.CapViewSecurity))
 	}
 	if scope.Range == "7d" {
 		data.LongRange = true

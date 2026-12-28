@@ -40,5 +40,12 @@
   {{end}}
   <p class="hint">IP Geolocation by <a href="https://db-ip.com" rel="noopener noreferrer">DB-IP</a></p>
   {{end}}
+  {{if .LiveURL}}
+  <div class="flow-head">
+    <h3>Kejadian langsung</h3>
+    <button type="button" class="btn" data-live-pause aria-pressed="false">Jeda</button>
+  </div>
+  <div hx-get="{{.LiveURL}}" hx-trigger="every 5s [!window.guiLivePaused]" hx-swap="innerHTML">{{template "summary_live" .Events}}</div>
+  {{end}}
 </section>
 {{end}}

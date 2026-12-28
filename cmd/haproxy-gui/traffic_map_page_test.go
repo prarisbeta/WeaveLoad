@@ -45,3 +45,26 @@ func TestTrafficMapTemplate(t *testing.T) {
 		t.Error("empty state missing")
 	}
 }
+
+func TestTrafficMapLiveTemplate(t *testing.T) {
+	tpl, err := template.New("").Funcs(web.TemplateFuncs()).ParseFS(templatesFS, "templates/*.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	if err := tpl.ExecuteTemplate(&b, "traffic_map", map[string]any{"GeoOff": true, "LiveURL": "/api/summary/live?site=a.id"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`hx-get="/api/summary/live?site=a.id"`, "every 5s", "data-live-pause", "Belum ada permintaan yang ditolak"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	b.Reset()
+	if err := tpl.ExecuteTemplate(&b, "traffic_map", map[string]any{"GeoOff": true}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(b.String(), "hx-get") {
+		t.Error("no live list without a URL")
+	}
+}
