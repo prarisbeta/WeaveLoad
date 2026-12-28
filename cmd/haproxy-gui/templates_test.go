@@ -210,7 +210,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 	}
 
 	mux := http.NewServeMux()
-	mux.Handle("GET /{$}", &web.DashboardHandler{Stats: fixedStats(previewStats), Templates: realTemplates(t), Attention: ps})
+	mux.Handle("GET /{$}", &web.DashboardHandler{Stats: fixedStats(previewStats), Templates: realTemplates(t)})
 	mux.Handle("GET /fleet", &web.FleetPageHandler{Hub: &fleet.Hub{Repo: ps, Token: "t"}, Enabled: true, Templates: realTemplates(t)})
 	fsetup := &web.FleetSetup{Manager: &fleet.Manager{Store: ps}, Templates: realTemplates(t)}
 	mux.HandleFunc("GET /fleet/setup", fsetup.Page)
@@ -326,7 +326,6 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"nav_group_keamanan", http.MethodGet, "/secops", nil, `>Keamanan</div>`},
 		{"nav_group_sistem", http.MethodGet, "/secops", nil, `>Sistem</div>`},
 		{"secops_attacks_per_frontend", http.MethodGet, "/secops", nil, "fe_oms_public"},
-		{"dashboard_needs_attention", http.MethodGet, "/", nil, "aksi menunggu persetujuan"},
 		{"secops_other_blocks", http.MethodGet, "/secops?tab=blocked", nil, "198.51.100.7"},
 		{"secops_security_trend", http.MethodGet, "/secops", nil, `id="security-trend"`},
 		{"secops_tiles", http.MethodGet, "/secops", nil, `class="stat-tile"`},

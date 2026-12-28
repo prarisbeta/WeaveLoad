@@ -143,7 +143,7 @@ func buildRoutes(d routeDeps) http.Handler {
 
 	// --- viewer (read-only) ---
 	summary := &web.SummaryBuilder{Rollup: d.store, Config: d.cfgfile, GeoOn: d.geo != nil}
-	dashboard := &web.DashboardHandler{Summary: summary, Stats: d.runtime, Sys: d.sys, DiskPaths: d.cfg.SysDiskPaths, Templates: d.templates, Attention: d.store, LogPath: d.cfg.LogPath}
+	dashboard := &web.DashboardHandler{Summary: summary, Stats: d.runtime, Sys: d.sys, DiskPaths: d.cfg.SysDiskPaths, Templates: d.templates, LogPath: d.cfg.LogPath}
 	mux.Handle("GET /{$}", chain(dashboard, requireAuth))
 	mux.Handle("GET /api/dashboard", chain(dashboard, requireAuth))
 	mux.Handle("GET /api/summary/live", chain(&web.SummaryLive{Summary: summary, Templates: d.templates}, requireAuth, requireViewSecurity))

@@ -39,17 +39,6 @@
   {{template "line_chart" (chartView .Chart "Permintaan per menit" "Permintaan")}}
 </div>
 {{end}}
-{{with .Attn}}{{if .Total}}
-<div class="panel" id="needs-attention">
-  <h3 class="attn-title">Perlu perhatian <span class="badge badge-warn">{{.Total}}</span></h3>
-  <ul class="plain-list">
-    {{if .Pending}}<li><a href="/secops?tab=pending">{{len .Pending}} aksi menunggu persetujuan</a></li>{{end}}
-    {{if .Alerts}}<li><a href="/secops?tab=alerts">{{len .Alerts}} peringatan aktif</a></li>{{end}}
-    {{if .Incidents}}<li><a href="/secops?tab=incidents">{{len .Incidents}} insiden terbuka</a></li>{{end}}
-  </ul>
-</div>
-{{end}}{{end}}
-
 {{if not .Snapshot.Backends}}
 <div class="panel">
   <h3>{{t $.Language "dash_frontends_title"}}</h3>

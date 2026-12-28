@@ -45,7 +45,6 @@ type dashboardData struct {
 	CanOperate bool
 	CanAdmin   bool
 	Sys        sysinfo.Snapshot
-	Attn       *attention // pending actions, alerts, incidents; nil when not shown
 	Chart      requestChart
 	Summary    *summaryView // nil without a rollup
 }
@@ -57,9 +56,6 @@ type DashboardHandler struct {
 	Sys       SysSampler
 	DiskPaths []string
 	Templates *template.Template
-	// Attention, when set, adds the "Perlu perhatian" panel for users who may
-	// view security data.
-	Attention SecopsStore
 	// LogPath is the access log behind the one-hour request chart.
 	LogPath string
 	chart   chartCache
@@ -94,19 +90,12 @@ func (h *DashboardHandler) buildData(r *http.Request) (dashboardData, *statusErr
 	if h.Sys != nil {
 		sys = h.Sys.Read(h.DiskPaths)
 	}
-	var attn *attention
-	if h.Attention != nil && u.Role.Can(store.CapViewSecurity) {
-		if a, err := collectAttention(h.Attention); err == nil {
-			attn = &a
-		}
-	}
 	return dashboardData{
 		Chrome:     NewChrome(r, "dashboard"),
 		Snapshot:   snap,
 		CanOperate: u.Role.Can(store.CapRuntimeControl),
 		CanAdmin:   u.Role.Can(store.CapManageConfig),
 		Sys:        sys,
-		Attn:       attn,
 		Chart:      h.chart.get(h.LogPath, time.Now()),
 	}, nil
 }
