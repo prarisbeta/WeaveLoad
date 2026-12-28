@@ -37,7 +37,7 @@ Tahap 2 sampai 6 masing-masing mendapat spec sendiri. Keputusan yang mengikat se
 
 ## Hubungan dengan spec sebelumnya
 
-Dokumen ini menggantikan bagian berikut dari `2026-12-12-command-center-ui-design.md`: empat grup menu, tema bawaan gelap, susunan header, dan larangan huruf web. Aturan lain di sana tetap berlaku: tanpa framework JavaScript baru, tanpa atribut `style=` baru, semua warna lewat token, dan grafik SVG yang dibuat server.
+Dokumen ini menggantikan bagian berikut dari `2026-12-12-command-center-ui-design.md`: empat grup menu, susunan header, dan larangan huruf web. Aturan lain di sana tetap berlaku: tema bawaan gelap, tanpa framework JavaScript baru, tanpa atribut `style=` baru, semua warna lewat token, dan grafik SVG yang dibuat server.
 
 ## Rancangan
 
@@ -59,21 +59,20 @@ Daftar menu pindah dari markup ke data Go di `internal/web/nav.go`. Setiap butir
 | | Batas laju | `/queue` | `view_queue` |
 | Keamanan | Pusat Keamanan | `/secops` | `view_security` |
 | | IP Diblok | `/security/blocked` | `view_security` |
-| | WAF | `/waf` | `view_security` |
-| | Aturan otomatis | `/policy` | `view_security` |
-| | Insiden | `/incidents` | `view_security` |
 | | Tanya AI | `/ask` | `view_security` |
-| Tampilan | Halaman error | `/config/error-pages` | `manage_config` |
 | Sistem | Konfigurasi | `/config` | `manage_config` |
+| | Halaman error | `/config/error-pages` | `manage_config` |
 | | Fleet | `/fleet` | `view_security` |
 | | Integrasi dan AI | `/ai-integrations` | `manage_settings` |
 | | Pengguna | `/users` | `manage_users` |
 | | Jejak audit | `/audit` | `view_audit` |
 | | Pengaturan | `/settings` | `manage_settings` |
 
-Hak akses di tabel sama dengan sidebar sekarang. Tabel ini hanya mengatur apa yang ditampilkan; pemeriksaan pada rute tidak berubah.
+Hak akses di tabel sama dengan yang berlaku sekarang. Tabel ini hanya mengatur apa yang ditampilkan; pemeriksaan pada rute tidak berubah.
 
-"Serangan" membuka halaman Kejadian yang ada sekarang, sampai Tahap 2 menggantinya. Laporan mingguan tetap dibuka dari halaman itu. Halaman error memakai kunci halaman sendiri, tidak lagi menyalakan menu Konfigurasi. Baris tab di halaman keamanan tetap ada.
+"Serangan" membuka halaman Kejadian yang ada sekarang, sampai Tahap 2 menggantinya. Laporan mingguan tetap dibuka dari halaman itu. Halaman error memakai kunci halaman sendiri, tidak lagi menyalakan menu Konfigurasi.
+
+WAF, Aturan otomatis, dan Insiden tidak punya butir di sidebar. Ketiganya dibuka lewat baris tab Pusat Keamanan yang sudah ada: Perhatian, Kejadian, Insiden, Aturan otomatis, WAF, Jejak audit. Tab "Policy" berganti nama menjadi "Aturan otomatis". Di ketiga halaman itu butir Pusat Keamanan menyala, dan remah jalan menulis induknya, misalnya "Semua domain / Pusat Keamanan / WAF". Alamat halaman tidak berubah.
 
 ### 2. Sidebar
 
@@ -149,11 +148,11 @@ Hanya file log aktif yang dibaca. Bila baris tertuanya lebih baru dari awal rent
 
 Nama token yang ada tidak berubah, sehingga halaman lama ikut berubah tanpa disunting. Setiap warna status selalu ditemani teks atau ikon.
 
-Tema terang menjadi bawaan, mengikuti gambar. Pilihan tema yang sudah tersimpan di browser tetap menang. Pengguna yang belum pernah menekan tombol tema akan melihat perubahan dari gelap ke terang.
+Tema gelap tetap menjadi bawaan. Tema terang, yang mengikuti gambar, dipilih lewat tombol tema. Pilihan yang sudah tersimpan di browser tetap menang.
 
-Kartu berlatar putih, bergaris tipis, bersudut 14 px, dengan bayangan sangat tipis di tema terang dan tanpa bayangan di tema gelap. Tab memakai garis bawah. Filter memakai chip. Pilihan ganda pendek memakai tombol bersegmen.
+Kartu memakai `--surface`, bergaris tipis, bersudut 14 px, dengan bayangan sangat tipis di tema terang dan tanpa bayangan di tema gelap. Tab memakai garis bawah. Filter memakai chip. Pilihan ganda pendek memakai tombol bersegmen.
 
-Huruf: Plus Jakarta Sans (lisensi SIL OFL 1.1), satu file variabel woff2 subset Latin, disajikan dari `/static` bersama teks lisensinya. Mengunduh file ini perlu izin pengguna. Tanpa izin, huruf sistem yang sekarang dipakai dan bagian lain tidak terpengaruh. Bahasa Mandarin dan Jepang selalu memakai huruf sistem.
+Huruf: Plus Jakarta Sans (lisensi SIL OFL 1.1), satu file variabel woff2 subset Latin, disajikan dari `/static` bersama teks lisensinya. Pengguna sudah setuju memakai huruf ini; sumber dan ukuran file disebutkan sebelum diunduh. Bila file gagal dimuat, browser memakai huruf sistem. Bahasa Mandarin dan Jepang selalu memakai huruf sistem.
 
 ### 8. Lembar gaya
 
@@ -183,13 +182,13 @@ Teks baru mendapat kunci Indonesia dan Inggris. Mandarin dan Jepang memakai cada
 
 ## Pengujian
 
-- Menu: setiap dari 8 peran melihat butir yang sama seperti sekarang, ditambah Domain dan, bagi pemilik `manage_config`, Halaman error; grup kosong hilang; setiap alamat di daftar punya rute.
+- Menu: setiap dari 8 peran melihat tepat butir menurut tabel di bagian 1; tab Pusat Keamanan memuat WAF, Aturan otomatis, dan Insiden; grup kosong hilang; setiap alamat di daftar punya rute.
 - Cakupan: domain tidak dikenal, huruf besar, port, dan nilai rentang yang salah.
 - Hitungan trafik: jumlah per ember sama dengan total, saringan domain, log yang mulai di tengah rentang, log kosong, dan baris rusak.
 - Pencarian: IP, domain, teks bebas, `//situs-lain`, dan pengguna tanpa hak akses.
 - Kontras: tes membaca token dari `app.css` dan memastikan pasangan teks dan latar minimal 4,5:1 di kedua tema. Nilai warna di atas boleh digeser sedikit bila tes ini gagal.
 - Warna langsung: tes menolak nilai heksadesimal di template, kecuali pratinjau halaman error yang memang meniru halaman pengunjung.
-- Tes template yang ada tetap lulus. Tes yang mengunci grup menu lama, tema bawaan gelap, dan letak CSS di `layout.html` disesuaikan dengan dokumen ini.
+- Tes template yang ada tetap lulus. Tes yang mengunci grup menu lama dan letak CSS di `layout.html` disesuaikan dengan dokumen ini.
 - Pemeriksaan visual semua halaman pada 1280 px dan 375 px, di kedua tema, dibandingkan dengan gambar acuan.
 - Waktu buka `/traffic?range=24h` diukur dengan log 200.000 baris. Sasaran: pembacaan pertama di bawah 3 detik.
 
@@ -200,7 +199,7 @@ Satu rilis, dipasang di server 2 lebih dulu, lalu server 1 setelah diperiksa. `a
 ## Risiko
 
 - Mengganti token mengubah semua halaman sekaligus. Penangkalnya tes warna langsung dan pemeriksaan visual setiap halaman.
-- Menu berpindah tempat. Alamat halaman tidak berubah, jadi bookmark dan tautan notifikasi tetap berlaku.
+- Menu berpindah tempat, dan tiga halaman keamanan kini satu klik lebih jauh. Alamat halaman tidak berubah, jadi bookmark dan tautan notifikasi tetap berlaku.
 - Membaca log 24 jam memakai CPU server yang juga menjalankan HAProxy. Penangkalnya simpanan 30 detik dan satu pembacaan pada satu waktu.
 
 ## Di luar Tahap 1
