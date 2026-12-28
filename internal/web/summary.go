@@ -31,7 +31,7 @@ var layerNames = []struct{ Code, Name string }{
 	{"geo", "Negara dan jaringan"},
 	{"lim", "Batas permintaan"},
 	{"bot", "Bot dan AI"},
-	{"", "Cek browser"},
+	{"challenge", "Cek browser"},
 	{"waf", "Deteksi serangan"},
 }
 
@@ -141,6 +141,12 @@ func layerStates(content string) map[string]string {
 		out["bot"] = "on"
 	case watch:
 		out["bot"] = "watch"
+	}
+	switch on, watch := haproxycfg.ChallengeRules(content); {
+	case on:
+		out["challenge"] = "on"
+	case watch:
+		out["challenge"] = "watch"
 	}
 	switch haproxycfg.GeoMode(content) {
 	case "deny":

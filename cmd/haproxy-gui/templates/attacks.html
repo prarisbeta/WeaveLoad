@@ -36,6 +36,8 @@
         <option value="lim" {{if eq .Filter.Layer "lim"}}selected{{end}}>Batas permintaan</option>
         <option value="bot" {{if eq .Filter.Layer "bot"}}selected{{end}}>Bot dan AI</option>
         <option value="waf" {{if eq .Filter.Layer "waf"}}selected{{end}}>Deteksi serangan (tolak)</option>
+        <option value="challenge" {{if eq .Filter.Layer "challenge"}}selected{{end}}>Cek browser</option>
+        <option value="challengelog" {{if eq .Filter.Layer "challengelog"}}selected{{end}}>Cek browser (catat)</option>
         <option value="waflog" {{if eq .Filter.Layer "waflog"}}selected{{end}}>Deteksi serangan (catat)</option>
       </select>
     </label>

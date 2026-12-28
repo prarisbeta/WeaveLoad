@@ -31,7 +31,8 @@ for oldbak in /etc/haproxy/haproxy.cfg.bak-*; do
   fi
 done
 install -d -o root -g haproxy -m 775 /etc/haproxy/maps
-for mapfile in blocklist_ip.lst allowlist_ip.lst ratelimit_host.map hosts_http.map hosts_https.map https_redirect.lst admin_allow.lst geo_block.lst bot_deny.lst bot_log.lst; do
+install -o root -g haproxy -m 644 "$HERE/challenge.html" /etc/haproxy/challenge.html
+for mapfile in blocklist_ip.lst allowlist_ip.lst ratelimit_host.map hosts_http.map hosts_https.map https_redirect.lst admin_allow.lst geo_block.lst bot_deny.lst bot_log.lst challenge_on.lst challenge_log.lst challenge_exempt.lst; do
   if [ ! -f "/etc/haproxy/maps/$mapfile" ]; then
     echo "# $mapfile - managed by haproxy-gui" > "/etc/haproxy/maps/$mapfile"
     chown root:haproxy "/etc/haproxy/maps/$mapfile"

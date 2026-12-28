@@ -79,6 +79,9 @@ var StandardMapFiles = []string{
 	"/etc/haproxy/maps/geo_block.lst",
 	"/etc/haproxy/maps/bot_deny.lst",
 	"/etc/haproxy/maps/bot_log.lst",
+	"/etc/haproxy/maps/challenge_on.lst",
+	"/etc/haproxy/maps/challenge_log.lst",
+	"/etc/haproxy/maps/challenge_exempt.lst",
 }
 
 // EnsureDefaultMapFiles creates any missing map/ACL files in /etc/haproxy/maps so

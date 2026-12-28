@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Memeriksa browser</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 32rem; margin: 18vh auto; padding: 0 1.5rem; text-align: center; color: #1c2430; background: #f6f7fb; }
+@media (prefers-color-scheme: dark) { body { color: #e6e9ef; background: #12151c; } }
+</style>
+</head>
+<body>
+<h1>Memeriksa browser Anda</h1>
+<p id="msg" role="status">Tunggu beberapa detik. Halaman akan terbuka sendiri.</p>
+<p lang="en">Checking your browser. The page opens by itself.</p>
+<noscript><p><strong>Aktifkan JavaScript untuk melanjutkan. Enable JavaScript to continue.</strong></p></noscript>
+<p id="seed" hidden>%[var(txn.gui_ch_seed)]</p>
+<script>
+(async function () {
+  var msg = document.getElementById('msg');
+  var seed = document.getElementById('seed').textContent.trim();
+  var fail = function (text) { msg.textContent = text; };
+  if (!window.crypto || !window.crypto.subtle) {
+    return fail('Browser ini tidak bisa menjalankan pemeriksaan. Buka lewat HTTPS dengan browser terbaru.');
+  }
+  try {
+    // Stop after two answers that did not let us through, instead of reloading forever.
+    var key = 'gui_pow_' + seed;
+    var tries = Number(sessionStorage.getItem(key) || 0);
+    if (tries >= 2 || !navigator.cookieEnabled) {
+      return fail('Browser menolak cookie atau jam berbeda. Izinkan cookie lalu muat ulang.');
+    }
+    var text = new TextEncoder();
+    for (var n = 0; ; n++) {
+      var sum = new Uint8Array(await crypto.subtle.digest('SHA-256', text.encode(seed + '.' + n)));
+      if (sum[0] === 0 && sum[1] === 0) break;
+    }
+    sessionStorage.setItem(key, tries + 1);
+    document.cookie = 'gui_pow=' + n + '; Path=/; Max-Age=86400; SameSite=Lax; Secure';
+    location.reload();
+  } catch (e) {
+    fail('Pemeriksaan gagal. Izinkan cookie dan penyimpanan situs, lalu muat ulang.');
+  }
+})();
+</script>
+</body>
+</html>

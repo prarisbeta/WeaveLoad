@@ -20,7 +20,7 @@ mkdir -p "$DIST/bin" "$DIST/deploy"
 cp bin/haproxy-gui bin/konsolgw-mcp "$DIST/bin/"
 # The WAF agent binary is built separately; when present it ships in the release.
 [ -f bin/waf-agent ] && cp bin/waf-agent "$DIST/bin/"
-cp deploy/*.sh deploy/*.service deploy/*.example deploy/*.snippet deploy/sudoers.haproxy-gui "$DIST/deploy/"
+cp deploy/*.sh deploy/*.service deploy/*.example deploy/*.snippet deploy/*.html deploy/sudoers.haproxy-gui "$DIST/deploy/"
 if [ -d "deploy/errors" ]; then
   cp -r deploy/errors "$DIST/deploy/"
 fi
