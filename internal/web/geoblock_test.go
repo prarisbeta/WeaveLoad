@@ -216,3 +216,52 @@ func TestISOCountries(t *testing.T) {
 		t.Errorf("%d countries, want 249", len(seen))
 	}
 }
+
+func TestRebuildAppliesOnlyWhenChanged(t *testing.T) {
+	f := newGeoFixture(t)
+	f.save(geoForm("log", "ID", ""))
+	f.cfg.active = f.cfg.savedDrafts[0]
+	if err := f.g.Rebuild(); err != nil || len(f.cfg.savedDrafts) != 1 {
+		t.Fatalf("same database applied again: %v, %d drafts", err, len(f.cfg.savedDrafts))
+	}
+	f.lists.byCode["ID"] = []string{"1.0.1.0/24"}
+	if err := f.g.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	if f.list() != "1.0.1.0/24\n" || len(f.cfg.savedDrafts) != 2 || f.g.setting().Ranges != 1 {
+		t.Errorf("list %q, drafts %d, setting %+v", f.list(), len(f.cfg.savedDrafts), f.g.setting())
+	}
+	if u := f.audit.entries[len(f.audit.entries)-1].UserEmail; u != "system" {
+		t.Errorf("audit user %q", u)
+	}
+}
+
+func TestRebuildKeepsFileOnError(t *testing.T) {
+	f := newGeoFixture(t)
+	f.save(geoForm("deny", "ID", ""))
+	f.cfg.active = f.cfg.savedDrafts[0]
+	before := f.list()
+	for name, broke := range map[string]func(){
+		"unreadable": func() { f.lists.err = errors.New("corrupt") },
+		"empty":      func() { f.lists.err, f.lists.byCode["ID"] = nil, nil },
+	} {
+		broke()
+		if err := f.g.Rebuild(); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+		if f.list() != before || len(f.cfg.savedDrafts) != 1 || f.g.setting().Error == "" {
+			t.Errorf("%s: list %q, setting %+v", name, f.list(), f.g.setting())
+		}
+	}
+	f.lists.byCode["ID"] = []string{"1.0.0.0/24", "2001:db9::/32"}
+	if err := f.g.Rebuild(); err != nil || f.g.setting().Error != "" {
+		t.Errorf("error not cleared: %v %+v", err, f.g.setting())
+	}
+}
+
+func TestRebuildDoesNothingWhenOff(t *testing.T) {
+	f := newGeoFixture(t)
+	if err := f.g.Rebuild(); err != nil || len(f.cfg.savedDrafts) != 0 || f.list() != "" {
+		t.Errorf("off: %v", err)
+	}
+}

@@ -459,6 +459,7 @@ func run() error {
 		fleetCollect:     fleetCollect,
 		intel:            intel,
 		geo:              geo,
+		background:       intelCtx,
 		wafClient:        wafClient,
 		wafConfig:        wafConfig,
 		wafControl:       &waf.Control{Script: "/usr/local/sbin/haproxy-gui-waf", SudoBin: cfg.SudoBin},

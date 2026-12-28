@@ -88,6 +88,7 @@ type routeDeps struct {
 	canary           *canary.Watcher
 	intel            *threatintel.Service // nil unless feeds or an AbuseIPDB key are configured
 	geo              *geoip.Locator       // nil unless a GeoIP database is configured
+	background       context.Context      // ends when the server stops; nil in tests
 	wafClient        *waf.Client          // nil unless the WAF integration is on
 	wafConfig        waf.Config
 	wafControl       *waf.Control // runs the root helper behind the WAF page's buttons
@@ -207,6 +208,9 @@ func buildRoutes(d routeDeps) http.Handler {
 	geoBlock := &web.GeoBlock{Service: pools, Settings: d.store, Templates: d.templates, ListPath: haproxycfg.GeoFile, AllowPath: "/etc/haproxy/maps/allowlist_ip.lst"}
 	if d.geo != nil { // same nil-interface caveat as intel
 		geoBlock.Lists = d.geo
+		if d.background != nil {
+			go geoBlock.Run(d.background, time.Hour)
+		}
 	}
 	mux.Handle("GET /security/geo", chain(http.HandlerFunc(geoBlock.Page), requireAuth, requireViewSecurity))
 	mux.Handle("POST /api/geo", chain(http.HandlerFunc(geoBlock.Save), requireAuth, requireManageConfig, auth.RequireCSRF))

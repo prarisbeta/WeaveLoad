@@ -1,11 +1,14 @@
 package web
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
 	"io/fs"
+	"log"
 	"net/http"
 	"net/netip"
 	"os"
@@ -322,6 +325,65 @@ func (g *GeoBlock) install(r *http.Request, mode, line string, ranges []netip.Pr
 
 func geoLine(s GeoBlockSetting) string {
 	return fmt.Sprintf("geo mode=%s countries=%s asns=%v ranges=%d", s.Mode, strings.Join(s.Countries, ","), s.ASNs, s.Ranges)
+}
+
+// Rebuild makes the list again from the current database and reloads HAProxy
+// when it changed. Whatever goes wrong, the old list stays and the page says so.
+func (g *GeoBlock) Rebuild() error {
+	g.Service.mu.Lock()
+	defer g.Service.mu.Unlock()
+	s := g.setting()
+	if s.Mode == "off" {
+		return nil
+	}
+	content, err := g.Service.Config.Active()
+	if err != nil || haproxycfg.GeoMode(content) == "off" {
+		return err // somebody took the block out by hand
+	}
+	failed := func(err error) error {
+		s.Error = err.Error()
+		return errors.Join(err, g.keep(s))
+	}
+	ranges, err := g.build(s)
+	if err != nil {
+		return failed(err)
+	}
+	if old, err := os.ReadFile(g.ListPath); err == nil && bytes.Equal(old, geoFile(ranges)) {
+		if s.Error == "" {
+			return nil
+		}
+		s.Error = ""
+		return g.keep(s)
+	}
+	r, err := http.NewRequest(http.MethodPost, "/api/geo", nil)
+	if err != nil {
+		return err
+	}
+	r = r.WithContext(auth.WithUser(r.Context(), store.User{Email: "system"}, store.Session{}))
+	next := s
+	next.Ranges, next.BuiltAt, next.Error = len(ranges), g.now(), ""
+	// shortcut: a list HAProxy refuses is tried again every hour, back off if
+	// that ever shows up in the logs.
+	if err := g.install(r, s.Mode, geoLine(next), ranges); err != nil {
+		return failed(err)
+	}
+	return g.keep(next)
+}
+
+// Run rebuilds every interval until ctx ends.
+func (g *GeoBlock) Run(ctx context.Context, interval time.Duration) {
+	tick := time.NewTicker(interval)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			if err := g.Rebuild(); err != nil {
+				log.Printf("geo block: %v", err)
+			}
+		}
+	}
 }
 
 // Save serves POST /api/geo.
