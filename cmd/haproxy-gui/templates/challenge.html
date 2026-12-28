@@ -8,7 +8,7 @@
 {{if .Failed}}<p class="panel notice-bad" role="alert">Rekap tidak bisa dibaca, jadi angka permintaan tidak ditampilkan.</p>{{end}}
 {{if .MarksOff}}<p class="panel notice-warn">Pencatatan lapisan mati, jadi permintaan yang dicek tidak terhitung. <a href="/">Aktifkan di Ringkasan</a>.</p>{{end}}
 
-<div class="panel">
+<div class="panel challenge-form">
   <p>Saat domain diserang, pengunjung diminta lolos cek singkat di browser sebelum diteruskan ke server. Matikan lagi setelah serangan reda. Coba <strong>Catat</strong> dulu untuk melihat siapa yang akan dicek.</p>
   {{if .CanSave}}<form method="post" action="/api/challenge" data-confirm="Terapkan cek browser? HAProxy dimuat ulang.">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="return" value="/security/challenge">{{end}}
