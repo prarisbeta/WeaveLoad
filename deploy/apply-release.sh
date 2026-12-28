@@ -65,6 +65,11 @@ if [ -d "$HERE/errors" ]; then
   for e in "$HERE"/errors/*.http; do [ -e "$e" ] && install -o root -g haproxy -m 644 "$e" /etc/haproxy/errors/; done
 fi
 install -d -o root -g haproxy -m 775 /etc/haproxy/backups
+install -d -o root -g haproxy -m 775 /etc/haproxy/maps
+if [ ! -f /etc/haproxy/maps/geo_block.lst ]; then
+  echo "# geo_block.lst - managed by haproxy-gui" > /etc/haproxy/maps/geo_block.lst
+  chown root:haproxy /etc/haproxy/maps/geo_block.lst && chmod 664 /etc/haproxy/maps/geo_block.lst
+fi
 systemctl daemon-reload
 
 step "4/6 restart haproxy-gui"
