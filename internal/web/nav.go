@@ -41,6 +41,7 @@ var navGroups = []NavGroup{
 	{LabelKey: "nav_grp_keamanan", Items: []NavItem{
 		{Key: "secops", Href: "/secops", LabelKey: "nav_secops", Icon: `<path d="M12 3l7 3v6c0 4.5-3 8-7 9-4-1-7-4.5-7-9V6z"/>`, Cap: store.CapViewSecurity},
 		{Key: "blocked", Href: "/security/blocked", LabelKey: "nav_blocked", Icon: `<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>`, Cap: store.CapViewSecurity},
+		{Key: "geo", Href: "/security/geo", LabelKey: "nav_geo", Icon: `<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18"/>`, Cap: store.CapViewSecurity},
 		{Key: "ask", Href: "/ask", LabelKey: "nav_ask", Icon: `<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/>`, Cap: store.CapViewSecurity},
 	}},
 	{LabelKey: "nav_grp_sistem", Items: []NavItem{

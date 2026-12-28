@@ -50,6 +50,7 @@ var idCatalog = map[string]string{
 	"hdr_bell":         "Perhatian",
 	"hdr_account":      "Akun",
 	"nav_blocked":      "IP Diblok",
+	"nav_geo":          "Blokir negara & jaringan",
 	"nav_events":       "Kejadian",
 
 	// Brand & Header
@@ -546,6 +547,7 @@ var enCatalog = map[string]string{
 	"hdr_bell":         "Attention",
 	"hdr_account":      "Account",
 	"nav_blocked":      "Blocked IPs",
+	"nav_geo":          "Block countries & networks",
 	"nav_events":       "Events",
 
 	// Brand & Header
@@ -1042,6 +1044,7 @@ var zhCatalog = map[string]string{
 	"hdr_bell":         "待处理",
 	"hdr_account":      "账户",
 	"nav_blocked":      "已封禁 IP",
+	"nav_geo":          "封禁国家与网络",
 	"nav_events":       "事件",
 
 	// Brand & Header
@@ -1538,6 +1541,7 @@ var jaCatalog = map[string]string{
 	"hdr_bell":         "要対応",
 	"hdr_account":      "アカウント",
 	"nav_blocked":      "ブロック済み IP",
+	"nav_geo":          "国・ネットワークの遮断",
 	"nav_events":       "イベント",
 
 	// Brand & Header

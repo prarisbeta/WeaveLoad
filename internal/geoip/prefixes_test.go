@@ -68,3 +68,10 @@ func TestPrefixesNeedsDatabase(t *testing.T) {
 		t.Errorf("nil Locator: err = %v", err)
 	}
 }
+
+func TestLocatorBuilt(t *testing.T) {
+	var none *Locator
+	if !none.Built().IsZero() || prefixDBs(t).Built().IsZero() {
+		t.Error("Built")
+	}
+}

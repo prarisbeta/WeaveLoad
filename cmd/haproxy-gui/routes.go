@@ -204,6 +204,13 @@ func buildRoutes(d routeDeps) http.Handler {
 		securityHandler.Geo, ipHandler.Geo = d.geo, d.geo
 		apiSecEvents.Geo, apiSecEvent.Geo = d.geo, d.geo
 	}
+	geoBlock := &web.GeoBlock{Service: pools, Settings: d.store, Templates: d.templates, ListPath: haproxycfg.GeoFile, AllowPath: "/etc/haproxy/maps/allowlist_ip.lst"}
+	if d.geo != nil { // same nil-interface caveat as intel
+		geoBlock.Lists = d.geo
+	}
+	mux.Handle("GET /security/geo", chain(http.HandlerFunc(geoBlock.Page), requireAuth, requireViewSecurity))
+	mux.Handle("POST /api/geo", chain(http.HandlerFunc(geoBlock.Save), requireAuth, requireManageConfig, auth.RequireCSRF))
+
 	attacks := &web.AttacksHandler{Rollup: d.store, Store: d.store, Templates: d.templates}
 	if d.policy != nil {
 		attacks.Policy = d.policy

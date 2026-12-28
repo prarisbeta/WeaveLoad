@@ -657,3 +657,10 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .legend-denied::before { background: var(--bad); }
 .legend-logged::before { background: var(--warn); }
 .attack-table .log-line { display: inline-block; min-width: 200px; }
+
+/* Blokir negara & jaringan */
+.geo-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-width: 460px; min-width: 0; }
+.geo-form select[multiple] { height: auto; }
+.geo-form textarea { min-height: 0; }
+.geo-form button { align-self: flex-start; margin-top: 8px; }
+.geo-form label { font-size: 13px; font-weight: 600; margin-top: 10px; }

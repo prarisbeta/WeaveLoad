@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 )
 
 var (
@@ -69,6 +70,21 @@ func (l *Locator) Prefixes(countries []string, asns []uint, limit int) ([]netip.
 		return a.Bits() - b.Bits()
 	})
 	return out, nil
+}
+
+// Built is the date the country database (or the ASN one) was made.
+func (l *Locator) Built() time.Time {
+	if l == nil {
+		return time.Time{}
+	}
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	for _, d := range []*db{&l.country, &l.asn} {
+		if d.reader != nil {
+			return d.reader.Metadata.BuildTime().UTC()
+		}
+	}
+	return time.Time{}
 }
 
 // collect adds to seen the public ranges of d whose record matches.
