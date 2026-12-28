@@ -42,6 +42,12 @@ type challengePageView struct {
 	Failed, MarksOff bool
 }
 
+// isEntry reports whether a list file line holds a value.
+func isEntry(line string) bool {
+	line = strings.TrimSpace(line)
+	return line != "" && !strings.HasPrefix(line, "#")
+}
+
 // domains are the hosts of both routing maps plus those already in a list, so
 // a domain removed from the maps can still be turned off.
 func (p *ChallengePage) domains(listedIn ...map[string]bool) ([]string, error) {
@@ -73,7 +79,11 @@ func (p *ChallengePage) View(r *http.Request, c Chrome, notice string) *challeng
 	checked, _, errOn := listed(p.OnPath)
 	logged, _, errLog := listed(p.LogPath)
 	_, exempt, errEx := listed(p.ExemptPath)
-	v.Exempt = string(exempt)
+	for _, line := range strings.Split(string(exempt), "\n") {
+		if isEntry(line) {
+			v.Exempt += strings.TrimSpace(line) + "\n"
+		}
+	}
 	domains, errMap := p.domains(checked, logged)
 	if errors.Join(errOn, errLog, errEx, errMap) != nil {
 		// Saving an incomplete form would turn domains off.
@@ -145,7 +155,7 @@ func (p *ChallengePage) choice(r *http.Request) (on, watch, exempt []byte, err e
 		}
 	}
 	for _, line := range strings.Split(r.PostForm.Get("exempt"), "\n") {
-		if line = strings.TrimSpace(line); line == "" {
+		if line = strings.TrimSpace(line); !isEntry(line) {
 			continue
 		}
 		if !strings.HasPrefix(line, "/") || len(strings.Fields(line)) != 1 {

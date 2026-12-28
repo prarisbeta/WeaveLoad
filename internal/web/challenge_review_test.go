@@ -30,3 +30,17 @@ func TestChallengePageClearsItsRetryCount(t *testing.T) {
 		t.Error("a visitor who fixes cookies stays stuck")
 	}
 }
+
+// The installer creates the list files with a comment header.
+func TestChallengeIgnoresTheListHeader(t *testing.T) {
+	p, cfg := newChallengePage(t)
+	header := "# challenge_exempt.lst - managed by haproxy-gui\n"
+	os.WriteFile(p.ExemptPath, []byte(header+"/api/\n"), 0o600)
+	if got := viewChallenge(p).Exempt; got != "/api/\n" {
+		t.Errorf("box = %q", got)
+	}
+	notice := saveChallenge(p, url.Values{"domain:b.test": {"log"}, "exempt": {header}})
+	if strings.HasPrefix(notice, "Gagal") || len(cfg.savedDrafts) == 0 {
+		t.Errorf("notice = %q", notice)
+	}
+}
