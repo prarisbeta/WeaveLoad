@@ -1,0 +1,38 @@
+{{define "challenge.html"}}{{template "chrome_header" .}}{{template "challenge_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "challenge_content"}}
+<h1>{{t .Language "nav_challenge"}}</h1>
+{{if .Notice}}<p class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="status">{{.Notice}}</p>{{end}}
+{{if .Drift}}<p class="panel notice-warn">Aturan cek browser tidak ada di konfigurasi HAProxy (mungkin dipulihkan atau disunting). Tabel menunjukkan yang berjalan sekarang.</p>{{end}}
+{{if .Missing}}<p class="panel notice-bad" role="alert">Cek browser tidak berjalan di frontend: {{range $i, $f := .Missing}}{{if $i}}, {{end}}{{$f}}{{end}}. Tekan Terapkan untuk memasangnya lagi.</p>{{end}}
+{{if .Failed}}<p class="panel notice-bad" role="alert">Rekap tidak bisa dibaca, jadi angka permintaan tidak ditampilkan.</p>{{end}}
+{{if .MarksOff}}<p class="panel notice-warn">Pencatatan lapisan mati, jadi permintaan yang dicek tidak terhitung. <a href="/">Aktifkan di Ringkasan</a>.</p>{{end}}
+
+<div class="panel">
+  <p>Saat domain diserang, pengunjung diminta lolos cek singkat di browser sebelum diteruskan ke server. Matikan lagi setelah serangan reda. Coba <strong>Catat</strong> dulu untuk melihat siapa yang akan dicek.</p>
+  {{if .CanSave}}<form method="post" action="/api/challenge" data-confirm="Terapkan cek browser? HAProxy dimuat ulang.">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="return" value="/security/challenge">{{end}}
+  <table>
+    <tr><th>Domain</th>{{if not .Failed}}<th class="u-7851db">Dicek 24 jam</th>{{end}}<th>Mode</th></tr>
+    {{range .Rows}}
+    <tr>
+      <td>{{.Domain}}</td>
+      {{if not $.Failed}}<td class="u-7851db">{{.Day}}</td>{{end}}
+      <td>{{if $.CanSave}}<select name="domain:{{.Domain}}" aria-label="Mode cek untuk {{.Domain}}">
+        <option value="off"{{if eq .Mode "off"}} selected{{end}}>Mati</option>
+        <option value="log"{{if eq .Mode "log"}} selected{{end}}>Catat</option>
+        <option value="check"{{if eq .Mode "check"}} selected{{end}}>Cek</option>
+      </select>{{else if eq .Mode "check"}}Cek{{else if eq .Mode "log"}}Catat{{else}}Mati{{end}}</td>
+    </tr>
+    {{else}}<tr><td colspan="3" class="muted">Belum ada domain di map host.</td></tr>
+    {{end}}
+  </table>
+  {{if .CanSave}}
+    <p><label for="exempt">Jalur yang tidak pernah dicek (API, webhook, callback), satu awalan per baris</label><br>
+    <textarea id="exempt" name="exempt" rows="4" cols="40" placeholder="/api/">{{.Exempt}}</textarea></p>
+    <p><label><input type="checkbox" name="confirm_check" value="1"> Saya paham: mode Cek menahan API dan webhook yang tidak didaftarkan di atas.</label></p>
+    <button type="submit" class="primary">Terapkan</button>
+  </form>{{else if .Exempt}}<p>Jalur dikecualikan:</p><pre>{{.Exempt}}</pre>{{end}}
+  <p class="hint">Batasan: browser otomatis (headless) bisa lolos. Googlebot dan Bingbot tidak dicek, dan nama itu bisa dipalsukan. IP di daftar izin tidak dicek. Kunjungan pertama pengunjung biasa ikut terhitung. Angka menghitung permintaan, bukan orang.</p>
+</div>
+{{end}}

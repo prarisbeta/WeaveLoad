@@ -187,46 +187,8 @@ func (p *CrawlerPage) install(r *http.Request, deny, watch []byte) error {
 	if d, l := haproxycfg.CrawlerRules(updated); d != (len(deny) > 0) || l != (len(watch) > 0) {
 		return errors.New("tidak ada frontend HTTP publik yang bisa diberi aturan")
 	}
-	_, oldDeny, err := listed(p.DenyPath)
-	if err != nil {
-		return fmt.Errorf("daftar lama tidak bisa dibaca: %w", err)
-	}
-	_, oldLog, err := listed(p.LogPath)
-	if err != nil {
-		return fmt.Errorf("daftar lama tidak bisa dibaca: %w", err)
-	}
-	write := func(deny, watch []byte) error {
-		return errors.Join(writeList(p.DenyPath, deny), writeList(p.LogPath, watch))
-	}
-	// The apply helper reloads on its own roll-back while the new lists are
-	// still on disk, so the old config is applied once more after it.
-	restore := func() string {
-		if err := write(oldDeny, oldLog); err != nil {
-			return " Daftar lama tidak bisa dikembalikan: " + err.Error()
-		}
-		res, ok, fail := p.Service.apply(r, "bots.restore", "frontend", "previous bot lists loaded again", content)
-		switch {
-		case fail != nil && !fail.applied:
-			return " Daftar lama belum dimuat ulang: " + fail.msg
-		case fail == nil && !ok:
-			return " Daftar lama belum dimuat ulang: " + res.Message
-		}
-		return ""
-	}
-	if err := write(deny, watch); err != nil {
-		return fmt.Errorf("daftar tidak bisa ditulis: %w", errors.Join(err, write(oldDeny, oldLog)))
-	}
 	line := fmt.Sprintf("bots deny=%s log=%s", strings.Fields(string(deny)), strings.Fields(string(watch)))
-	res, ok, fail := p.Service.applyConfig(r, "bots.save", "frontend", line, updated)
-	switch {
-	case fail != nil && fail.applied:
-		return fmt.Errorf("%w, tetapi: %s", errApplied, fail.msg)
-	case fail != nil:
-		return errors.New(fail.msg + restore())
-	case !ok:
-		return errors.New(res.Message + restore())
-	}
-	return nil
+	return p.Service.installLists(r, "bots", line, map[string][]byte{p.DenyPath: deny, p.LogPath: watch}, updated, content)
 }
 
 // Save serves POST /api/bots.

@@ -52,6 +52,7 @@ var idCatalog = map[string]string{
 	"nav_blocked":      "IP Diblok",
 	"nav_geo":          "Blokir negara & jaringan",
 	"nav_bots":         "Bot",
+	"nav_challenge":    "Cek browser",
 	"nav_events":       "Kejadian",
 
 	// Brand & Header
@@ -550,6 +551,7 @@ var enCatalog = map[string]string{
 	"nav_blocked":      "Blocked IPs",
 	"nav_geo":          "Block countries & networks",
 	"nav_bots":         "Bots",
+	"nav_challenge":    "Browser check",
 	"nav_events":       "Events",
 
 	// Brand & Header
@@ -1048,6 +1050,7 @@ var zhCatalog = map[string]string{
 	"nav_blocked":      "已封禁 IP",
 	"nav_geo":          "封禁国家与网络",
 	"nav_bots":         "机器人",
+	"nav_challenge":    "浏览器验证",
 	"nav_events":       "事件",
 
 	// Brand & Header
@@ -1546,6 +1549,7 @@ var jaCatalog = map[string]string{
 	"nav_blocked":      "ブロック済み IP",
 	"nav_geo":          "国・ネットワークの遮断",
 	"nav_bots":         "ボット",
+	"nav_challenge":    "ブラウザ確認",
 	"nav_events":       "イベント",
 
 	// Brand & Header
