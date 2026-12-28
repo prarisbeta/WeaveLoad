@@ -89,11 +89,13 @@ func EnsureLayerMarks(content string, frontends []string) (string, error) {
 		switch {
 		case strings.Contains(l, BlocklistBegin):
 			block = "ip"
+		case strings.Contains(l, GeoBegin):
+			block = "geo"
 		case strings.Contains(l, TrapBegin):
 			block = "bot"
 		case strings.Contains(l, WAFBegin):
 			block = "waf"
-		case strings.Contains(l, BlocklistEnd), strings.Contains(l, TrapEnd), strings.Contains(l, WAFEnd):
+		case strings.Contains(l, BlocklistEnd), strings.Contains(l, GeoEnd), strings.Contains(l, TrapEnd), strings.Contains(l, WAFEnd):
 			block = ""
 		}
 		if n := rateLimitSpan(text); n > 0 {
@@ -147,6 +149,8 @@ func layerOf(text, block string, rate bool) (code, cond string) {
 		return "lim", cond
 	case block == "bot":
 		return "bot", cond
+	case block == "geo":
+		return "geo", cond
 	case block == "waf" && strings.Contains(text, WAFDenyMark):
 		return "waf", cond
 	}
