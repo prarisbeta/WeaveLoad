@@ -117,9 +117,9 @@ func Installed(haproxyCfg string) InstallState {
 			st.Backend = true
 		case strings.HasPrefix(line, "filter spoe") && strings.Contains(line, "waf"):
 			st.Filter = true
-		case strings.Contains(line, "deny") && strings.Contains(line, "txn.waf.error"):
+		case strings.HasPrefix(line, "http-request deny") && strings.Contains(line, "txn.waf.error"):
 			st.DenyOnError = true
-		case strings.Contains(line, "deny") && strings.Contains(line, "txn.waf.action"):
+		case strings.HasPrefix(line, "http-request deny") && strings.Contains(line, "txn.waf.action"):
 			st.Blocking = true
 		}
 	}

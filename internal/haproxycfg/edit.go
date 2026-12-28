@@ -474,6 +474,8 @@ func rateLimitLines(indent string, spec RateLimitSpec) []string {
 // one already there. Requests from one IP over spec.RPS in a 10s window are
 // rejected (deny) or held open then rejected (tarpit) with HTTP 429.
 func SetRateLimit(content, pool string, spec RateLimitSpec) (string, string, error) {
+	// Layer marks inside the block would break its line count.
+	content = StripLayerMarks(content)
 	p, ok := Parse(content).Pool(pool)
 	if !ok {
 		return "", "", fmt.Errorf("kelompok %q tidak ditemukan di konfigurasi", pool)
@@ -500,6 +502,8 @@ func SetRateLimit(content, pool string, spec RateLimitSpec) (string, string, err
 
 // RemoveRateLimit deletes pool's rate limit block. Errors if it has none.
 func RemoveRateLimit(content, pool string) (string, error) {
+	// Layer marks inside the block would break its line count.
+	content = StripLayerMarks(content)
 	p, ok := Parse(content).Pool(pool)
 	if !ok {
 		return "", fmt.Errorf("kelompok %q tidak ditemukan di konfigurasi", pool)
