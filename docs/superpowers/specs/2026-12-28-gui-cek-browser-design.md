@@ -31,7 +31,7 @@ Domain dicocokkan persis dengan header `Host` (huruf kecil, tanpa port).
 
 - IP pengunjung adalah `src`, atau `CF-Connecting-IP` bila sambungan datang dari rentang Cloudflare.
 - Jawaban berlaku sampai nomor hari berganti (00.00 UTC) atau IP pengunjung berubah.
-- Rahasia dibuat acak saat fitur pertama kali dinyalakan dan dipertahankan sesudahnya. Rahasia tersimpan di `haproxy.cfg`, sehingga siapa pun yang boleh membaca config dapat melihatnya.
+- Rahasia dibuat acak saat fitur pertama kali dinyalakan dan dipertahankan selama ada domain yang Catat atau Cek. Rahasia tersimpan di `haproxy.cfg`, sehingga siapa pun yang boleh membaca config dapat melihatnya.
 - Permintaan HTTP biasa ke domain dalam mode Cek dialihkan ke HTTPS lebih dulu, karena browser hanya menyediakan fungsi hash di HTTPS.
 - Halaman menampilkan pesan bila JavaScript mati atau cookie ditolak, dan tidak memuat ulang terus-menerus.
 
@@ -63,7 +63,7 @@ Ringkasan menampilkan lapisan "Cek browser" sebagai Belum aktif, Mencatat, atau 
 ## Penandaan dan data
 
 - Mode Cek: permintaan yang mendapat halaman ditandai `challenge` dan dihitung sebagai ditolak.
-- Mode Catat: permintaan yang akan dicek ditandai `challog` dan dihitung sebagai dicatat.
+- Mode Catat: permintaan yang akan dicek ditandai `challengelog` dan dihitung sebagai dicatat.
 - Pengunjung biasa yang belum lolos ikut terhitung sekali sebelum lolos. Halaman menyebutkan hal ini.
 
 ## Penerapan
