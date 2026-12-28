@@ -635,6 +635,7 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .flow-stub path { fill: none; stroke: var(--bad); stroke-width: 1.5; }
 .flow-stub.is-quiet { opacity: .25; }
 .flow-count { display: flex; flex-direction: column; align-items: flex-end; width: 88px; flex: none; }
+.flow-foot { display: flex; justify-content: flex-end; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
 .top-list li { padding: 7px 0; }
 .top-line { display: flex; gap: 10px; align-items: baseline; }
 .top-value { flex: 1; min-width: 0; overflow-wrap: anywhere; }

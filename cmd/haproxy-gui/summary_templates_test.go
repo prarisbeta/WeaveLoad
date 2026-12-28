@@ -63,7 +63,8 @@ func TestSummaryTemplate(t *testing.T) {
 
 func TestSummaryCanTurnMarksOff(t *testing.T) {
 	got := renderSummary(t, store.RoleSuperAdmin)
-	for _, want := range []string{`action="/api/layers/disable"`, "Temuan ada di halaman WAF"} {
+	// The switch sits apart from the layers, not glued to the last row.
+	for _, want := range []string{`class="flow-foot"`, `action="/api/layers/disable"`, "Temuan ada di halaman WAF"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q", want)
 		}
