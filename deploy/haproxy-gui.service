@@ -40,7 +40,7 @@ PrivateTmp=true
 # systemd 231 + cgroup v2 and is ignored on 219, so MemoryLimit (the older
 # cgroup v1 name, still accepted by newer systemd) is what takes effect here.
 CPUQuota=50%
-MemoryLimit=512M
+MemoryLimit=1G
 
 [Install]
 WantedBy=multi-user.target

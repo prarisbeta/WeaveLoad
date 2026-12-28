@@ -24,9 +24,9 @@
     <fieldset{{if not .Ready}} disabled{{end}}>
       <label for="geo-mode">Mode</label>
       <select id="geo-mode" name="mode">
-        <option value="off" {{if eq .Setting.Mode "off"}}selected{{end}}>Mati</option>
-        <option value="log" {{if eq .Setting.Mode "log"}}selected{{end}}>Hanya catat</option>
-        <option value="deny" {{if eq .Setting.Mode "deny"}}selected{{end}}>Tolak (403)</option>
+        <option value="off" {{if eq .Form.Mode "off"}}selected{{end}}>Mati</option>
+        <option value="log" {{if eq .Form.Mode "log"}}selected{{end}}>Hanya catat</option>
+        <option value="deny" {{if eq .Form.Mode "deny"}}selected{{end}}>Tolak (403)</option>
       </select>
       <label for="geo-country">Negara (tahan Ctrl untuk memilih lebih dari satu)</label>
       <select id="geo-country" name="country" multiple size="12">

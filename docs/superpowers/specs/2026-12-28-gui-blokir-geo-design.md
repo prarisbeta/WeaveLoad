@@ -29,7 +29,7 @@ Di luar cakupan: mode "hanya negara ini boleh masuk", pengaturan per domain, dan
 - Pilihan disimpan di SQLite.
 - GUI menyusun `/etc/haproxy/maps/geo_block.lst`, satu CIDR per baris, IPv4 dan IPv6, dari gabungan negara dan ASN.
 - File ditulis lengkap ke berkas sementara di folder yang sama, lalu diganti nama, supaya HAProxy tidak pernah membaca separuh isi.
-- Batas 200.000 rentang. Lebih dari itu, simpan ditolak dan file lama tetap.
+- Batas 1.000.000 rentang (semula 200.000, terlampaui di server 2). Diukur di HAProxy 2.8 dan 3.4: memori naik sekitar 200 MB, `haproxy -c` 2-4 detik. Lebih dari itu, simpan ditolak dan file lama tetap.
 - Rentang privat dan loopback tidak pernah masuk.
 - Setelah database diperbarui, file disusun ulang. Bila isinya berubah, HAProxy dimuat ulang lewat jalur apply.
 

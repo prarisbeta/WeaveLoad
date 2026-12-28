@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -25,7 +26,10 @@ import (
 )
 
 const (
-	geoLimit      = 200000
+	// shortcut: a million ranges costs HAProxy about 200 MB, more than that
+	// needs a server sized for it.
+	geoLimit      = 1000000
+	geoDraft      = "geo_draft" // cookie holding a choice that was refused
 	geoSettingKey = "geo_block"
 )
 
@@ -100,7 +104,8 @@ type geoView struct {
 	Chrome
 	Notice    string
 	Setting   GeoBlockSetting
-	Mode      string // what the active config does
+	Form      GeoBlockSetting // what the form shows
+	Mode      string          // what the active config does
 	Ready     bool
 	CanSave   bool
 	MarksOff  bool
@@ -119,11 +124,18 @@ func (g *GeoBlock) View(r *http.Request, c Chrome, notice string) *geoView {
 	if content, err := g.Service.Config.Active(); err == nil {
 		v.Mode, v.MarksOff = haproxycfg.GeoMode(content), !haproxycfg.HasLayerMarks(content)
 	}
-	for _, country := range isoCountries {
-		v.Countries = append(v.Countries, geoCountry{country.Code, country.Name, slices.Contains(v.Setting.Countries, country.Code)})
+	v.Form = v.Setting
+	if cookie, err := r.Cookie(geoDraft); err == nil {
+		var draft GeoBlockSetting
+		if raw, err := url.QueryUnescape(cookie.Value); err == nil && json.Unmarshal([]byte(raw), &draft) == nil {
+			v.Form = draft
+		}
 	}
-	asns := make([]string, len(v.Setting.ASNs))
-	for i, n := range v.Setting.ASNs {
+	for _, country := range isoCountries {
+		v.Countries = append(v.Countries, geoCountry{country.Code, country.Name, slices.Contains(v.Form.Countries, country.Code)})
+	}
+	asns := make([]string, len(v.Form.ASNs))
+	for i, n := range v.Form.ASNs {
 		asns[i] = "AS" + strconv.FormatUint(uint64(n), 10)
 	}
 	v.ASNs = strings.Join(asns, "\n")
@@ -140,7 +152,9 @@ func (g *GeoBlock) View(r *http.Request, c Chrome, notice string) *geoView {
 
 // Page serves GET /security/geo.
 func (g *GeoBlock) Page(w http.ResponseWriter, r *http.Request) {
-	renderTemplate(w, g.Templates, "geo.html", g.View(r, NewChrome(r, "geo"), takeFlash(w, r)))
+	view := g.View(r, NewChrome(r, "geo"), takeFlash(w, r))
+	http.SetCookie(w, &http.Cookie{Name: geoDraft, Path: "/security/geo", MaxAge: -1})
+	renderTemplate(w, g.Templates, "geo.html", view)
 }
 
 // geoChoice reads the form.
@@ -185,7 +199,7 @@ func (g *GeoBlock) build(s GeoBlockSetting) ([]netip.Prefix, error) {
 	ranges, err := g.Lists.Prefixes(s.Countries, s.ASNs, geoLimit)
 	switch {
 	case errors.Is(err, geoip.ErrTooManyPrefixes):
-		return nil, errors.New("pilihan menghasilkan lebih dari 200.000 rentang IP")
+		return nil, errors.New("pilihan menghasilkan lebih dari 1.000.000 rentang IP")
 	case errors.Is(err, geoip.ErrNoDatabase):
 		return nil, errors.New("database negara atau ASN untuk pilihan ini tidak dimuat, periksa KONSOLGW_GEOIP")
 	case err != nil:
@@ -417,7 +431,17 @@ func (g *GeoBlock) Run(ctx context.Context, interval time.Duration) {
 
 // Save serves POST /api/geo.
 func (g *GeoBlock) Save(w http.ResponseWriter, r *http.Request) {
-	fail := func(err error) { redirectPolicy(w, r, "Gagal: "+err.Error()) }
+	var s GeoBlockSetting
+	fail := func(err error) {
+		// Keep the choice in the form; picking countries again is tedious.
+		if raw, marshalErr := json.Marshal(s); marshalErr == nil && len(raw) < 3000 {
+			http.SetCookie(w, &http.Cookie{
+				Name: geoDraft, Value: url.QueryEscape(string(raw)), Path: "/security/geo",
+				MaxAge: 60, HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode,
+			})
+		}
+		redirectPolicy(w, r, "Gagal: "+err.Error())
+	}
 	s, err := geoChoice(r)
 	if err != nil {
 		fail(err)

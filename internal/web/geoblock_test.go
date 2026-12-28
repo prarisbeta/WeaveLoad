@@ -151,7 +151,7 @@ func TestGeoSaveRefusals(t *testing.T) {
 		"bad ASN":         {form: geoForm("log", "ID", "abc")},
 		"nothing chosen":  {form: geoForm("deny", "", "")},
 		"zero ranges":     {form: geoForm("log", "AD", "")},
-		"too many":        {form: geoForm("log", "ID", ""), setup: func(f *geoFixture) { f.lists.err = geoip.ErrTooManyPrefixes }, want: "200.000"},
+		"too many":        {form: geoForm("log", "ID", ""), setup: func(f *geoFixture) { f.lists.err = geoip.ErrTooManyPrefixes }, want: "1.000.000"},
 		"no database":     {form: geoForm("log", "ID", ""), setup: func(f *geoFixture) { f.lists.loaded = false }, want: "KONSOLGW_GEOIP"},
 		"database error":  {form: geoForm("log", "ID", ""), setup: func(f *geoFixture) { f.lists.err = errors.New("corrupt") }},
 		"own IP":          {form: geoForm("deny", "SG", ""), edit: func(r *http.Request) { r.RemoteAddr = "198.51.100.7:9" }, want: "198.51.100.7"},
@@ -307,5 +307,33 @@ func TestRebuildFollowsModeInConfig(t *testing.T) {
 	}
 	if got := haproxycfg.GeoMode(f.cfg.savedDrafts[len(f.cfg.savedDrafts)-1]); got != "log" || f.g.setting().Mode != "log" {
 		t.Errorf("rebuild switched to %q, setting %q", got, f.g.setting().Mode)
+	}
+}
+
+func TestGeoFailedSaveKeepsChoiceInForm(t *testing.T) {
+	f := newGeoFixture(t)
+	f.lists.err = geoip.ErrTooManyPrefixes
+	form := geoForm("log", "SG", "AS64500")
+	r := httptest.NewRequest(http.MethodPost, "/api/geo", strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	f.g.Save(w, r)
+	next := httptest.NewRequest(http.MethodGet, "/security/geo", nil)
+	for _, c := range w.Result().Cookies() {
+		next.AddCookie(c)
+	}
+	page := httptest.NewRecorder()
+	v := f.g.View(next, Chrome{}, takeFlash(page, next))
+	chosen := []string{}
+	for _, c := range v.Countries {
+		if c.Chosen {
+			chosen = append(chosen, c.Code)
+		}
+	}
+	if v.Form.Mode != "log" || v.ASNs != "AS64500" || len(chosen) != 1 || chosen[0] != "SG" {
+		t.Errorf("form lost: mode %q asns %q countries %v", v.Form.Mode, v.ASNs, chosen)
+	}
+	if v.Setting.Mode != "off" {
+		t.Errorf("a failed choice must not count as saved: %+v", v.Setting)
 	}
 }
