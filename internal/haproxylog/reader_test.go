@@ -264,3 +264,33 @@ func TestParseLine_LongUserAgentIsTruncated(t *testing.T) {
 		t.Errorf("ua length = %d, want 128", len(l.UserAgent))
 	}
 }
+
+func TestParseLayerMark(t *testing.T) {
+	line := func(captures, mark, request, extra string) string {
+		return `Sep 25 lb haproxy[1]: 172.16.0.9:2222 [25/Sep/2026:09:00:00.000] http_in web/a 0/0/0/1/1 429 1 - - PR-- 1/1/0/0/0 0/0 ` +
+			captures + mark + `"GET ` + request + ` HTTP/1.1"` + extra
+	}
+	for _, tc := range []struct {
+		name, raw, layer, visitor string
+	}{
+		{"mark", line("{a.id} ", "gui=lim/- ", "/", ""), "lim", "172.16.0.9"},
+		{"cloudflare", line("{a.id} ", "gui=-/203.0.113.9 ", "/", ""), "", "203.0.113.9"},
+		{"mapped address", line("", "gui=ip/::ffff:203.0.113.9 ", "/", ""), "ip", "203.0.113.9"},
+		{"response captures", line("{a.id} {x} ", "gui=bot/- ", "/", ""), "bot", "172.16.0.9"},
+		{"old line", line("{a.id} ", "", "/", ""), "", "172.16.0.9"},
+		{"forged in header", line("{a.id|gui=ip/1.2.3.4} ", "", "/", ""), "", "172.16.0.9"},
+		{"forged in path", line("{a.id} ", "gui=-/- ", `/x?gui=ip/1.2.3.4`, ""), "", "172.16.0.9"},
+		{"forged without mark", line("", "", `/x gui=ip/1.2.3.4 "`, ""), "", "172.16.0.9"},
+	} {
+		l := parseLine(tc.raw)
+		if l.Layer != tc.layer || l.Visitor != tc.visitor {
+			t.Errorf("%s: layer %q visitor %q", tc.name, l.Layer, l.Visitor)
+		}
+		if l.ClientIP != "172.16.0.9" || l.Method != "GET" || l.StatusCode != 429 || l.Backend != "web" {
+			t.Errorf("%s: old fields changed: %+v", tc.name, l)
+		}
+	}
+	if l := parseLine(line("{a.id|UA|id|abcd} ", "gui=lim/- ", "/p", "")); l.Host != "a.id" || l.UserAgent != "UA" || l.HeaderHash != "abcd" || l.Path != "/p" {
+		t.Errorf("captures moved: %+v", l)
+	}
+}

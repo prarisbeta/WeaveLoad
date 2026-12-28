@@ -44,6 +44,12 @@ type Line struct {
 	// Tq/Tw/Tc/Tr/Tt. -1 means "not applicable" per HAProxy's own convention.
 	Tq, Tw, Tc, Tr, Tt int
 	Termination        string
+
+	// Layer is the GUI rule that refused (or, "waflog", only flagged) the
+	// request, "" when none did. Visitor is the address Cloudflare forwarded,
+	// or ClientIP. See haproxycfg.EnsureLayerMarks.
+	Layer   string
+	Visitor string
 }
 
 // Filter narrows Read's results. A zero Date means no date filtering; an
@@ -92,7 +98,9 @@ var httplogRE = regexp.MustCompile(
 		`(-?\d+)/(-?\d+)/(-?\d+)/(-?\d+)/(-?\d+)\s+` +
 		`(\d{3})\s+\d+\s+\S+\s+\S+\s+(\S{4})\s+` +
 		`\d+/\d+/\d+/\d+/\d+\s+\d+/\d+\s+` +
-		`(?:\{([^}]*)\}\s+)?"(\S+)(?:\s+(\S+))?[^"]*"`,
+		// Response captures may follow; then the layer mark, which the server
+		// writes before the request so that nothing a client sends can sit there.
+		`(?:\{([^}]*)\}\s+)?(?:\{[^}]*\}\s+)?(?:gui=([a-z-]+)/(\S+)\s+)?"(\S+)(?:\s+(\S+))?[^"]*"`,
 )
 
 // acceptTime is the request's accept date, zero for any other line.
@@ -131,9 +139,16 @@ func parseLine(raw string) Line {
 		l.Termination = m[12]
 		h := splitHeaders(m[13])
 		l.Host, l.UserAgent, l.AcceptLanguage, l.HeaderHash = h[0], h[1], h[2], h[3]
-		l.Method = m[14]
-		l.Target = m[15]
-		l.Path = normalizePath(m[15])
+		l.Visitor = l.ClientIP
+		if m[14] != "-" {
+			l.Layer = m[14]
+		}
+		if m[15] != "" && m[15] != "-" {
+			l.Visitor = CanonicalIP(m[15])
+		}
+		l.Method = m[16]
+		l.Target = m[17]
+		l.Path = normalizePath(m[17])
 	}
 	return l
 }
