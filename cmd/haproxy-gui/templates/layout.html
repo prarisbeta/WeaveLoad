@@ -142,6 +142,11 @@
         <a href="{{.RangeLink "24h"}}"{{if eq .Scope.Range "24h"}} aria-current="true"{{end}}>24 jam</a>
       </nav>
       {{end}}
+      {{if .User.Role.Can "view_logs"}}
+      <form class="header-search" method="get" action="/search" role="search">
+        <input type="search" name="q" placeholder="Cari IP, domain, atau teks log" aria-label="Cari IP, domain, atau teks log">
+      </form>
+      {{end}}
       {{if .Header.Known}}<span class="status-badge {{if .Header.Connected}}ok{{else}}bad{{end}}">{{if .Header.Connected}}{{t .Language "hdr_connected"}}{{else}}{{t .Language "hdr_disconnected"}}{{end}}</span>{{end}}
       <button type="button" id="theme-toggle-btn" class="icon-btn" onclick="toggleGatewayTheme()" aria-label="{{t .Language "theme_toggle"}}" title="{{t .Language "theme_toggle"}}">&#127763;</button>
       {{if .Header.ShowBell}}<a class="bell" href="/secops" aria-label="{{t .Language "hdr_bell"}}">&#128276;{{if .Header.Attention}}<span class="bell-count">{{.Header.Attention}}</span>{{end}}</a>{{end}}

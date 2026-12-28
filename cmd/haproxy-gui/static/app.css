@@ -585,3 +585,5 @@ body.login-page .divider span { padding: 0 10px; }
 .seg a, .seg span { padding: 6px 12px; font-size: 12.5px; text-decoration: none; color: var(--ink-muted); }
 .seg a[aria-current] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .seg[aria-disabled="true"] { opacity: .5; }
+
+.header-search input { width: 240px; max-width: 40vw; }
