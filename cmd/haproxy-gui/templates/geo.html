@@ -9,8 +9,23 @@
 {{if and .MarksOff (ne .Mode "off")}}<p class="panel notice-warn">Pencatatan lapisan mati, jadi penolakan tetap jalan tetapi tidak dihitung. <a href="/">Aktifkan di Ringkasan</a>.</p>{{end}}
 
 <div class="panel">
-  <p><strong>Sekarang:</strong> {{if eq .Mode "deny"}}menolak{{else if eq .Mode "log"}}hanya mencatat{{else}}mati{{end}}{{if ne .Mode "off"}} &middot; {{.Setting.Ranges}} rentang IP{{end}}</p>
-  <p class="hint">{{if .Database}}Database tertanggal {{.Database}}. {{end}}{{if .BuiltAt}}Daftar disusun {{.BuiltAt}}.{{end}}</p>
+  <h3>Status</h3>
+  {{if eq .Mode "deny"}}
+  <p><span class="badge badge-down">Diterapkan: menolak</span></p>
+  <p>Pengunjung dari daftar di bawah dijawab 403. <a href="/security?layer=geo">Lihat yang ditolak</a></p>
+  {{else if eq .Mode "log"}}
+  <p><span class="badge badge-maint">Diterapkan: hanya mencatat</span></p>
+  <p>Belum ada yang ditolak. Permintaan dari daftar di bawah hanya dicatat. <a href="/security?layer=geolog">Lihat yang tercatat</a></p>
+  {{else}}
+  <p><span class="badge badge-nocheck">Belum diterapkan</span></p>
+  <p>Tidak ada negara yang diblokir atau dicatat saat ini.</p>
+  {{end}}
+  {{if or .SavedCountries .SavedNetworks}}
+  {{if eq .Mode "off"}}<p class="hint">Pilihan tersimpan (belum berlaku):</p>{{end}}
+  <p><strong>Negara ({{len .SavedCountries}}):</strong> {{range $i, $n := .SavedCountries}}{{if $i}}, {{end}}{{$n}}{{else}}tidak ada{{end}}</p>
+  <p><strong>Jaringan ({{len .SavedNetworks}}):</strong> {{range $i, $n := .SavedNetworks}}{{if $i}}, {{end}}{{$n}}{{else}}tidak ada{{end}}</p>
+  {{end}}
+  <p class="hint">{{if ne .Mode "off"}}{{.Setting.Ranges}} rentang IP. {{end}}{{if .BuiltAt}}Daftar disusun {{.BuiltAt}}. {{end}}{{if .Database}}Database tertanggal {{.Database}}.{{end}}</p>
 
   {{if .CanSave}}
   {{if and (not .Ready) (ne .Mode "off")}}
@@ -19,6 +34,8 @@
     <button type="submit">Matikan</button>
   </form>
   {{end}}
+  <h3>Ubah pilihan</h3>
+  <p class="hint">Perubahan di bawah belum berlaku sampai Anda menekan Terapkan.</p>
   <form class="geo-form" method="post" action="/api/geo" data-confirm="Terapkan pilihan ini? HAProxy dimuat ulang.">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="return" value="/security/geo">
     <fieldset{{if not .Ready}} disabled{{end}}>

@@ -111,8 +111,10 @@ type geoView struct {
 	MarksOff  bool
 	Countries []geoCountry
 	ASNs      string
-	BuiltAt   string
-	Database  string
+	// The saved choice by name: what is in force when Mode is not off.
+	SavedCountries, SavedNetworks []string
+	BuiltAt                       string
+	Database                      string
 }
 
 // View is the data of the page.
@@ -134,11 +136,23 @@ func (g *GeoBlock) View(r *http.Request, c Chrome, notice string) *geoView {
 	for _, country := range isoCountries {
 		v.Countries = append(v.Countries, geoCountry{country.Code, country.Name, slices.Contains(v.Form.Countries, country.Code)})
 	}
-	asns := make([]string, len(v.Form.ASNs))
-	for i, n := range v.Form.ASNs {
-		asns[i] = "AS" + strconv.FormatUint(uint64(n), 10)
+	for _, country := range isoCountries {
+		if slices.Contains(v.Setting.Countries, country.Code) {
+			v.SavedCountries = append(v.SavedCountries, country.Name+" ("+country.Code+")")
+		}
 	}
-	v.ASNs = strings.Join(asns, "\n")
+	// Chosen ones first, so the choice is visible without scrolling the list.
+	slices.SortStableFunc(v.Countries, func(a, b geoCountry) int {
+		switch {
+		case a.Chosen == b.Chosen:
+			return 0
+		case a.Chosen:
+			return -1
+		}
+		return 1
+	})
+	v.SavedNetworks = asNames(v.Setting.ASNs)
+	v.ASNs = strings.Join(asNames(v.Form.ASNs), "\n")
 	if !v.Setting.BuiltAt.IsZero() {
 		v.BuiltAt = v.Setting.BuiltAt.Format("02 Jan 2006 15:04")
 	}
@@ -148,6 +162,14 @@ func (g *GeoBlock) View(r *http.Request, c Chrome, notice string) *geoView {
 		}
 	}
 	return v
+}
+
+func asNames(numbers []uint) []string {
+	out := make([]string, len(numbers))
+	for i, n := range numbers {
+		out[i] = "AS" + strconv.FormatUint(uint64(n), 10)
+	}
+	return out
 }
 
 // Page serves GET /security/geo.
