@@ -11,7 +11,7 @@
   <ol>
     <li>Buka file <code>/etc/haproxy-gui/env</code> di server.</li>
     <li>Isi salah satu: <code>KONSOLGW_OMNIROUTE_URL</code> (dan <code>KONSOLGW_OMNIROUTE_API_KEY</code>), <code>KONSOLGW_GEMINI_API_KEY</code>, atau <code>KONSOLGW_ANTHROPIC_API_KEY</code>.</li>
-    <li>Restart layanan: <code>sudo systemctl restart haproxy-gui</code>.</li>
+    <li>Mulai ulang layanan: <code>sudo systemctl restart haproxy-gui</code>.</li>
   </ol>
   <p class="hint u-8003ca">Ringkasan insiden dikirim ke penyedia AI tanpa password/token, tetapi alamat IP klien ikut terkirim.</p>
 </div>
@@ -35,7 +35,7 @@
   </form>
 </div>
 
-<p class="ask-safe"><span aria-hidden="true">&#128274;</span><span>AI <strong>tidak pernah menjalankan</strong> tindakan sendiri. Usulan masuk ke <a href="/policy">Policy Engine</a> dan menunggu persetujuan manusia.</span></p>
+<p class="ask-safe"><span aria-hidden="true">&#128274;</span><span>AI <strong>tidak pernah menjalankan</strong> tindakan sendiri. Usulan masuk ke <a href="/policy">Aturan otomatis</a> dan menunggu persetujuan manusia.</span></p>
 
 <div id="ask-out" aria-live="polite"></div>
 </div>
@@ -60,7 +60,7 @@
     <tr><td><code>{{.Type}}</code></td><td><strong>{{ip .Target}}</strong></td><td>{{.Reason}}</td><td>{{printf "%.0f" (mulf .Confidence 100)}}%</td><td>{{.Note}}</td></tr>
     {{end}}
   </table></div>
-  <p class="hint">Setujui atau tolak di halaman <a href="/policy">Policy</a>.</p>
+  <p class="hint">Setujui atau tolak di halaman <a href="/policy">Aturan otomatis</a>.</p>
   {{end}}
   {{if .Answer.Steps}}
   <details><summary class="muted">Data yang diambil AI ({{len .Answer.Steps}} langkah)</summary>

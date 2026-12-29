@@ -61,7 +61,7 @@
 {{else}}
 <div class="panel">
   <strong>Langkah 1: pilih satu gateway sebagai hub</strong>
-  <p class="hint">Hub menampilkan semua node. Alamat hub harus bisa dijangkau node lewat HTTPS dan IP node harus lolos allowlist GUI hub.</p>
+  <p class="hint">Hub menampilkan semua node. Alamat hub harus bisa dijangkau node lewat HTTPS dan IP node harus lolos daftar izin GUI hub.</p>
   <form method="post" action="/fleet/setup/hub">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     <label>Alamat hub <input name="hub_url" value="{{.DefaultURL}}" size="40" required></label>

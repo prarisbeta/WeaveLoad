@@ -2,9 +2,9 @@
 
 {{define "blocked_content"}}
 {{template "flow_strip" .}}
-<h1>IP Diblok</h1>
+<h1>IP Diblokir</h1>
 {{if .Notice}}<div class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="{{if failed .Notice}}alert{{else}}status{{end}}"><strong>{{.Notice}}</strong></div>{{end}}
-<p class="hint">Semua target yang diblokir atau terdeteksi: blocklist, blokir Policy Engine yang masih berlaku, dan deteksi jebakan, kelompok, crawler palsu, atau WAF.</p>
+<p class="hint">Semua target yang diblokir atau terdeteksi: daftar blokir, blokir aturan otomatis yang masih berlaku, dan deteksi jebakan, kelompok, crawler palsu, atau WAF.</p>
 
 <div class="panel">
   <form method="get" action="/security/blocked" style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
@@ -12,8 +12,8 @@
       <label class="hint" style="margin:0 0 4px; display:block;" for="f-source">Sumber</label>
       <select id="f-source" name="source">
         <option value="" {{if eq .Raw.source ""}}selected{{end}}>Semua</option>
-        <option value="blocklist" {{if eq .Raw.source "blocklist"}}selected{{end}}>Blocklist</option>
-        <option value="policy" {{if eq .Raw.source "policy"}}selected{{end}}>Policy Engine</option>
+        <option value="blocklist" {{if eq .Raw.source "blocklist"}}selected{{end}}>Daftar blokir</option>
+        <option value="policy" {{if eq .Raw.source "policy"}}selected{{end}}>Aturan otomatis</option>
         <option value="trap_hit" {{if eq .Raw.source "trap_hit"}}selected{{end}}>Jebakan URL</option>
         <option value="cluster_attack" {{if eq .Raw.source "cluster_attack"}}selected{{end}}>Kelompok</option>
         <option value="fake_crawler" {{if eq .Raw.source "fake_crawler"}}selected{{end}}>Crawler palsu</option>
@@ -69,7 +69,7 @@
 
 <div class="panel">
   {{if not .Entries}}
-  <div class="empty-state"><h3>Tidak ada IP yang diblok</h3><p>Tidak ada target yang cocok dengan filter.</p></div>
+  <div class="empty-state"><h3>Tidak ada IP yang diblokir</h3><p>Tidak ada target yang cocok dengan filter.</p></div>
   {{else}}
   <div class="table-scroll">
   <table>

@@ -231,6 +231,8 @@ func buildRoutes(d routeDeps) http.Handler {
 		OnPath: haproxycfg.ChallengeOnFile, LogPath: haproxycfg.ChallengeLogFile, ExemptPath: haproxycfg.ChallengeExemptFile,
 		HTTPMap: "/etc/haproxy/maps/hosts_http.map", HTTPSMap: "/etc/haproxy/maps/hosts_https.map"}
 	mux.Handle("GET /security/challenge", chain(http.HandlerFunc(challenge.Page), requireAuth, requireViewSecurity))
+	mux.Handle("GET /security/challenge/guide", chain(http.HandlerFunc(challenge.Guide), requireAuth, requireViewSecurity))
+	mux.Handle("GET /guide", chain(http.HandlerFunc(challenge.GuideAll), requireAuth))
 	mux.Handle("POST /api/challenge", chain(http.HandlerFunc(challenge.Save), requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("GET /security/bots", chain(http.HandlerFunc(bots.Page), requireAuth, requireViewSecurity))
 	mux.Handle("POST /api/bots", chain(http.HandlerFunc(bots.Save), requireAuth, requireManageConfig, auth.RequireCSRF))

@@ -1,0 +1,130 @@
+{{define "guide.html"}}{{template "chrome_header" .}}{{template "guide_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "guide_content"}}
+<h1>Panduan</h1>
+<p class="hint">Cara mengaktifkan dan mengatur tiap fitur. Pengaturan berlaku hanya di server yang sedang dibuka. Sebagian besar tombol memuat ulang HAProxy.</p>
+
+<div class="panel">
+  <p><strong>Daftar isi:</strong>
+  <a href="#mulai">Langkah awal</a> &middot; <a href="#situs">Situs dan server</a> &middot; <a href="#sertifikat">Sertifikat SSL</a> &middot; <a href="#blokir">Blokir IP</a> &middot; <a href="#waf">WAF</a> &middot; <a href="#batas-laju">Batas laju</a> &middot; <a href="#negara">Negara dan jaringan</a> &middot; <a href="#bot">Bot</a> &middot; <a href="#cek-browser">Cek browser</a> &middot; <a href="#otomatis">Aturan otomatis</a> &middot; <a href="#konfigurasi">Konfigurasi</a> &middot; <a href="#pengguna">Pengguna</a> &middot; <a href="#lanjutan">AI, integrasi, dan Fleet</a></p>
+</div>
+
+<div class="panel" id="mulai">
+  <h2>Langkah awal</h2>
+  <ol>
+    <li>Di <a href="/">Ringkasan</a>, tekan <strong>Aktifkan pencatatan lapisan</strong>. Angka per lapisan baru terhitung setelah ini.</li>
+    <li>Di <a href="/secops?tab=blocked">Pusat Keamanan, IP diblokir</a>, tekan <strong>Aktifkan penegakan blokir</strong> bila tombolnya muncul. Tanpa ini daftar blokir tidak berlaku di semua situs.</li>
+    <li>Di halaman yang sama, tekan <strong>Aktifkan sidik jari klien</strong> agar User-Agent tercatat.</li>
+    <li>Tambahkan IP kantor ke daftar izin di <a href="/acl">Aturan &amp; Rute</a> sebelum menyalakan perlindungan apa pun.</li>
+  </ol>
+</div>
+
+<div class="panel" id="situs">
+  <h2>Situs dan server</h2>
+  <ul>
+    <li><a href="/pools">Pool</a>: kelompok server. Buka satu pool, isi <strong>Tambah anggota</strong>, tekan <strong>Pratinjau</strong>, lalu <strong>Terapkan</strong>.</li>
+    <li>Perawatan server: <strong>Kosongkan</strong> menghabiskan koneksi berjalan, <strong>Nonaktifkan</strong> memutus trafik seketika, <strong>Aktifkan</strong> mengembalikan.</li>
+    <li><a href="/nodes">Node</a>: tindakan yang sama untuk satu mesin di semua pool sekaligus.</li>
+    <li>Domain diatur di halaman pool, bagian <strong>Domain</strong>. Ringkasannya ada di <a href="/domains">Domain</a>.</li>
+  </ul>
+</div>
+
+<div class="panel" id="sertifikat">
+  <h2>Sertifikat SSL</h2>
+  <ol>
+    <li>Buka <a href="/certs">Sertifikat SSL</a> dan unggah berkas PEM (sertifikat beserta kunci privat).</li>
+    <li>Tekan <strong>Pasang &amp; muat ulang</strong> pada berkas yang menunggu.</li>
+    <li>Buka situs dan periksa tanggal berlaku sertifikatnya.</li>
+  </ol>
+</div>
+
+<div class="panel" id="blokir">
+  <h2>Blokir IP</h2>
+  <ol>
+    <li>Pastikan penegakan blokir sudah aktif (lihat <a href="#mulai">Langkah awal</a>).</li>
+    <li>Tambahkan IP ke daftar blokir di <a href="/acl">Aturan &amp; Rute</a>, atau setujui usulan di <a href="/secops">Pusat Keamanan</a>.</li>
+    <li>Di <a href="/security/blocked">IP Diblokir</a>, tekan <strong>Pasang uji blokir</strong>, lalu <strong>Uji semua sekarang</strong>. "Terbukti ditolak" berarti HAProxy benar-benar menjawab 403.</li>
+  </ol>
+  <p class="hint">Jangan memblokir IP kantor atau IP server sendiri.</p>
+</div>
+
+<div class="panel" id="waf">
+  <h2>WAF (firewall web)</h2>
+  <ol>
+    <li>Buka <a href="/waf">WAF</a>, tekan <strong>Sambungkan firewall web</strong>. Awalnya hanya mencatat.</li>
+    <li>Biarkan beberapa hari, tinjau "Kejadian WAF". Pastikan tidak ada pengunjung sah yang tercatat.</li>
+    <li>Pilih <strong>Blokir</strong>, pilih semua domain atau domain tertentu, lalu <strong>Terapkan</strong>.</li>
+    <li>Kalau ada yang salah terblokir, kembalikan ke <strong>Hanya catat</strong>.</li>
+  </ol>
+</div>
+
+<div class="panel" id="batas-laju">
+  <h2>Batas laju (429)</h2>
+  <ol>
+    <li>Buka satu <a href="/pools">pool</a>, bagian <strong>Batas Laju</strong>.</li>
+    <li>Isi jumlah permintaan per IP, tekan tombol pratinjau, lalu terapkan.</li>
+    <li>Pantau di <a href="/queue">Batas Laju</a>. Dari sana IP bisa dilepas atau dimasukkan ke daftar izin.</li>
+    <li>Tampilan yang dilihat pengunjung diatur di <a href="/config/error-pages?code=429">Halaman error 429</a>.</li>
+  </ol>
+</div>
+
+<div class="panel" id="negara">
+  <h2>Blokir negara &amp; jaringan</h2>
+  <ol>
+    <li>Database GeoIP harus dimuat: <code>KONSOLGW_GEOIP=dbip</code> di <code>/etc/haproxy-gui/env</code>, lalu mulai ulang GUI.</li>
+    <li>Buka <a href="/security/geo">Blokir negara &amp; jaringan</a>, pilih mode <strong>Hanya catat</strong>, pilih negara atau isi ASN, lalu <strong>Terapkan</strong>.</li>
+    <li>Lihat dampaknya di <a href="/security">Serangan</a>. Baru ganti ke <strong>Tolak (403)</strong>.</li>
+  </ol>
+  <p class="hint">Jangan memilih negara atau jaringan tempat kamu mengakses server.</p>
+</div>
+
+<div class="panel" id="bot">
+  <h2>Bot dan crawler AI</h2>
+  <ol>
+    <li>Buka <a href="/security/bots">Bot</a>.</li>
+    <li>Pilih <strong>Izinkan</strong>, <strong>Catat</strong>, atau <strong>Tolak (403)</strong> per bot, lalu <strong>Terapkan</strong>.</li>
+    <li>Menolak Googlebot atau Bingbot bisa menghilangkan situs dari hasil pencarian.</li>
+    <li>Jalur jebakan seperti <code>/.env</code> dipasang dari tombol <strong>Aktifkan URL jebakan</strong> di <a href="/secops?tab=blocked">Pusat Keamanan</a>.</li>
+  </ol>
+</div>
+
+<div class="panel" id="cek-browser">
+  <h2>Cek browser</h2>
+  <p>Mode darurat saat situs dibanjiri permintaan otomatis. Langkah lengkap ada di <a href="/security/challenge/guide">Panduan cek browser</a>.</p>
+</div>
+
+<div class="panel" id="otomatis">
+  <h2>Aturan otomatis</h2>
+  <ol>
+    <li>Buka <a href="/policy">Aturan &amp; riwayat</a>.</li>
+    <li>Pilih mode tiap jenis aksi: <strong>Mati</strong>, <strong>Catat saja</strong>, <strong>Minta persetujuan</strong>, atau <strong>Jalankan otomatis</strong>. Mulai dari Minta persetujuan.</li>
+    <li>Usulan disetujui atau ditolak di <a href="/secops">Pusat Keamanan</a>. Yang tidak diputuskan dalam 7 hari gugur.</li>
+    <li>Saat ada yang salah, aktifkan <strong>kill switch</strong> untuk menghentikan semua aksi.</li>
+  </ol>
+</div>
+
+<div class="panel" id="konfigurasi">
+  <h2>Konfigurasi dan halaman error</h2>
+  <ul>
+    <li><a href="/config">Konfigurasi</a>: tekan <strong>Uji Konfigurasi (Validasi)</strong> sebelum <strong>Simpan &amp; Terapkan</strong>. Cadangan bisa dipulihkan dari halaman yang sama.</li>
+    <li><a href="/config/error-pages">Halaman error</a>: ubah tampilan per kode, lihat pratinjau, lalu simpan.</li>
+  </ul>
+</div>
+
+<div class="panel" id="pengguna">
+  <h2>Pengguna</h2>
+  <ul>
+    <li><a href="/users">Pengguna</a>: tekan <strong>Tambah pengguna</strong> dan beri peran sekecil yang cukup.</li>
+    <li>Riwayat perubahan ada di <a href="/audit">Jejak Audit</a>.</li>
+  </ul>
+</div>
+
+<div class="panel" id="lanjutan">
+  <h2>AI, integrasi, dan Fleet</h2>
+  <ul>
+    <li><a href="/ask">Tanya AI</a>: isi salah satu dari <code>KONSOLGW_OMNIROUTE_URL</code>, <code>KONSOLGW_GEMINI_API_KEY</code>, atau <code>KONSOLGW_ANTHROPIC_API_KEY</code> di <code>/etc/haproxy-gui/env</code>, lalu mulai ulang layanan. Alamat IP klien ikut terkirim ke penyedia AI.</li>
+    <li><a href="/ai-integrations">Integrasi dan AI</a>: buat token API untuk klien MCP. Simpan token saat ditampilkan.</li>
+    <li><a href="/fleet/setup">Fleet</a>: di hub tekan <strong>Jadikan hub</strong> lalu <strong>Buat kode pairing</strong>; di node tempel kode lalu tekan <strong>Hubungkan</strong>. Kode berisi rahasia, jangan kirim lewat chat umum.</li>
+  </ul>
+</div>
+{{end}}

@@ -124,6 +124,16 @@ func (p *ChallengePage) Page(w http.ResponseWriter, r *http.Request) {
 	renderTemplate(w, p.Templates, "challenge.html", p.View(r, NewChrome(r, "challenge"), takeFlash(w, r)))
 }
 
+// Guide serves GET /security/challenge/guide.
+func (p *ChallengePage) Guide(w http.ResponseWriter, r *http.Request) {
+	renderTemplate(w, p.Templates, "challenge_guide.html", NewChrome(r, "challenge"))
+}
+
+// GuideAll serves GET /guide, the guide to every feature.
+func (p *ChallengePage) GuideAll(w http.ResponseWriter, r *http.Request) {
+	renderTemplate(w, p.Templates, "guide.html", NewChrome(r, "guide"))
+}
+
 // choice reads the form into the three list files.
 func (p *ChallengePage) choice(r *http.Request) (on, watch, exempt []byte, err error) {
 	if err := r.ParseForm(); err != nil {

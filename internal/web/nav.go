@@ -54,6 +54,7 @@ var navGroups = []NavGroup{
 		{Key: "users", Href: "/users", LabelKey: "nav_users", Icon: `<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 8.2c1.4.3 2.5 1.6 2.5 3.1M16.5 14c2 .4 3.5 2 3.5 4"/>`, Cap: store.CapManageUsers},
 		{Key: "audit", Href: "/audit", LabelKey: "nav_audit", Icon: `<path d="M6 3h9l3 3v15H6zM9 11h6M9 15h6"/>`, Cap: store.CapViewAudit},
 		{Key: "settings", Href: "/settings", LabelKey: "nav_settings", Icon: `<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>`, Cap: store.CapManageSettings},
+		{Key: "guide", Href: "/guide", LabelKey: "nav_guide", Icon: `<path d="M5 4h14v16H5zM9 8h6M9 12h6"/>`},
 	}},
 }
 

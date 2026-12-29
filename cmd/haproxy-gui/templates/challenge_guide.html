@@ -1,0 +1,62 @@
+{{define "challenge_guide.html"}}{{template "chrome_header" .}}{{template "challenge_guide_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "challenge_guide_content"}}
+<h1>Panduan cek browser</h1>
+<p><a href="/security/challenge">Kembali ke Cek browser</a></p>
+
+<div class="panel">
+  <h2>Kapan dipakai</h2>
+  <p>Saat satu situs dibanjiri permintaan dari program otomatis. Pengunjung diminta lolos cek singkat di browser sebelum diteruskan ke server. Ini mode darurat: matikan lagi setelah serangan reda.</p>
+  <h2>Tiga mode per domain</h2>
+  <table>
+    <tr><th>Mode</th><th>Yang terjadi</th></tr>
+    <tr><td>Mati</td><td>Tidak ada pemeriksaan.</td></tr>
+    <tr><td>Catat</td><td>Tidak ada yang ditahan. Permintaan yang belum lolos cek hanya dihitung.</td></tr>
+    <tr><td>Cek</td><td>Permintaan yang belum lolos dijawab 403 berisi halaman pemeriksaan.</td></tr>
+  </table>
+</div>
+
+<div class="panel">
+  <h2>Cara mengaktifkan</h2>
+  <ol>
+    <li>Masuk dengan akun yang boleh mengubah konfigurasi.</li>
+    <li>Kalau muncul "Pencatatan lapisan mati", aktifkan dulu di Ringkasan. Tanpa itu angka tidak terhitung.</li>
+    <li>Buka <a href="/security/challenge">Cek browser</a>.</li>
+    <li>Isi jalur yang tidak boleh dicek, satu awalan per baris. Contoh: <code>/api/</code>, <code>/webhook/</code>, <code>/callback/</code>.</li>
+    <li>Pilih <strong>Catat</strong> pada domain, lalu tekan <strong>Terapkan</strong>. HAProxy dimuat ulang.</li>
+    <li>Biarkan berjalan beberapa waktu. Periksa <a href="/security?layer=challengelog">daftar permintaan yang tercatat</a>. Kalau ada API, aplikasi ponsel, atau layanan lain yang sah, tambahkan jalurnya ke pengecualian.</li>
+    <li>Saat diserang, ganti mode ke <strong>Cek</strong>, centang kotak konfirmasi, lalu tekan <strong>Terapkan</strong>.</li>
+    <li>Uji dari komputer yang IP-nya tidak ada di daftar izin: buka situs di jendela privat. Halaman "Memeriksa browser Anda" muncul, lalu situs terbuka sendiri.</li>
+    <li>Setelah reda, kembalikan ke <strong>Mati</strong> lalu tekan <strong>Terapkan</strong>.</li>
+  </ol>
+</div>
+
+<div class="panel">
+  <h2>Yang tidak dicek</h2>
+  <ul>
+    <li>Jalur yang kamu daftarkan. <code>/api</code> juga mencakup <code>/api-lama</code>; pakai <code>/api/</code> kalau hanya isi folder itu. Jalur <code>/</code> ditolak.</li>
+    <li>Verifikasi sertifikat di <code>/.well-known/acme-challenge/</code>.</li>
+    <li>IP di daftar izin.</li>
+    <li>Googlebot, Bingbot, dan crawler mesin pencari lain yang dikenal. Namanya bisa dipalsukan.</li>
+  </ul>
+  <h2>Yang perlu diketahui</h2>
+  <ul>
+    <li>Mode Cek menahan klien tanpa JavaScript: API, webhook, aplikasi ponsel, curl, alat pemantau. Daftarkan jalurnya lebih dulu.</li>
+    <li>Mode Cek butuh rute HTTPS. Permintaan HTTP dialihkan ke HTTPS.</li>
+    <li>Pengunjung yang lolos tidak dicek lagi sampai hari berganti (pukul 07.00 WIB) atau IP-nya berubah.</li>
+    <li>Browser otomatis (headless) bisa lolos. Cek browser tidak menggantikan batas laju, blokir, atau WAF.</li>
+  </ul>
+</div>
+
+<div class="panel">
+  <h2>Kalau ada masalah</h2>
+  <table>
+    <tr><th>Gejala</th><th>Tindakan</th></tr>
+    <tr><td>Pengunjung melihat "Browser menolak cookie atau jam berbeda"</td><td>Minta izinkan cookie lalu muat ulang.</td></tr>
+    <tr><td>API atau webhook gagal dengan 403</td><td>Tambahkan jalurnya ke pengecualian, atau matikan domain itu.</td></tr>
+    <tr><td>Peringatan "tidak berjalan di frontend" atau "Aturan cek browser tidak ada"</td><td>Tekan Terapkan untuk memasang lagi.</td></tr>
+    <tr><td>"belum punya rute HTTPS"</td><td>Pakai Catat, atau buat rute HTTPS dulu.</td></tr>
+  </table>
+  <p>Angka "Dicek 24 jam" menghitung permintaan, bukan orang. Di daftar <a href="/security">Serangan</a>, saring lapisan "Cek browser" atau "Cek browser (catat)".</p>
+</div>
+{{end}}

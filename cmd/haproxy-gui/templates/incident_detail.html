@@ -50,7 +50,7 @@
         <thead>
           <tr>
             <th>ID</th>
-            <th>Rule</th>
+            <th>Aturan</th>
             <th>Tingkat</th>
             <th>Subjek</th>
             <th>Pool</th>
@@ -111,7 +111,7 @@
     <div class="panel" style="margin-bottom:16px;">
       <h3 style="margin-top:0">Alert Terkait ({{len .Alerts}})</h3>
       <table>
-        <thead><tr><th>Waktu</th><th>Rule</th><th>Tingkat</th><th>Pesan</th><th>Status</th></tr></thead>
+        <thead><tr><th>Waktu</th><th>Aturan</th><th>Tingkat</th><th>Pesan</th><th>Status</th></tr></thead>
         <tbody>
           {{range .Alerts}}
           <tr>
@@ -136,7 +136,7 @@
         <thead>
           <tr>
             <th>ID</th>
-            <th>Rule</th>
+            <th>Aturan</th>
             <th>Subjek</th>
             <th>Pool</th>
             <th>Hit</th>
@@ -219,7 +219,7 @@
 
     {{if .CanManage}}
     <div class="panel">
-      <h3 style="margin-top:0">Perbarui Status & Alur</h3>
+      <h3 style="margin-top:0">Perbarui status & alur</h3>
       <form method="post" action="/api/incidents/{{.Incident.ID}}/status">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
         

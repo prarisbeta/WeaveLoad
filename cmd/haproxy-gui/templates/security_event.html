@@ -11,7 +11,7 @@
     <span style="font-size:18px; color:var(--ok); font-weight:bold">✓</span>
     <div>
       <div style="font-weight:600; color:var(--ok)">Kejadian Telah Ditandai Ditinjau</div>
-      <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">Status saat ini: <strong>acknowledged</strong>{{if .Event.AckedBy}} oleh <strong>{{.Event.AckedBy}}</strong>{{end}}.</div>
+      <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">Status saat ini: <strong>sudah diakui</strong>{{if .Event.AckedBy}} oleh <strong>{{.Event.AckedBy}}</strong>{{end}}.</div>
     </div>
   </div>
   {{else if eq .Event.Status "dismissed"}}
@@ -19,7 +19,7 @@
     <span style="font-size:18px; color:var(--ink-muted); font-weight:bold">✕</span>
     <div>
       <div style="font-weight:600; color:var(--ink)">Kejadian Telah Diabaikan</div>
-      <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">Status saat ini: <strong>dismissed</strong>{{if .Event.AckedBy}} oleh <strong>{{.Event.AckedBy}}</strong>{{end}}.</div>
+      <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">Status saat ini: <strong>diabaikan</strong>{{if .Event.AckedBy}} oleh <strong>{{.Event.AckedBy}}</strong>{{end}}.</div>
     </div>
   </div>
   {{else if eq .Event.Status "escalated"}}
@@ -27,7 +27,7 @@
     <span style="font-size:18px; color:var(--bad); font-weight:bold">⚠</span>
     <div>
       <div style="font-weight:600; color:var(--bad)">Kejadian Telah Dieskalasi</div>
-      <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">Status saat ini: <strong>escalated</strong> (memerlukan investigasi lanjut){{if .Event.AckedBy}} oleh <strong>{{.Event.AckedBy}}</strong>{{end}}.</div>
+      <div style="font-size:12px; color:var(--ink-muted); margin-top:2px;">Status saat ini: <strong>dieskalasi</strong> (memerlukan investigasi lanjut){{if .Event.AckedBy}} oleh <strong>{{.Event.AckedBy}}</strong>{{end}}.</div>
     </div>
   </div>
   {{else}}
@@ -41,7 +41,7 @@
   {{end}}
 
   <table>
-    <tr><th>Rule</th><td>{{.Event.Rule}}</td></tr>
+    <tr><th>Aturan</th><td>{{.Event.Rule}}</td></tr>
     <tr><th>Tingkat</th><td><span class="badge{{if or (eq .Event.Severity "high") (eq .Event.Severity "critical")}} badge-down{{end}}">{{.Event.Severity}}</span></td></tr>
     <tr><th>Subjek</th><td>{{if eq .Event.SubjectType "ip"}}<a href="/security/ip/{{ip .Event.Subject}}">{{ip .Event.Subject}}</a>{{else}}{{.Event.Subject}}{{end}}</td></tr>
     {{if .Event.Pool}}<tr><th>Pool</th><td>{{.Event.Pool}}</td></tr>{{end}}

@@ -9,7 +9,7 @@ import (
 )
 
 func TestNavFor_PerRole(t *testing.T) {
-	all := strings.Fields("dashboard security traffic logs domains pools nodes certs acl queue secops blocked geo bots challenge ask config error_pages fleet integrations users audit settings")
+	all := strings.Fields("dashboard security traffic logs domains pools nodes certs acl queue secops blocked geo bots challenge ask config error_pages fleet integrations users audit settings guide")
 	needs := map[string]store.Capability{
 		"security": store.CapViewSecurity, "logs": store.CapViewLogs, "queue": store.CapViewQueue,
 		"secops": store.CapViewSecurity, "blocked": store.CapViewSecurity, "geo": store.CapViewSecurity, "bots": store.CapViewSecurity, "challenge": store.CapViewSecurity, "ask": store.CapViewSecurity,

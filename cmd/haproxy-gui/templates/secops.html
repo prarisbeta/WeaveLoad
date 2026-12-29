@@ -73,7 +73,7 @@
     {{end}}
     </tbody>
   </table>
-  <p class="hint"><a href="/security/blocked">Lihat semua IP diblok</a></p>
+  <p class="hint"><a href="/security/blocked">Lihat semua IP diblokir</a></p>
   {{else}}<p class="muted">Tidak ada serangan tercatat dalam 24 jam terakhir.</p>{{end}}
 </div>
 
@@ -163,7 +163,7 @@
 {{if eq .Tab "blocked"}}
 {{if .OtherBlocks}}
 <div class="panel" id="other-blocks">
-  <h3 class="attn-title">Dari jebakan, cluster, crawler palsu, WAF dan blocklist <span class="badge">{{len .OtherBlocks}}</span></h3>
+  <h3 class="attn-title">Dari jebakan, cluster, crawler palsu, WAF dan daftar blokir <span class="badge">{{len .OtherBlocks}}</span></h3>
   <div class="table-scroll">
   <table>
     <thead><tr><th scope="col">Target</th><th scope="col">Sumber</th><th scope="col">Frontend</th><th scope="col">Terakhir</th><th scope="col">Status</th></tr></thead>
@@ -211,7 +211,7 @@
 {{end}}
 <div class="panel">
   <h3 class="attn-title">IP yang sedang diblokir HAProxy</h3>
-  <p class="hint">Dari aksi block_ip Policy Engine yang sudah dijalankan dan belum berakhir. "Ditolak 24 jam" dihitung dari log HAProxy: permintaan 403 dari IP itu yang tidak sampai ke server. Angka 0 berarti belum terbukti diblokir (IP mungkin tidak mengirim trafik, atau aturan deny belum terpasang di frontend-nya). Daftar penuh ada di Blocklist IP (menu ACL).</p>
+  <p class="hint">Dari aksi blokir IP dari aturan otomatis yang sudah dijalankan dan belum berakhir. "Ditolak 24 jam" dihitung dari log HAProxy: permintaan 403 dari IP itu yang tidak sampai ke server. Angka 0 berarti belum terbukti diblokir (IP mungkin tidak mengirim trafik, atau aturan deny belum terpasang di frontend-nya). Daftar penuh ada di Blocklist IP (menu ACL).</p>
   {{if .Blocked}}
   <div class="table-scroll">
     <table>
@@ -232,7 +232,7 @@
     </table>
   </div>
   {{else}}
-  <div class="empty-state"><p class="muted">Tidak ada IP yang diblokir lewat Policy Engine saat ini.</p></div>
+  <div class="empty-state"><p class="muted">Tidak ada IP yang diblokir lewat aturan otomatis saat ini.</p></div>
   {{end}}
 </div>
 {{end}}

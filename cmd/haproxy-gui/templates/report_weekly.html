@@ -15,7 +15,7 @@
     <tr><th>Kejadian keamanan</th><td><strong>{{.Report.Events}}</strong></td></tr>
     <tr><th>Insiden selesai</th><td>{{.Report.Resolved}}{{if .Report.Resolved}} &middot; MTTR rata-rata <strong>{{.Report.MTTR}}</strong>{{end}}</td></tr>
     <tr><th>Insiden masih terbuka</th><td>{{.Report.StillOpen}}</td></tr>
-    <tr><th>Aksi Policy Engine</th><td>{{.Report.PolicyTotal}}{{range .Report.PolicyByState}} &middot; {{.Label}}: {{.Count}}{{end}}</td></tr>
+    <tr><th>Aksi otomatis</th><td>{{.Report.PolicyTotal}}{{range .Report.PolicyByState}} &middot; {{.Label}}: {{.Count}}{{end}}</td></tr>
   </table>
 </div>
 

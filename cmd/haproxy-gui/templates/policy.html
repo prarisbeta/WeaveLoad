@@ -15,11 +15,11 @@
   <div class="split-row">
     <div>
       {{if .Config.KillSwitch}}
-      <h3 class="h-zero kill-title">Kill Switch AKTIF</h3>
+      <h3 class="h-zero kill-title">Kill switch AKTIF</h3>
       <p class="hint hint-tight">Semua aksi otomatis dihentikan, termasuk usulan baru, sampai dinonaktifkan oleh operator.</p>
       {{else}}
       <h3 class="h-zero">Kill switch <span class="status-pill ok">Mati</span></h3>
-      <p class="hint hint-tight">Policy Engine berjalan sesuai mode di bawah.</p>
+      <p class="hint hint-tight">Aturan otomatis berjalan sesuai mode di bawah.</p>
       {{end}}
     </div>
     {{if .CanDecide}}

@@ -49,10 +49,11 @@ var idCatalog = map[string]string{
 	"hdr_disconnected": "Tidak terhubung",
 	"hdr_bell":         "Perhatian",
 	"hdr_account":      "Akun",
-	"nav_blocked":      "IP Diblok",
+	"nav_blocked":      "IP Diblokir",
 	"nav_geo":          "Blokir negara & jaringan",
 	"nav_bots":         "Bot",
 	"nav_challenge":    "Cek browser",
+	"nav_guide":        "Panduan",
 	"nav_events":       "Kejadian",
 
 	// Brand & Header
@@ -232,8 +233,8 @@ var idCatalog = map[string]string{
 
 	// ACL & Map
 	"acl_title":           "Aturan & Peta Rute (Maps / ACL)",
-	"acl_hint":            "Kelola daftar IP blokir, allowlist, dan pemetaan domain runtime.",
-	"acl_desc":            "Hubungkan nama domain publik (misal: app.cni.net.id) ke Pool server tujuan. Perubahan rute pada tabel di bawah ini langsung aktif seketika tanpa perlu restart layanan.",
+	"acl_hint":            "Kelola daftar IP blokir, daftar izin, dan pemetaan domain runtime.",
+	"acl_desc":            "Hubungkan nama domain publik (misal: app.cni.net.id) ke Pool server tujuan. Perubahan rute pada tabel di bawah ini langsung aktif seketika tanpa perlu mulai ulang layanan.",
 	"acl_empty_all":       "Belum ada daftar aturan yang dikelola",
 	"acl_desc_route":      "Setiap permintaan pengunjung yang membuka domain di kolom kiri akan diteruskan ke Pool backend di kolom kanan.",
 	"acl_desc_security":   "Daftar alamat IP atau parameter filter keamanan untuk layanan ini.",
@@ -275,7 +276,7 @@ var idCatalog = map[string]string{
 	"logs_search_ph":      "IP, path, kode status...",
 	"logs_btn_apply":      "Terapkan",
 	"logs_btn_clear":      "Bersihkan filter",
-	"logs_auto_refresh":   "Refresh otomatis",
+	"logs_auto_refresh":   "Muat ulang otomatis",
 	"logs_empty_title":    "Tidak ada log yang cocok",
 	"logs_empty_desc":     "Coba ubah tanggal atau kata kunci pencarian.",
 	"logs_col_logline":    "Baris log",
@@ -319,7 +320,7 @@ var idCatalog = map[string]string{
 	"users_btn_reset_pw":    "Reset Kata Sandi",
 	"password_new_ph":       "Kata sandi baru",
 	"users_btn_add":         "Tambah Pengguna Baru",
-	"users_col_lastlogin":   "Login Terakhir",
+	"users_col_lastlogin":   "Masuk terakhir",
 
 	// Settings
 	"settings_title": "Pengaturan Sistem",
@@ -377,13 +378,13 @@ var idCatalog = map[string]string{
 	"certs_status_expiring_soon":  "Kurang dari 30 hari lagi",
 	"certs_status_valid":          "Berlaku",
 	"certs_upload_title":          "Tambah atau ganti sertifikat",
-	"certs_upload_hint":           "Unggah satu berkas PEM berisi sertifikat, rantai sertifikat, dan kunci privat digabung jadi satu. Setelah diunggah, berkas muncul di daftar 'Siap dipasang' di bawah; klik Pasang & reload untuk mengaktifkannya (pakai nama berkas yang sama untuk mengganti sertifikat lama).",
+	"certs_upload_hint":           "Unggah satu berkas PEM berisi sertifikat, rantai sertifikat, dan kunci privat digabung jadi satu. Setelah diunggah, berkas muncul di daftar 'Siap dipasang' di bawah; klik Pasang & muat ulang untuk mengaktifkannya (pakai nama berkas yang sama untuk mengganti sertifikat lama).",
 	"certs_upload_filename_label": "Nama berkas (harus diakhiri .pem):",
 	"certs_upload_file_label":     "Berkas PEM:",
 	"certs_upload_btn":            "Unggah & validasi",
 	"certs_staged_title":          "Siap dipasang",
-	"certs_install_btn":           "Pasang & reload",
-	"certs_install_confirm":       "Pasang sertifikat ini ke /etc/haproxy/ssl dan reload HAProxy? Sertifikat lama dengan nama sama dicadangkan dan dipulihkan otomatis jika gagal.",
+	"certs_install_btn":           "Pasang & muat ulang",
+	"certs_install_confirm":       "Pasang sertifikat ini ke /etc/haproxy/ssl dan muat ulang HAProxy? Sertifikat lama dengan nama sama dicadangkan dan dipulihkan otomatis jika gagal.",
 	"certs_remove_btn":            "Hapus",
 	"certs_remove_confirm_live":   "Hapus sertifikat ini dan muat ulang HAProxy? Ditolak jika masih dipakai konfigurasi. Salinan cadangan disimpan otomatis.",
 	"certs_remove_confirm_staged": "Hapus berkas yang belum dipasang ini dari staging? Tindakan ini tidak dapat dibatalkan.",
@@ -393,7 +394,7 @@ var idCatalog = map[string]string{
 	"queue_desc":                "Permintaan dari satu IP yang melewati batas ditolak langsung oleh HAProxy dengan HTTP 429 dan tidak diteruskan ke server. Halaman ini hanya mencatat kejadiannya; tidak ada antrean yang menunggu.",
 	"queue_visitor_view_btn":    "Lihat halaman 429 untuk pengunjung ↗",
 	"queue_customize_btn":       "Ubah desain halaman 429",
-	"queue_unconfigured_title":  "Antrean & Engine Redis belum dikonfigurasi",
+	"queue_unconfigured_title":  "Antrean & Redis belum dikonfigurasi",
 	"queue_unconfigured_desc":   "Simpan koneksi Redis di halaman Pengaturan terlebih dahulu untuk mengaktifkan pemantauan antrean rate-limit otomatis.",
 	"queue_total_events":        "Total kejadian tercatat",
 	"queue_showing_recent":      "Menampilkan %d data terbaru",
@@ -413,7 +414,7 @@ var idCatalog = map[string]string{
 	"queue_col_detail":          "Detail Permintaan",
 	"queue_col_actions":         "Tindakan",
 	"queue_btn_release_ip":      "Lepas IP",
-	"queue_btn_whitelist":       "Whitelist",
+	"queue_btn_whitelist":       "Masukkan daftar izin",
 	"queue_btn_create_incident": "Buat Insiden",
 	"queue_preview_title":       "Pratinjau halaman 429 untuk pengunjung",
 	"queue_preview_desc":        "Halaman yang tampil saat permintaan ditolak karena melewati batas laju.",
@@ -424,7 +425,7 @@ var idCatalog = map[string]string{
 
 	// Security Page
 	"sec_desc":             "Deteksi otomatis dari log akses HAProxy: brute force login, pemindaian path, probing berkas sensitif, penyalahgunaan HTTP, dan gangguan pada backend. Halaman ini hanya mengamati — tidak memblokir trafik apa pun.",
-	"sec_filter_rule":      "Rule",
+	"sec_filter_rule":      "Aturan",
 	"sec_filter_severity":  "Tingkat",
 	"sec_filter_period":    "Periode",
 	"sec_high_risk_ips":    "IP Berisiko Tinggi",
@@ -434,7 +435,7 @@ var idCatalog = map[string]string{
 
 	// Settings Page
 	"settings_desc":                    "Pengaturan tingkat aplikasi ini terpisah dari konfigurasi HAProxy. Perubahan di sini tidak memuat ulang HAProxy.",
-	"settings_redis_title":             "Koneksi Redis (untuk antrean/queue)",
+	"settings_redis_title":             "Koneksi Redis (untuk antrean)",
 	"settings_redis_desc":              "Setiap kali suatu alamat IP melebihi Batas Laju (Rate Limit) sebuah pool, kejadiannya dikirim sebagai satu baris JSON ke antrean Redis (list haproxy:ratelimit:events), siap diproses sistem lain seperti pencatatan insiden atau notifikasi. Selalu tekan \"Uji Koneksi\" terlebih dahulu. Kalau berhasil, baru tekan \"Simpan\". Kosongkan Host untuk menonaktifkan fitur ini.",
 	"settings_redis_pw_hint":           "(kosongkan jika tidak ada)",
 	"settings_redis_db":                "Nomor database",
@@ -465,14 +466,14 @@ var idCatalog = map[string]string{
 	"settings_apitoken_reload_hint":    "Muat ulang halaman untuk melihatnya di daftar.",
 
 	// Custom Error Pages
-	"ep_title":                  "Halaman Error Kustom (Custom Error Pages)",
+	"ep_title":                  "Halaman Error Kustom",
 	"ep_desc":                   "Sesuaikan halaman tampilan yang dilihat oleh pengunjung (visitor) ketika server mengalami antrean padat, pemeliharaan, atau kendala jaringan upstream.",
 	"ep_back_config":            "← Kembali ke Editor Konfigurasi",
 	"ep_wiring_missing_title":   "Halaman ini belum dipakai HAProxy",
 	"ep_wiring_missing_body":    "Konfigurasi aktif tidak punya baris errorfile untuk kode ini, jadi pengunjung masih melihat halaman bawaan HAProxy. Tambahkan baris berikut di bagian defaults pada editor Konfigurasi, lalu klik Simpan & Terapkan:",
 	"ep_wiring_path_title":      "Konfigurasi merujuk berkas lain",
 	"ep_wiring_path_body":       "Baris errorfile untuk kode ini menunjuk ke berkas lain, bukan ke berkas yang disimpan halaman ini, sehingga perubahan di sini tidak akan tampil. Arahkan ke:",
-	"ep_wiring_reload_hint":     "HAProxy hanya memuat halaman error saat reload. Setelah menyimpan di sini, klik Simpan & Terapkan di editor Konfigurasi.",
+	"ep_wiring_reload_hint":     "HAProxy hanya memuat halaman error saat dimuat ulang. Setelah menyimpan di sini, klik Simpan & Terapkan di editor Konfigurasi.",
 	"ep_wiring_tab_inactive":    "belum aktif",
 	"ep_wiring_open_config":     "Buka editor Config",
 	"ep_editor_title":           "Editor Respons HTTP:",
@@ -480,7 +481,7 @@ var idCatalog = map[string]string{
 	"ep_load_cloudflare_preset": "Muat Standar Cloudflare",
 	"ep_update_preview_btn":     "Perbarui Pratinjau",
 	"ep_save_btn":               "Simpan & Terapkan Halaman Error",
-	"ep_visitor_preview":        "Pratinjau Pengunjung (Live Preview)",
+	"ep_visitor_preview":        "Pratinjau Pengunjung",
 	"ep_desktop":                "Desktop (100%)",
 	"ep_mobile":                 "Mobile (480px)",
 	"ep_fullscreen":             "Layar Penuh",
@@ -552,6 +553,7 @@ var enCatalog = map[string]string{
 	"nav_geo":          "Block countries & networks",
 	"nav_bots":         "Bots",
 	"nav_challenge":    "Browser check",
+	"nav_guide":        "Guide",
 	"nav_events":       "Events",
 
 	// Brand & Header
@@ -1051,6 +1053,7 @@ var zhCatalog = map[string]string{
 	"nav_geo":          "封禁国家与网络",
 	"nav_bots":         "机器人",
 	"nav_challenge":    "浏览器验证",
+	"nav_guide":        "使用指南",
 	"nav_events":       "事件",
 
 	// Brand & Header
@@ -1550,6 +1553,7 @@ var jaCatalog = map[string]string{
 	"nav_geo":          "国・ネットワークの遮断",
 	"nav_bots":         "ボット",
 	"nav_challenge":    "ブラウザ確認",
+	"nav_guide":        "ガイド",
 	"nav_events":       "イベント",
 
 	// Brand & Header
