@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"haproxy-gui/internal/store"
+	"haproxy-gui/internal/traffic"
 	"haproxy-gui/internal/web"
 )
 
@@ -46,26 +48,51 @@ func TestTrafficMapTemplate(t *testing.T) {
 	}
 }
 
-func TestTrafficMapLiveTemplate(t *testing.T) {
+func TestTrafficPagePanelFirst(t *testing.T) {
 	tpl, err := template.New("").Funcs(web.TemplateFuncs()).ParseFS(templatesFS, "templates/*.html")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var b strings.Builder
-	if err := tpl.ExecuteTemplate(&b, "traffic_map", map[string]any{"GeoOff": true, "LiveURL": "/api/summary/live?site=a.id"}); err != nil {
-		t.Fatal(err)
+	render := func(canLive, longRange bool) string {
+		var b strings.Builder
+		data := map[string]any{
+			"Language": "id", "LongRange": longRange, "User": store.User{}, "Summary": traffic.Summary{},
+			"Requests": map[string]any{}, "Errors": map[string]any{},
+			"Origin": map[string]any{
+				"CanLive": canLive, "Site": "a.id", "Total": 120, "Top": "Asia",
+				"Shapes": []map[string]any{{"Code": "ID", "Name": "Indonesia", "Path": "M1 1Z", "N": 1, "Level": 5}},
+				"Tiles":  []map[string]any{{"Value": "Asia", "N": 90, "Pct": 93.8}},
+			},
+		}
+		if err := tpl.ExecuteTemplate(&b, "traffic_content", data); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
 	}
-	for _, want := range []string{`hx-get="/api/summary/live?site=a.id"`, "every 5s", "data-live-pause", "Belum ada permintaan yang ditolak"} {
-		if !strings.Contains(b.String(), want) {
+	got := render(true, false)
+	panel, numbers := strings.Index(got, `id="origin-title"`), strings.Index(got, "Total permintaan")
+	if panel < 0 || numbers < panel {
+		t.Errorf("panel %d must come before the numbers %d", panel, numbers)
+	}
+	for _, want := range []string{
+		`data-globe="spin"`, `data-globe="out"`, `data-globe="in"`, `data-globe="reset"`,
+		`id="live-total">120<`, `id="live-since" data-site="a.id"`, `id="live-list" class="live-list" data-site="a.id"`,
+		`data-live-filter="all"`, `data-live-filter="attack"`, "data-live-pause", `id="live-state"`,
+		`<script src="/static/live.js" defer></script>`, "tile-top",
+	} {
+		if !strings.Contains(got, want) {
 			t.Errorf("missing %q", want)
 		}
 	}
-	b.Reset()
-	if err := tpl.ExecuteTemplate(&b, "traffic_map", map[string]any{"GeoOff": true}); err != nil {
-		t.Fatal(err)
+	viewer := render(false, false)
+	if strings.Contains(viewer, "live-list") || strings.Contains(viewer, "data-live-pause") {
+		t.Error("no list without view_security")
 	}
-	if strings.Contains(b.String(), "hx-get") {
-		t.Error("no live list without a URL")
+	if !strings.Contains(viewer, `id="live-since"`) || !strings.Contains(viewer, "/static/live.js") {
+		t.Error("the counter is for every role")
+	}
+	if !strings.Contains(render(true, true), `id="origin-title"`) {
+		t.Error("the 7 day range keeps the panel")
 	}
 }
 

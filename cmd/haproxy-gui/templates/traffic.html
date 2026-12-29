@@ -4,6 +4,8 @@
 <h1>{{t .Language "nav_traffic"}}</h1>
 <p class="hint">Permintaan, galat, dan sumber utama untuk domain dan rentang waktu yang dipilih.</p>
 
+{{if .Origin}}{{template "traffic_map" .Origin}}{{end}}
+
 {{if .LongRange}}
 <p class="panel notice-warn">Grafik dari log hanya sampai 24 jam. Rentang 7 hari hanya menampilkan asal permintaan.</p>
 {{else if .LogErr}}
@@ -65,5 +67,4 @@
   </div>
 </div>
 {{end}}
-{{if .Origin}}{{template "traffic_map" .Origin}}{{end}}
 {{end}}

@@ -2,6 +2,10 @@ package web
 
 import (
 	"errors"
+	"html/template"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,14 +62,6 @@ func TestMapCountsAndContinents(t *testing.T) {
 	if len(v.Shapes) != 3 || v.Shapes[0].Level != 5 || v.Shapes[1].Level != 0 || v.Shapes[2].Level == 0 {
 		t.Errorf("shapes = %+v", v.Shapes)
 	}
-	got := map[string]int{}
-	for _, c := range v.Continents {
-		got[c.Value] = c.N
-	}
-	if got["Asia"] != 90 || got["Amerika Utara"] != 6 || got["Lainnya"] != 3 {
-		t.Errorf("continents = %v", got)
-	}
-
 	denied := m.build(Scope{Range: "1h", Window: time.Hour}, "denied")
 	if denied.Filter != "denied" || len(denied.Rows) != 1 || denied.Unlocated != 0 {
 		t.Errorf("denied = %+v", denied)
@@ -90,21 +86,38 @@ func TestMapStates(t *testing.T) {
 	}
 }
 
-type liveRollup struct{ mapRollup }
-
-func (liveRollup) Events(store.RollupQuery, int) ([]store.RollupEvent, error) {
-	return []store.RollupEvent{{IP: "192.0.2.9", Country: "SG", Outcome: "denied", Layer: "geo", N: 1}}, nil
+func TestMapTiles(t *testing.T) {
+	m := testMap(mapRollup{
+		countries: map[string][]store.TopValue{"": {{Value: "ID", N: 90}, {Value: "US", N: 6}}},
+		totals:    map[string]int{"": 120},
+	})
+	v := m.build(Scope{Range: "1h", Site: "a.id"}, "")
+	var names []string
+	for _, c := range v.Tiles {
+		names = append(names, c.Value)
+	}
+	if got := strings.Join(names, ","); got != "Amerika Utara,Amerika Selatan,Eropa,Afrika,Asia,Oseania" {
+		t.Fatalf("tiles = %s", got)
+	}
+	if v.Tiles[0].N != 6 || v.Tiles[4].N != 90 || v.Tiles[1].N != 0 || v.Top != "Asia" || v.Total != 120 || v.Site != "a.id" {
+		t.Errorf("%+v", v)
+	}
+	if empty := testMap(mapRollup{}).build(Scope{}, ""); empty.Top != "" || len(empty.Tiles) != 6 {
+		t.Errorf("empty = %q %d", empty.Top, len(empty.Tiles))
+	}
 }
 
-func TestMapLive(t *testing.T) {
-	m := testMap(liveRollup{})
-	v := m.build(Scope{Range: "1h"}, "")
-	m.addLive(v, "a.id", false)
-	if v.LiveURL != "" || len(v.Events) != 0 {
-		t.Errorf("without view_security: %+v", v)
+func TestMapCanLive(t *testing.T) {
+	h := &TrafficHandler{
+		LogPath:   filepath.Join(t.TempDir(), "haproxy.log"),
+		Templates: template.Must(template.New("traffic.html").Parse(`{{.Origin.CanLive}}`)),
+		Map:       testMap(mapRollup{}),
 	}
-	m.addLive(v, "a.id", true)
-	if v.LiveURL != "/api/summary/live?site=a.id" || len(v.Events) != 1 || v.Events[0].IP != "192.0.2.9" {
-		t.Errorf("live = %q %+v", v.LiveURL, v.Events)
+	for role, want := range map[store.Role]string{store.RoleViewer: "false", store.RoleSuperAdmin: "true"} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, tmRequest("GET", "/traffic", role, nil))
+		if w.Body.String() != want {
+			t.Errorf("%s: %q, want %q", role, w.Body, want)
+		}
 	}
 }

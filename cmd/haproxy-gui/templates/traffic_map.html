@@ -1,6 +1,13 @@
 {{define "traffic_map"}}
 <section class="panel" aria-labelledby="origin-title">
-  <h3 id="origin-title">Asal permintaan</h3>
+  <div class="flow-head">
+    <h3 id="origin-title">Asal permintaan</h3>
+    <dl class="origin-totals">
+      {{if and (not .GeoOff) (not .Failed)}}<div><dt>Permintaan pada rentang</dt><dd id="live-total">{{.Total}}</dd></div>{{end}}
+      <div><dt>Sejak dibuka</dt><dd id="live-since" data-site="{{.Site}}">0</dd></div>
+    </dl>
+  </div>
+  <p id="live-state" class="hint" role="status"></p>
   {{if .GeoOff}}
   <p class="muted">Peta butuh basis data lokasi IP. Setel <code>KONSOLGW_GEOIP=dbip</code> lalu jalankan ulang layanan.</p>
   {{else}}
@@ -11,13 +18,20 @@
   {{if .MarksOff}}<p class="hint">Pencatatan lapisan mati, jadi pengunjung lewat Cloudflare terhitung di lokasi Cloudflare.</p>{{end}}
   {{if .Failed}}
   <p class="notice-bad" role="alert">Rekap tidak bisa dibaca, jadi peta tidak ditampilkan.</p>
-  {{else if .Empty}}
-  <p class="muted">Belum ada permintaan berlokasi pada rentang ini.{{if .Unlocated}} Tanpa lokasi: {{.Unlocated}}.{{end}}</p>
   {{else}}
+  {{if .Empty}}<p class="muted">Belum ada permintaan berlokasi pada rentang ini.{{if .Unlocated}} Tanpa lokasi: {{.Unlocated}}.{{end}}</p>{{end}}
   <div id="origin-map" data-world="/static/world.json">
-    <div class="seg" role="group" aria-label="Tampilan peta" hidden>
-      <button type="button" data-map-view="flat" aria-pressed="true">Peta</button>
-      <button type="button" data-map-view="globe" aria-pressed="false">Globe</button>
+    <div class="origin-tools">
+      <div class="seg" role="group" aria-label="Tampilan peta" hidden>
+        <button type="button" data-map-view="flat" aria-pressed="false">Peta</button>
+        <button type="button" data-map-view="globe" aria-pressed="true">Globe</button>
+      </div>
+      <div class="seg" role="group" aria-label="Kendali globe" hidden>
+        <button type="button" data-globe="spin">Henti putar</button>
+        <button type="button" data-globe="out" aria-label="Perkecil">&minus;</button>
+        <button type="button" data-globe="in" aria-label="Perbesar">+</button>
+        <button type="button" data-globe="reset">Reset</button>
+      </div>
     </div>
     <canvas id="origin-globe" tabindex="0" role="img" aria-label="Globe asal permintaan. Seret atau tekan tombol panah untuk memutar. Angka per negara ada di tabel." hidden></canvas>
     <svg class="world" viewBox="0 0 360 180" role="group" aria-label="Peta asal permintaan per negara">
@@ -28,30 +42,35 @@
   <ul class="heat-legend" aria-label="Skala warna">
     {{range .Legend}}<li><svg width="12" height="12" aria-hidden="true"><rect class="heat-{{.Level}}" width="12" height="12"></rect></svg>mulai {{.From}}</li>{{end}}
   </ul>
-  <div class="two-col two-col-wide">
-    <div class="table-scroll">
-      <table>
-        <tr><th>Negara</th><th class="u-7851db">Permintaan</th><th class="u-7851db">%</th></tr>
-        {{range .Rows}}<tr data-code="{{.Code}}"><td>{{.Name}}</td><td class="u-7851db">{{.N}}</td><td class="u-7851db">{{printf "%.1f" .Pct}}</td></tr>{{end}}
-      </table>
-    </div>
-    <div>
-      <table>
-        <tr><th>Benua</th><th class="u-7851db">Permintaan</th></tr>
-        {{range .Continents}}<tr><td>{{.Value}}</td><td class="u-7851db">{{.N}}</td></tr>{{end}}
-      </table>
-      <p class="hint">Tanpa lokasi: {{.Unlocated}}</p>
-    </div>
-  </div>
+  <ul class="origin-tiles">
+    {{$top := .Top}}
+    {{range .Tiles}}<li class="kpi-card{{if eq .Value $top}} tile-top{{end}}"><span class="label">{{.Value}}</span><span class="value">{{.N}}</span></li>{{end}}
+  </ul>
+  <p class="hint">Tanpa lokasi: {{.Unlocated}}</p>
   {{end}}
   <p class="hint">IP Geolocation by <a href="https://db-ip.com" rel="noopener noreferrer">DB-IP</a></p>
   {{end}}
-  {{if .LiveURL}}
-  <div class="flow-head">
-    <h3>Kejadian langsung</h3>
-    <button type="button" class="btn" data-live-pause aria-pressed="false">Jeda</button>
+  {{if .CanLive}}
+  <div id="live-panel" hidden>
+    <div class="flow-head">
+      <h3>Daftar langsung</h3>
+      <div class="seg" role="group" aria-label="Saring daftar">
+        <button type="button" data-live-filter="all" aria-pressed="true">Semua</button>
+        <button type="button" data-live-filter="attack" aria-pressed="false">Serangan</button>
+      </div>
+      <button type="button" class="btn" data-live-pause aria-pressed="false">Jeda</button>
+    </div>
+    <ul id="live-list" class="live-list" data-site="{{.Site}}"></ul>
   </div>
-  <div hx-get="{{.LiveURL}}" hx-trigger="every 5s [!window.guiLivePaused]" hx-swap="innerHTML">{{template "summary_live" .Events}}</div>
   {{end}}
+  {{if .Rows}}
+  <div class="table-scroll">
+    <table>
+      <tr><th>Negara</th><th class="u-7851db">Permintaan</th><th class="u-7851db">%</th></tr>
+      {{range .Rows}}<tr data-code="{{.Code}}"><td>{{.Name}}</td><td class="u-7851db">{{.N}}</td><td class="u-7851db">{{printf "%.1f" .Pct}}</td></tr>{{end}}
+    </table>
+  </div>
+  {{end}}
+  <script src="/static/live.js" defer></script>
 </section>
 {{end}}

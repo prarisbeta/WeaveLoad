@@ -39,29 +39,24 @@ type mapRow struct {
 type mapLegend struct{ Level, From int }
 
 type mapView struct {
-	Filter     string // "", "denied" or "logged"
-	Links      []mapLink
-	Shapes     []mapShape
-	Legend     []mapLegend
-	Rows       []mapRow
-	Continents []summaryRow
-	Unlocated  int
-	TwoHours   bool // a one hour range reads two hourly buckets
+	Filter    string // "", "denied" or "logged"
+	Links     []mapLink
+	Shapes    []mapShape
+	Legend    []mapLegend
+	Rows      []mapRow
+	Tiles     []summaryRow // the six continents, zeros included
+	Top       string       // the busiest tile, "" when all are zero
+	Total     int          // requests in the range
+	Unlocated int
+	TwoHours  bool // a one hour range reads two hourly buckets
 
 	GeoOff, Empty, Failed, MarksOff bool
 
-	LiveURL string // empty when the viewer may not see addresses
-	Events  []liveEvent
+	CanLive bool   // the viewer may see the list, which carries addresses
+	Site    string // the domain the live data is filtered by
 }
 
-// addLive adds the newest refused and logged requests, which carry addresses.
-func (m *TrafficMap) addLive(v *mapView, site string, canSecurity bool) {
-	if !canSecurity {
-		return
-	}
-	v.LiveURL = "/api/summary/live?" + url.Values{"site": {site}}.Encode()
-	v.Events = (&SummaryBuilder{Rollup: m.Rollup, Now: m.Now}).live(site, "")
-}
+var tileNames = []string{"Amerika Utara", "Amerika Selatan", "Eropa", "Afrika", "Asia", "Oseania"}
 
 var mapFilters = []struct{ Value, Name string }{{"", "Semua"}, {"denied", "Ditolak"}, {"logged", "Dicatat"}}
 
@@ -75,7 +70,7 @@ func (m *TrafficMap) build(s Scope, filter string) *mapView {
 	if !slices.ContainsFunc(mapFilters, func(f struct{ Value, Name string }) bool { return f.Value == filter }) {
 		filter = ""
 	}
-	v := &mapView{Filter: filter, GeoOff: !m.GeoOn, TwoHours: s.Range == "1h" || s.Range == "", MarksOff: true}
+	v := &mapView{Filter: filter, Site: s.Site, GeoOff: !m.GeoOn, TwoHours: s.Range == "1h" || s.Range == "", MarksOff: true}
 	for _, f := range mapFilters {
 		link := s.Link("/traffic")
 		if f.Value != "" {
@@ -123,7 +118,7 @@ func (m *TrafficMap) build(s Scope, filter string) *mapView {
 		located += c.N
 		top = max(top, byCode[c.Value])
 	}
-	v.Unlocated = max(0, total-located)
+	v.Total, v.Unlocated = total, max(0, total-located)
 	v.Empty = located == 0
 
 	names := map[string]string{"XK": "Kosovo"}
@@ -148,9 +143,6 @@ func (m *TrafficMap) build(s Scope, filter string) *mapView {
 	for code, n := range byCode {
 		v.Rows = append(v.Rows, mapRow{Code: code, Name: name(code), N: n, Pct: percent(n, located)})
 		continent := continentNames[continentOf[code]]
-		if continent == "" {
-			continent = "Lainnya"
-		}
 		continents[continent] += n
 	}
 	slices.SortFunc(v.Rows, func(a, b mapRow) int {
@@ -159,15 +151,15 @@ func (m *TrafficMap) build(s Scope, filter string) *mapView {
 		}
 		return strings.Compare(a.Name, b.Name)
 	})
-	for continent, n := range continents {
-		v.Continents = append(v.Continents, summaryRow{Value: continent, N: n, Pct: percent(n, located)})
-	}
-	slices.SortFunc(v.Continents, func(a, b summaryRow) int {
-		if a.N != b.N {
-			return b.N - a.N
+	// Codes outside the six (Antarctica, unknown) stay in the country table.
+	best := 0
+	for _, name := range tileNames {
+		n := continents[name]
+		v.Tiles = append(v.Tiles, summaryRow{Value: name, N: n, Pct: percent(n, located)})
+		if n > best {
+			best, v.Top = n, name
 		}
-		return strings.Compare(a.Value, b.Value)
-	})
+	}
 	v.Legend = heatLegend(top)
 	return v
 }
