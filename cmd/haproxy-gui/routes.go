@@ -10,6 +10,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"net/netip"
 	"os"
 	"time"
 
@@ -33,6 +34,7 @@ import (
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/sysinfo"
 	"haproxy-gui/internal/threatintel"
+	"haproxy-gui/internal/timemachine"
 	"haproxy-gui/internal/traffic"
 	"haproxy-gui/internal/waf"
 	"haproxy-gui/internal/web"
@@ -119,6 +121,14 @@ func chain(h http.Handler, mw ...func(http.Handler) http.Handler) http.Handler {
 		h = mw[i](h)
 	}
 	return h
+}
+
+func timeMachineFacts(d routeDeps) web.TimeMachineFacts {
+	f := web.TimeMachineFacts{Events: d.store}
+	if d.geo != nil { // a nil *Locator in the interface would not compare equal to nil
+		f.Geo = d.geo
+	}
+	return f
 }
 
 func buildRoutes(d routeDeps) http.Handler {
@@ -424,6 +434,16 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("POST /api/policy/bulk", chain(&web.PolicyBulkAction{Engine: d.policy}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
 	mux.Handle("POST /api/policy/kill-switch", chain(&web.PolicyKillSwitchAction{Engine: d.policy}, requireAuth, requireRuntimeControl, auth.RequireCSRF))
 	mux.Handle("POST /api/policy/config", chain(&web.PolicyConfigAction{Engine: d.policy}, requireAuth, requireManageSettings, auth.RequireCSRF))
+	machine := &web.TimeMachine{Service: pools, Audit: d.store, Templates: d.templates, Runner: &timemachine.Runner{
+		LogPath: d.cfg.LogPath,
+		Allow:   func() []netip.Prefix { return web.ReadPrefixes("/etc/haproxy/maps/allowlist_ip.lst") },
+		HostMap: func() map[string]bool { return web.ReadHosts("/etc/haproxy/maps/ratelimit_host.map") },
+		Facts:   timeMachineFacts(d),
+	}}
+	mux.Handle("GET /security/simulate", chain(http.HandlerFunc(machine.Page), requireAuth, requireViewSecurity))
+	mux.Handle("POST /api/simulate", chain(http.HandlerFunc(machine.Start), requireAuth, requireViewSecurity, auth.RequireCSRF))
+	mux.Handle("GET /api/simulate/{id}", chain(http.HandlerFunc(machine.Status), requireAuth, requireViewSecurity))
+	mux.Handle("POST /api/simulate/{id}/cancel", chain(http.HandlerFunc(machine.Cancel), requireAuth, requireViewSecurity, auth.RequireCSRF))
 	mux.Handle("GET /api/policy/replay", chain(&web.PolicyReplayHandler{Engine: d.policy, LogPath: d.cfg.LogPath}, requireAuth, requireViewSecurity))
 	mux.Handle("POST /api/v1/policy/check", chain(&web.APIV1PolicyCheckHandler{Engine: d.policy}, requireAPI, requireViewSecurity, auth.RequireCSRF))
 

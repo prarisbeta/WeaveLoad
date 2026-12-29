@@ -4,6 +4,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -180,6 +181,9 @@ type poolDetailData struct {
 	Suggested  string
 	// Prefill is the node address passed from the Nodes page ("?node=").
 	Prefill string
+	// PrefillRPS and PrefillStatic come from the time machine's "Terapkan".
+	PrefillRPS    int
+	PrefillStatic string // "1", "0" or "" for the current setting
 }
 
 // PoolDetailHandler shows one pool's members and, for admins, the form to
@@ -213,6 +217,9 @@ func (h *PoolDetailHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		KnownHosts: hosts,
 		Suggested:  p.SuggestName(),
 		Prefill:    r.URL.Query().Get("node"),
+	}
+	if n, err := strconv.Atoi(r.URL.Query().Get("rps")); err == nil && n > 0 {
+		data.PrefillRPS, data.PrefillStatic = n, r.URL.Query().Get("exclude_static")
 	}
 	if isHTMXRequest(r) {
 		renderTemplate(w, h.Templates, "pool_members.html", data)

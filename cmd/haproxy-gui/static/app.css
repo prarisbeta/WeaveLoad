@@ -683,3 +683,7 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 #origin-globe { display: block; width: 100%; max-width: 420px; aspect-ratio: 1; margin: 10px auto; touch-action: none; cursor: grab; }
 #origin-map [hidden] { display: none; }
+
+.tm-chart { display: block; width: 100%; height: 90px; }
+.tm-pass { fill: var(--ink-muted); }
+.tm-refuse { fill: var(--bad); }

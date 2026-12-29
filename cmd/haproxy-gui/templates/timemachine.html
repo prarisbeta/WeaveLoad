@@ -1,0 +1,84 @@
+{{define "timemachine.html"}}{{template "chrome_header" .}}{{template "timemachine_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "timemachine_content"}}
+{{if .Running}}<meta http-equiv="refresh" content="3">{{end}}
+<h1>Mesin waktu trafik</h1>
+<p class="hint">Uji aturan pada log lama sebelum dipasang. HAProxy tidak diubah.</p>
+{{if .Error}}<p class="panel notice-bad" role="alert">{{.Error}}</p>{{end}}
+
+<div class="panel">
+  <p class="hint">{{if .From}}Log tersedia: {{.From}} sampai {{.To}}.{{else}}Belum ada log yang bisa dibaca.{{end}}</p>
+  {{range .Skipped}}<p class="notice-warn">File dilewati: <code>{{.Path}}</code> ({{.Skipped}})</p>{{end}}
+  <form class="member-form" method="post" action="/api/simulate">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <label>Jenis aturan
+      <select name="kind">
+        <option value="rate" {{if eq .Form.Kind "rate"}}selected{{end}}>Batas laju</option>
+        <option value="block" {{if eq .Form.Kind "block"}}selected{{end}}>Blokir IP</option>
+      </select>
+    </label>
+    <label>Kelompok server <span class="muted">(batas laju)</span>
+      <select name="pool">{{range .Pools}}<option value="{{.}}" {{if eq . $.Form.Pool}}selected{{end}}>{{.}}</option>{{end}}</select>
+    </label>
+    <label>Batas <span class="muted">(permintaan per 10 detik per IP)</span><input type="text" name="rps" value="{{.Form.RPS}}" size="6" inputmode="numeric"></label>
+    <label><input type="checkbox" name="exclude_static" value="1" {{if .Form.ExcludeStatic}}checked{{end}}> Berkas statis tidak dihitung</label>
+    <label>Daftar IP atau CIDR <span class="muted">(blokir IP)</span><textarea name="ips" rows="3">{{.Form.IPs}}</textarea></label>
+    <label>Dari tanggal<input type="date" name="since" value="{{.Form.Since}}"></label>
+    <label>Sampai tanggal<input type="date" name="until" value="{{.Form.Until}}"></label>
+    <button type="submit" class="primary">Jalankan simulasi</button>
+  </form>
+</div>
+
+{{with .Job}}
+<div class="panel">
+  {{if eq .State "running"}}
+  <p role="status">Membaca log: {{.Progress}}%</p>
+  <form method="post" action="/api/simulate/{{.ID}}/cancel">
+    <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit">Batalkan</button>
+  </form>
+  {{else if eq .State "cancelled"}}<p>Simulasi dibatalkan.</p>
+  {{else if eq .State "failed"}}<p class="notice-bad" role="alert">Gagal: {{.Err}}</p>
+  {{else}}
+  {{$spec := .Spec}}
+  {{with .Report}}
+  {{if not .Assessed}}
+  <p><strong>Tidak ada data.</strong> Tidak ada baris log yang bisa dinilai untuk pilihan ini, jadi aturan ini belum teruji.</p>
+  {{else}}
+  <p><strong>Akan ditolak: {{.Refused}}</strong> dari {{.Assessed}} permintaan ({{$.Percent}}), {{.RefusedIPs}} IP. Mungkin pelanggan asli: {{.Customers}}.</p>
+  <svg class="tm-chart" viewBox="0 0 600 90" preserveAspectRatio="none" role="img" aria-label="Grafik per jam: diterima dan ditolak">
+    {{range $.Bars}}<g><title>{{.Label}}</title><rect class="tm-pass" x="{{.X}}" y="{{.PassY}}" width="{{.Width}}" height="{{.PassH}}"></rect><rect class="tm-refuse" x="{{.X}}" y="{{.RefuseY}}" width="{{.Width}}" height="{{.RefuseH}}"></rect></g>{{end}}
+  </svg>
+  {{if .Compare}}<p class="hint">Perbandingan: {{range $i, $p := .Compare}}{{if $i}}; {{end}}batas {{$p.RPS}} menolak {{$p.Refused}} ({{$p.IPs}} IP){{end}}.</p>{{end}}
+  {{if eq $spec.Kind "rate"}}
+  {{with .Accuracy}}<p class="hint">Akurasi pada aturan yang aktif: log mencatat {{.Logged}} jawaban 429, simulasi {{.Simulated}}. IP cocok {{.Matched}}, terlewat {{.Missed}}, berlebih {{.Extra}}.</p>
+  {{else}}<p class="hint">Akurasi: akurasi belum bisa dinilai.</p>{{end}}
+  {{end}}
+  {{if .Top}}
+  <table>
+    <thead><tr><th>IP</th><th>Permintaan</th><th>Ditolak</th>{{if eq $spec.Kind "rate"}}<th>Laju tertinggi</th>{{end}}<th>Negara</th><th>Label</th>{{if $.CanPropose}}<th></th>{{end}}</tr></thead>
+    <tbody>
+      {{range .Top}}<tr>
+        <td><code>{{.IP}}</code></td><td>{{.Requests}}</td><td>{{.Refused}}</td>{{if eq $spec.Kind "rate"}}<td>{{.Peak}}</td>{{end}}<td>{{.Country}}</td>
+        <td>{{if .LikelyCustomer}}kemungkinan pelanggan asli{{end}}</td>
+        {{if $.CanPropose}}<td><a href="/security/ip/{{.IP}}">Usulkan blokir</a></td>{{end}}
+      </tr>{{end}}
+    </tbody>
+  </table>
+  <p class="hint">"Kemungkinan pelanggan asli" berarti minimal 10 permintaan, minimal 80% dijawab 2xx atau 3xx, tanpa kejadian keamanan tingkat sedang ke atas, dan reputasi IP tidak buruk. Ini perkiraan, bukan kepastian.</p>
+  {{end}}
+  {{if $.ApplyURL}}<p><a class="btn primary" href="{{$.ApplyURL}}">Terapkan</a></p>{{end}}
+  {{end}}
+  {{if .Unassessed}}<p class="hint">Tidak bisa dinilai: {{.Unassessed}} permintaan ({{$.UnassessedPart}}) lewat Cloudflare tanpa alamat asli. Nyalakan <a href="/">pencatatan lapisan</a> supaya log berikutnya memuatnya.</p>{{end}}
+  <p class="hint">Batasan: permintaan yang dulu sudah ditolak di frontend tidak muncul di sini, dan pengunjung nyata bisa berperilaku lain setelah ditolak.</p>
+  {{end}}
+  {{end}}
+</div>
+{{end}}
+
+{{if .Jobs}}
+<div class="panel">
+  <p><strong>Simulasi terakhir</strong></p>
+  <ul>{{range .Jobs}}<li><a href="/security/simulate?id={{.ID}}">#{{.ID}} {{if eq .Spec.Kind "rate"}}batas {{.Spec.RPS}} di {{.Spec.Pool}}{{else if eq .Spec.Kind "block"}}blokir IP{{else}}ambang detektor{{end}}</a> ({{if eq .State "done"}}selesai{{else if eq .State "running"}}berjalan{{else if eq .State "cancelled"}}dibatalkan{{else}}gagal{{end}})</li>{{end}}</ul>
+</div>
+{{end}}
+{{end}}

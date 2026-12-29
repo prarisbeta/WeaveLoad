@@ -2,7 +2,7 @@
 
 {{define "attacks_content"}}
 <h1>{{t .Language "nav_attacks"}}</h1>
-<p class="hint"><a href="/security/engine">Kejadian mesin deteksi</a> &middot; <a href="/reports/weekly">Laporan mingguan</a></p>
+<p class="hint"><a href="/security/engine">Kejadian mesin deteksi</a> &middot; <a href="/reports/weekly">Laporan mingguan</a> &middot; <a href="/security/simulate">Mesin waktu trafik</a></p>
 {{if .Notice}}<p class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="status">{{.Notice}}</p>{{end}}
 
 <nav class="sec-tabs" aria-label="Tampilan serangan">

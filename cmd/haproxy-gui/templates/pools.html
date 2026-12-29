@@ -169,7 +169,7 @@
 <div class="panel">
   <div class="u-c2be49">
     <div>
-      <h3 class="u-e2b74b">Batas Laju &amp; Ruang Tunggu Pengunjung</h3>
+      <h3 class="u-e2b74b" id="batas-laju">Batas Laju &amp; Ruang Tunggu Pengunjung</h3>
       <p class="hint u-0006e5">Membatasi frekuensi permintaan per alamat IP. Pengunjung yang melebihi batas laju akan otomatis dialihkan ke <strong>Halaman Ruang Tunggu (Virtual Waiting Room: HTTP 429)</strong> dengan hitung mundur muat ulang otomatis (jeda acak 5-30 detik). Percobaan yang ditolak tidak ikut dihitung, jadi pengunjung lepas sendiri setelah trafiknya reda. Batas laju yang dibuat sebelum versi ini perlu disimpan ulang agar memakai aturan baru.</p>
     </div>
     <div class="u-4a5d9a">
@@ -206,7 +206,7 @@
   {{end}}
 
   <form class="member-form" hx-post="/api/pools/{{.Pool.Name}}/rate-limit/preview" hx-target="#rate-limit-preview" hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}'>
-    <label>Batas Maksimum <span class="muted">(permintaan per 10 detik per IP)</span><input type="text" name="rps" value="{{if .Pool.RateLimit}}{{.Pool.RateLimit.RPS}}{{else}}20{{end}}" required size="6" inputmode="numeric"></label>
+    <label>Batas Maksimum <span class="muted">(permintaan per 10 detik per IP)</span><input type="text" name="rps" value="{{if .PrefillRPS}}{{.PrefillRPS}}{{else if .Pool.RateLimit}}{{.Pool.RateLimit.RPS}}{{else}}20{{end}}" required size="6" inputmode="numeric"></label>
     <label>Aksi &amp; Respon Pengunjung
       <select name="action">
         <option value="deny" {{if or (not .Pool.RateLimit) (eq .Pool.RateLimit.Action "deny")}}selected{{end}}>Alihkan langsung ke Ruang Tunggu (HTTP 429 Deny: Rekomendasi)</option>
@@ -221,13 +221,14 @@
     </div>
     <div class="u-e86cdd">
       <label class="check u-bd9db1">
-        <input type="checkbox" name="exclude_static" value="1" {{if or (not .Pool.RateLimit) .Pool.RateLimit.ExcludeStatic}}checked{{end}}>
+        <input type="checkbox" name="exclude_static" value="1" {{if eq .PrefillStatic "1"}}checked{{else if ne .PrefillStatic "0"}}{{if or (not .Pool.RateLimit) .Pool.RateLimit.ExcludeStatic}}checked{{end}}{{end}}>
         <span><strong>Kecualikan file statis</strong> (CSS, JS, gambar, font, video: tidak dihitung dan tidak pernah ditolak, supaya satu muat halaman tidak langsung melewati batas)</span>
       </label>
     </div>
     <div><button type="submit">{{if .Pool.RateLimit}}Pratinjau Perubahan Batas Laju{{else}}Pratinjau &amp; Aktifkan Ruang Tunggu{{end}}</button></div>
   </form>
   <div id="rate-limit-preview"></div>
+  <p class="hint"><a href="/security/simulate?pool={{.Pool.Name}}">Uji batas ini pada log lama</a></p>
 </div>
 
 <div class="panel">

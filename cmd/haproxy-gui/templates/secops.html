@@ -3,7 +3,7 @@
 {{define "secops_content"}}
 {{template "flow_strip" .}}
 <h1>Pusat Keamanan</h1>
-<p class="hint">Semua yang menunggu keputusan, paling mendesak di atas.</p>
+<p class="hint">Semua yang menunggu keputusan, paling mendesak di atas. <a href="/security/simulate">Mesin waktu trafik</a></p>
 {{if .Notice}}<div class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="{{if failed .Notice}}alert{{else}}status{{end}}"><strong>{{.Notice}}</strong></div>{{end}}
 
 {{if eq .WAFState "detect"}}
