@@ -184,6 +184,7 @@
 
   {{if .Pool.RateLimit}}
   <div class="panel u-053d9c">
+    {{if .Pool.RateLimit.IPv4Only}}<p class="notice-warn">Aturan ini belum membatasi klien IPv6. Terapkan ulang batas laju untuk menutupnya.</p>{{end}}
     <p class="u-7f8c6e">
       <strong>Status Batas Laju:</strong> Maksimum <strong>{{.Pool.RateLimit.RPS}} permintaan per 10 detik per IP</strong>.
       Pelanggar dialihkan ke ruang tunggu ({{if eq .Pool.RateLimit.Action "deny"}}Tolak langsung / Deny{{else}}Tunda koneksi / Tarpit{{end}}).

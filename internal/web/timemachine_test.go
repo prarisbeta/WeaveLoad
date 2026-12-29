@@ -177,3 +177,18 @@ func TestSimulateApplyKeepsCloudflare(t *testing.T) {
 		t.Fatal("Terapkan drops ignore_cf")
 	}
 }
+
+type tmOldRule struct{ ConfigStore }
+
+func (tmOldRule) Active() (string, error) {
+	return "backend web\n    # haproxy-gui:rate-limit rps=2 action=deny\n    stick-table type ip size 100k expire 30s store http_req_rate(10s)\n    server s1 10.0.0.1:80\n", nil
+}
+
+func TestSimulateWarnsOldRuleSkipsIPv6(t *testing.T) {
+	h := newTimeMachine(t)
+	h.Service.Config = tmOldRule{}
+	w := tmStart(t, h, rateForm("web", "2"))
+	if body := tmShow(t, h, store.RoleSuperAdmin, w.Header().Get("Location")); !strings.Contains(body, "belum membatasi IPv6") {
+		t.Fatal("no warning about the rule in force")
+	}
+}

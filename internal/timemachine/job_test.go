@@ -232,3 +232,19 @@ func detectSpec() Spec {
 	return Spec{Kind: KindDetect, Thresholds: security.DefaultThresholds(),
 		Since: time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local), Until: time.Date(2026, 12, 2, 0, 0, 0, 0, time.Local)}
 }
+
+func TestJobIPv6Connection(t *testing.T) {
+	var lines []string
+	for i := 0; i < 10; i++ {
+		lines = append(lines, logLine(i, "2001:db8::1", "web", "s1", 200, "a.id"))
+	}
+	if j := run(t, newRunner(t, lines...), rate); j.Report.Refused != 5 || j.Report.Unassessed != 0 {
+		t.Fatalf("%+v", j.Report)
+	}
+	// The accuracy check follows the rule in force, which may still be IPv4 only.
+	s := rate
+	s.ActiveRPS, s.ActiveIPv4Only = s.RPS, true
+	if j := run(t, newRunner(t, lines...), s); j.Report.Accuracy != nil && j.Report.Accuracy.Simulated != 0 {
+		t.Fatalf("%+v", j.Report.Accuracy)
+	}
+}

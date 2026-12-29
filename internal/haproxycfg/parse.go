@@ -62,6 +62,7 @@ type RateLimit struct {
 	Action           string // "deny" or "tarpit"
 	IgnoreCloudflare bool
 	ExcludeStatic    bool // static files (css, js, images, fonts) neither count nor get rejected
+	IPv4Only         bool // written by an older release: IPv6 clients are not limited
 
 	markerLine int // line index of the "# haproxy-gui:rate-limit ..." comment
 }
@@ -151,6 +152,10 @@ func Parse(content string) Config {
 		case "server":
 			if m, ok := parseMember(text, tokens, i); ok {
 				cur.Members = append(cur.Members, m)
+			}
+		case "stick-table":
+			if cur.RateLimit != nil && len(tokens) > 2 && tokens[1] == "type" && tokens[2] == "ip" {
+				cur.RateLimit.IPv4Only = true
 			}
 		case "balance":
 			if len(tokens) > 1 {

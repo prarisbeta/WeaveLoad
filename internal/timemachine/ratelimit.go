@@ -25,8 +25,7 @@ func RateLimit(reqs []Request, rps int, excludeStatic bool, allow []netip.Prefix
 	v := Verdicts{Refused: make([]bool, len(reqs)), Peak: map[netip.Addr]int{}}
 	table := map[netip.Addr]*counter{}
 	for i, r := range reqs {
-		// "stick-table type ip" holds IPv4 only, so the rule never sees IPv6.
-		if !r.IP.Is4() || (excludeStatic && r.Static) {
+		if !r.IP.IsValid() || (excludeStatic && r.Static) {
 			continue
 		}
 		c := table[r.IP]

@@ -231,6 +231,10 @@ func (c *Client) ClearTable(tableName, key string) error {
 		cmd = fmt.Sprintf("clear table %s key %s", tableName, key)
 	}
 	out, err := c.run(cmd)
+	// A "type ipv6" table holds an IPv4 client as ::ffff:a.b.c.d.
+	if err == nil && strings.TrimSpace(out) == "Invalid key" && net.ParseIP(key).To4() != nil && !strings.Contains(key, ":") {
+		out, err = c.run(fmt.Sprintf("clear table %s key ::ffff:%s", tableName, key))
+	}
 	return wrapIfError(out, err)
 }
 

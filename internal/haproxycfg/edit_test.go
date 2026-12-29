@@ -776,3 +776,29 @@ func TestSetRateLimit_UpgradeLegacyBlockToExcludeStatic(t *testing.T) {
 		t.Errorf("RateLimit = %+v", p.RateLimit)
 	}
 }
+
+// IPv6 clients are limited too. req.hdr_ip is required: an IPv4 header read as
+// a string never matches a "type ipv6" table.
+func TestRateLimitLines_CountsIPv6(t *testing.T) {
+	for _, cf := range []bool{false, true} {
+		out := strings.Join(rateLimitLines("", RateLimitSpec{RPS: 5, Action: "deny", IgnoreCloudflare: cf}), "\n")
+		if !strings.Contains(out, "stick-table type ipv6 ") || strings.Contains(out, "req.hdr(CF-Connecting-IP)") {
+			t.Errorf("cloudflare=%v:\n%s", cf, out)
+		}
+	}
+}
+
+func TestParse_OldTableIsIPv4Only(t *testing.T) {
+	out, _, err := SetRateLimit(sampleCfg, "http_oms", RateLimitSpec{RPS: 20, Action: "deny"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := Parse(out).Pool("http_oms")
+	if p.RateLimit.IPv4Only {
+		t.Fatal("new block reported as IPv4 only")
+	}
+	p, _ = Parse(strings.Replace(out, "type ipv6 ", "type ip ", 1)).Pool("http_oms")
+	if !p.RateLimit.IPv4Only {
+		t.Fatal("old block not reported as IPv4 only")
+	}
+}

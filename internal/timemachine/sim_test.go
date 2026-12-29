@@ -107,9 +107,9 @@ func TestFromLineCloudflare(t *testing.T) {
 	}
 }
 
-func TestRateIgnoresIPv6(t *testing.T) {
+func TestRateCountsIPv6(t *testing.T) {
 	reqs := []Request{req("2001:db8::1", 0), req("2001:db8::1", time.Millisecond)}
-	if count(RateLimit(reqs, 0, false, nil)) != 0 {
-		t.Fatal("a type ip table never holds an IPv6 address")
+	if count(RateLimit(reqs, 0, false, nil)) != 1 {
+		t.Fatal("the table holds IPv6 addresses")
 	}
 }

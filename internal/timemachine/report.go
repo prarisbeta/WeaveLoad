@@ -50,7 +50,6 @@ type Report struct {
 	Detections           []DetectionRow
 	DetectionTotal       int
 	From                 time.Time // detector run cut to the newest lines: where it starts
-	IPv6                 int       // requests the limit cannot see
 }
 
 // Facts is what is known about an address outside the log.

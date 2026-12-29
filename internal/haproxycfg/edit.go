@@ -419,6 +419,10 @@ const StaticExtensions = ".css .js .mjs .map .png .jpg .jpeg .gif .webp .avif .s
 // rateLimitLines renders spec as the 6 or 8 line block SetRateLimit/RemoveRateLimit
 // recognize by its leading marker comment — see RateLimit in parse.go.
 //
+// The table is "type ipv6", which holds IPv4 too (as ::ffff:a.b.c.d). The
+// header must be read with req.hdr_ip: as a plain string an IPv4 address never
+// matches such a table.
+//
 // The rate check runs BEFORE track-sc0 and reads the table without touching
 // it (table_http_req_rate), so a request that is rejected never counts toward
 // the rate. Otherwise a visitor on the waiting page keeps feeding the counter
@@ -448,9 +452,9 @@ func rateLimitLines(indent string, spec RateLimitSpec) []string {
 		return append(lines,
 			indent+"http-request deny deny_status 403 if { src -f /etc/haproxy/maps/blocklist_ip.lst } !is_cloudflare "+allow,
 			indent+"http-request deny deny_status 429 if "+waitingRoom+" !is_cloudflare "+allow+" || "+waitingRoom+" is_cloudflare "+allowCF,
-			indent+"stick-table type ip size 100k expire 30s store http_req_rate(10s)",
-			indent+fmt.Sprintf("http-request %s deny_status 429 if is_cloudflare%s { req.hdr(CF-Connecting-IP),table_http_req_rate() gt %d } %s || !is_cloudflare%s { src,table_http_req_rate() gt %d } %s", spec.Action, notStatic, spec.RPS, allowCF, notStatic, spec.RPS, allow),
-			indent+"http-request track-sc0 req.hdr(CF-Connecting-IP) if is_cloudflare { req.hdr(CF-Connecting-IP) -m found }"+notStatic,
+			indent+"stick-table type ipv6 size 100k expire 30s store http_req_rate(10s)",
+			indent+fmt.Sprintf("http-request %s deny_status 429 if is_cloudflare%s { req.hdr_ip(CF-Connecting-IP),table_http_req_rate() gt %d } %s || !is_cloudflare%s { src,table_http_req_rate() gt %d } %s", spec.Action, notStatic, spec.RPS, allowCF, notStatic, spec.RPS, allow),
+			indent+"http-request track-sc0 req.hdr_ip(CF-Connecting-IP) if is_cloudflare { req.hdr_ip(CF-Connecting-IP) -m found }"+notStatic,
 			indent+"http-request track-sc0 src if !is_cloudflare"+notStatic,
 		)
 	}
@@ -459,7 +463,7 @@ func rateLimitLines(indent string, spec RateLimitSpec) []string {
 	return append(lines,
 		indent+"http-request deny deny_status 403 if { src -f /etc/haproxy/maps/blocklist_ip.lst } "+allow,
 		indent+"http-request deny deny_status 429 if "+waitingRoom+" "+allow,
-		indent+"stick-table type ip size 100k expire 30s store http_req_rate(10s)",
+		indent+"stick-table type ipv6 size 100k expire 30s store http_req_rate(10s)",
 		indent+fmt.Sprintf("http-request %s deny_status 429 if%s { src,table_http_req_rate() gt %d } %s", spec.Action, notStatic, spec.RPS, allow),
 		indent+"http-request track-sc0 src"+func() string {
 			if notStatic != "" {

@@ -296,6 +296,7 @@ func (h *TimeMachine) spec(f tmForm) (timemachine.Spec, error) {
 		s.Pool, s.RPS = pool.Name, rps
 		if rl := pool.RateLimit; rl != nil {
 			s.ActiveRPS, s.ActiveExcludeStatic, s.ActiveIgnoreCF = rl.RPS, rl.ExcludeStatic, rl.IgnoreCloudflare
+			s.ActiveIPv4Only = rl.IPv4Only
 			s.ActiveSince = h.limitChanged(pool.Name)
 		}
 	case timemachine.KindBlock:

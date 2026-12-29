@@ -303,3 +303,22 @@ func TestMatchACL(t *testing.T) {
 		t.Error("value with a space accepted")
 	}
 }
+
+// An IPv4 client sits in a "type ipv6" table as ::ffff:a.b.c.d; HAProxy 2.8
+// rejects the plain form there.
+func TestClearTable_RetriesMappedKey(t *testing.T) {
+	var got []string
+	c := New(fakeSocket(t, func(cmd string) string {
+		got = append(got, cmd)
+		if strings.HasSuffix(cmd, "key 203.0.113.5") {
+			return "Invalid key\n"
+		}
+		return ""
+	}))
+	if err := c.ClearTable("web", "203.0.113.5"); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[1] != "clear table web key ::ffff:203.0.113.5" {
+		t.Fatalf("commands = %q", got)
+	}
+}

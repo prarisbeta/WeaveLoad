@@ -109,3 +109,12 @@ func TestSetTraps_UnknownFrontendIsError(t *testing.T) {
 		t.Fatal("want error for missing frontend")
 	}
 }
+
+func TestSyncCrawlTable_UpgradesOldTable(t *testing.T) {
+	old := syncCrawlTable(trapSample, true)
+	old = strings.Replace(old, "type ipv6 ", "type ip ", 1)
+	got := syncCrawlTable(old, true)
+	if !strings.Contains(got, "stick-table type ipv6 ") || strings.Count(got, CrawlTableBegin) != 1 {
+		t.Fatalf("not upgraded:\n%s", got)
+	}
+}

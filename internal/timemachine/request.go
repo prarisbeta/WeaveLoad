@@ -16,7 +16,7 @@ import (
 type Request struct {
 	At     int64      // accept time, Unix milliseconds
 	IP     netip.Addr // the visitor; invalid when Cloudflare did not say
-	Conn   [4]byte    // the connection address, zero when it is not IPv4
+	Conn   netip.Addr // the connection address
 	Status uint16
 	Static bool
 	NoSrv  bool // refused before reaching a server
@@ -55,10 +55,7 @@ func FromLine(l haproxylog.Line) (Request, bool) {
 	if at.IsZero() {
 		at = l.Time
 	}
-	r := Request{At: at.UnixMilli(), IP: conn, Status: uint16(l.StatusCode), NoSrv: l.Server == "<NOSRV>"}
-	if conn.Is4() {
-		r.Conn = conn.As4()
-	}
+	r := Request{At: at.UnixMilli(), IP: conn, Conn: conn, Status: uint16(l.StatusCode), NoSrv: l.Server == "<NOSRV>"}
 	path := strings.ToLower(l.Path)
 	for _, s := range staticSuffixes {
 		if strings.HasSuffix(path, s) {
@@ -84,10 +81,7 @@ func FromLine(l haproxylog.Line) (Request, bool) {
 func keyed(dst, reqs []Request, byVisitor bool) []Request {
 	for _, r := range reqs {
 		if !byVisitor {
-			r.IP = netip.Addr{}
-			if r.Conn != ([4]byte{}) {
-				r.IP = netip.AddrFrom4(r.Conn)
-			}
+			r.IP = r.Conn
 		} else if !r.IP.IsValid() {
 			continue
 		}

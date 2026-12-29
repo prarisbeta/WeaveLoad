@@ -81,7 +81,7 @@
   {{end}}
   {{if $.ApplyURL}}<p><a class="btn primary" href="{{$.ApplyURL}}">Terapkan</a></p>{{end}}
   {{end}}
-  {{if .IPv6}}<p class="notice-warn">{{.IPv6}} permintaan dari IPv6 tidak dibatasi: aturan batas laju HAProxy hanya menghitung IPv4.</p>{{end}}
+  {{if $spec.ActiveIPv4Only}}<p class="notice-warn">Aturan yang sedang terpasang di pool ini belum membatasi IPv6. Terapkan ulang batas laju untuk menutupnya.</p>{{end}}
   {{if .Unassessed}}<p class="hint">Tidak bisa dinilai: {{.Unassessed}} permintaan ({{$.UnassessedPart}}) lewat Cloudflare tanpa alamat asli. Nyalakan <a href="/">pencatatan lapisan</a> supaya log berikutnya memuatnya.</p>{{end}}
   <p class="hint">Batasan: permintaan yang dulu sudah ditolak di frontend tidak muncul di sini, dan pengunjung nyata bisa berperilaku lain setelah ditolak.</p>
   {{end}}

@@ -169,12 +169,14 @@ func SetTraps(content string, frontends []string, on bool, cfg TrapConfig) (stri
 // the file.
 func syncCrawlTable(text string, want bool) string {
 	has := strings.Contains(text, CrawlTableBegin)
+	// An older table holds IPv4 only.
+	text = strings.Replace(text, "stick-table type ip size 100k expire 10m", "stick-table type ipv6 size 100k expire 10m", 1)
 	switch {
 	case want && !has:
 		block := []string{
 			CrawlTableBegin,
 			"backend " + CrawlTable,
-			"    stick-table type ip size 100k expire 10m store http_req_rate(1m)",
+			"    stick-table type ipv6 size 100k expire 10m store http_req_rate(1m)",
 			CrawlTableEnd,
 		}
 		return strings.TrimRight(text, "\n") + "\n\n" + strings.Join(block, "\n") + "\n"

@@ -51,6 +51,7 @@ type Spec struct {
 	ActiveRPS           int
 	ActiveExcludeStatic bool
 	ActiveIgnoreCF      bool
+	ActiveIPv4Only      bool // the rule in force predates IPv6 limiting
 	ActiveSince         time.Time
 }
 
@@ -277,6 +278,9 @@ func (r *Runner) simulate(ctx context.Context, j *Job) (*Report, error) {
 	if s.ActiveRPS > 0 {
 		from := sort.Search(len(reqs), func(i int) bool { return reqs[i].At >= s.ActiveSince.UnixMilli() })
 		tail := keyed(nil, reqs[from:], s.ActiveIgnoreCF)
+		if s.ActiveIPv4Only {
+			tail = slices.DeleteFunc(tail, func(q Request) bool { return !q.IP.Is4() })
+		}
 		logged := map[netip.Addr]int{}
 		for _, q := range tail {
 			if q.Status == 429 && q.NoSrv {
@@ -292,11 +296,6 @@ func (r *Runner) simulate(ctx context.Context, j *Job) (*Report, error) {
 	v := RateLimit(reqs, s.RPS, s.ExcludeStatic, allow)
 	rep := Summarize(reqs, v, total-len(reqs), facts)
 	rep.Accuracy = accuracy
-	for _, q := range reqs {
-		if q.IP.Is6() || !q.IP.IsValid() {
-			rep.IPv6++
-		}
-	}
 	for _, rps := range []int{max(s.RPS/2, 1), s.RPS, s.RPS * 2} {
 		if err := ctx.Err(); err != nil {
 			return nil, err
