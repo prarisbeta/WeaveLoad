@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/netip"
+	"slices"
 	"sort"
 	"strconv"
 	"sync"
@@ -41,12 +42,15 @@ type Spec struct {
 	RPS           int
 	ExcludeStatic bool
 	Block         []netip.Prefix
-	Thresholds    security.Thresholds // for KindDetect
-	Since, Until  time.Time           // zero is open
+	// IgnoreCloudflare counts the visitor behind Cloudflare, not the connection.
+	IgnoreCloudflare bool
+	Thresholds       security.Thresholds // for KindDetect
+	Since, Until     time.Time           // zero is open
 
 	// The limit in force on the pool, for the accuracy check; 0 when none.
 	ActiveRPS           int
 	ActiveExcludeStatic bool
+	ActiveIgnoreCF      bool
 	ActiveSince         time.Time
 }
 
@@ -63,12 +67,13 @@ type Job struct {
 
 // Runner runs one simulation at a time and remembers the last few in memory.
 type Runner struct {
-	LogPath     string
-	Allow       func() []netip.Prefix  // nil: no allowlist
-	HostMap     func() map[string]bool // hosts whose 429 is not the limit's; nil: none
-	Facts       Facts
-	MaxRequests int
-	Timeout     time.Duration
+	LogPath        string
+	Allow          func() []netip.Prefix  // nil: no allowlist
+	HostMap        func() map[string]bool // hosts whose 429 is not the limit's; nil: none
+	Facts          Facts
+	MaxRequests    int
+	MaxDetectLines int
+	Timeout        time.Duration
 
 	mu     sync.Mutex
 	jobs   []*Job // newest first
@@ -176,7 +181,10 @@ func (r *Runner) simulate(ctx context.Context, j *Job) (*Report, error) {
 		if s.Since.IsZero() || s.Until.IsZero() || s.Until.Sub(s.Since) > 25*time.Hour { // 25: a clock change
 			return nil, errors.New("simulasi detektor dibatasi satu hari")
 		}
-		limit = min(limit, maxDetectLines)
+		limit = r.MaxDetectLines
+		if limit == 0 {
+			limit = maxDetectLines
+		}
 	}
 	files, err := haproxylog.Archive(r.LogPath)
 	if err != nil {
@@ -186,8 +194,7 @@ func (r *Runner) simulate(ctx context.Context, j *Job) (*Report, error) {
 
 	var reqs []Request
 	var lines []haproxylog.Line
-	unassessed := 0
-	logged := map[netip.Addr]int{}
+	cut := false // detector lines were dropped
 	seen := append([]haproxylog.ArchiveFile(nil), files...)
 	for i, f := range files {
 		outside := (!s.Since.IsZero() && f.Skipped == "" && f.To.Before(s.Since)) ||
@@ -195,55 +202,105 @@ func (r *Runner) simulate(ctx context.Context, j *Job) (*Report, error) {
 		if outside {
 			continue
 		}
+		mark, lineMark := len(reqs), len(lines)
 		skipped, err := haproxylog.ScanArchive(ctx, files[i:i+1], s.Since, s.Until, func(l haproxylog.Line) error {
 			if l.ClientIP == "" || (s.Kind == KindRate && l.Backend != s.Pool) {
 				return nil
 			}
 			if s.Kind == KindDetect {
-				if len(lines) >= limit {
-					return fmt.Errorf("lebih dari %d baris. Pilih rentang lebih pendek", limit)
-				}
 				lines = append(lines, l)
+				// Keep the newest lines, as the policy replay does.
+				if len(lines) >= 2*limit {
+					drop := len(lines) - limit
+					lines = append(lines[:0], lines[drop:]...)
+					lineMark = max(lineMark-drop, 0)
+					cut = true
+				}
 				return nil
 			}
 			if s.Kind == KindRate && hosts[haproxylog.NormalizeHost(l.Host)] {
 				return nil
 			}
-			req, ok := FromLine(l)
-			if !ok {
-				unassessed++
+			req, _ := FromLine(l)
+			if req.At == 0 {
 				return nil
 			}
 			if len(reqs) >= limit {
 				return fmt.Errorf("lebih dari %d request. Pilih rentang lebih pendek", limit)
 			}
 			reqs = append(reqs, req)
-			if l.StatusCode == 429 && l.Server == "<NOSRV>" && !req.At.Before(s.ActiveSince) {
-				logged[req.IP]++
-			}
 			return nil
 		})
 		if err != nil {
 			return nil, err
 		}
-		if len(skipped) > 0 {
+		if len(skipped) > 0 { // half a file would pass for a whole one
 			seen[i] = skipped[0]
+			reqs, lines = reqs[:mark], lines[:min(lineMark, len(lines))]
 		}
 		r.setFiles(j, seen, (i+1)*90/len(files))
 	}
 	if s.Kind == KindDetect {
-		rep := &Report{Assessed: len(lines), Detections: detections(security.Replay(lines, s.Thresholds))}
+		rep := &Report{}
+		if len(lines) > limit {
+			lines, cut = lines[len(lines)-limit:], true
+		}
+		if cut {
+			rep.From = lines[0].Time
+		}
+		rep.Assessed = len(lines)
+		all := detections(security.Replay(lines, s.Thresholds))
+		rep.DetectionTotal, rep.Detections = len(all), slices.Clone(all[:min(len(all), topRows)])
 		return rep, ctx.Err()
 	}
 	SortByTime(reqs)
+	// Lookups stop as soon as the job is cancelled or out of time.
+	facts := stoppable{r.Facts, ctx}
+	total := len(reqs)
 
 	if s.Kind == KindBlock {
-		rep := Summarize(reqs, Block(reqs, s.Block, allow), unassessed, r.Facts)
+		reqs = keyed(reqs[:0], reqs, true)
+		v := Verdicts{Refused: make([]bool, 0, len(reqs))}
+		for from := 0; from < len(reqs); from += 10_000 {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			v.Refused = append(v.Refused, Block(reqs[from:min(from+10_000, len(reqs))], s.Block, allow).Refused...)
+		}
+		rep := Summarize(reqs, v, total-len(reqs), facts)
 		return &rep, ctx.Err()
 	}
+
+	// The accuracy check reads the log as the rule in force sees it, which may
+	// differ from the simulated one, so it is done before reqs is rewritten.
+	var accuracy *Accuracy
+	if s.ActiveRPS > 0 {
+		from := sort.Search(len(reqs), func(i int) bool { return reqs[i].At >= s.ActiveSince.UnixMilli() })
+		tail := keyed(nil, reqs[from:], s.ActiveIgnoreCF)
+		logged := map[netip.Addr]int{}
+		for _, q := range tail {
+			if q.Status == 429 && q.NoSrv {
+				logged[q.IP]++
+			}
+		}
+		accuracy = CompareAccuracy(tail, RateLimit(tail, s.ActiveRPS, s.ActiveExcludeStatic, allow), logged)
+	}
+	reqs = keyed(reqs[:0], reqs, s.IgnoreCloudflare)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	v := RateLimit(reqs, s.RPS, s.ExcludeStatic, allow)
-	rep := Summarize(reqs, v, unassessed, r.Facts)
+	rep := Summarize(reqs, v, total-len(reqs), facts)
+	rep.Accuracy = accuracy
+	for _, q := range reqs {
+		if q.IP.Is6() || !q.IP.IsValid() {
+			rep.IPv6++
+		}
+	}
 	for _, rps := range []int{max(s.RPS/2, 1), s.RPS, s.RPS * 2} {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		at := RateLimit(reqs, rps, s.ExcludeStatic, allow)
 		ips := map[netip.Addr]bool{}
 		n := 0
@@ -254,14 +311,6 @@ func (r *Runner) simulate(ctx context.Context, j *Job) (*Report, error) {
 			}
 		}
 		rep.Compare = append(rep.Compare, Point{RPS: rps, Refused: n, IPs: len(ips)})
-	}
-	if s.ActiveRPS > 0 {
-		from := 0
-		for from < len(reqs) && reqs[from].At.Before(s.ActiveSince) {
-			from++
-		}
-		tail := reqs[from:]
-		rep.Accuracy = CompareAccuracy(tail, RateLimit(tail, s.ActiveRPS, s.ActiveExcludeStatic, allow), logged)
 	}
 	return &rep, ctx.Err()
 }
@@ -284,7 +333,16 @@ func detections(found []security.Detection) []DetectionRow {
 		}
 		return out[i].Rule+out[i].Subject < out[j].Rule+out[j].Subject
 	})
-	return out[:min(len(out), topRows)]
+	return out
+}
+
+type stoppable struct {
+	Facts
+	ctx context.Context
+}
+
+func (s stoppable) Suspicious(ip string) bool {
+	return s.ctx.Err() != nil || s.Facts.Suspicious(ip)
 }
 
 func (r *Runner) setFiles(j *Job, files []haproxylog.ArchiveFile, progress int) {

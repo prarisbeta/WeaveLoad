@@ -11,7 +11,7 @@ import (
 var t0 = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
 func req(ip string, after time.Duration) Request {
-	return Request{At: t0.Add(after), IP: netip.MustParseAddr(ip), Status: 200}
+	return Request{At: t0.Add(after).UnixMilli(), IP: netip.MustParseAddr(ip), Status: 200}
 }
 
 func count(v Verdicts) int {
@@ -104,5 +104,12 @@ func TestFromLineCloudflare(t *testing.T) {
 	r, ok = FromLine(haproxylog.Line{Time: t0, ClientIP: "198.51.100.1", Visitor: "203.0.113.7", Marked: true})
 	if !ok || r.IP.String() != "198.51.100.1" {
 		t.Fatalf("forged header trusted: %+v", r)
+	}
+}
+
+func TestRateIgnoresIPv6(t *testing.T) {
+	reqs := []Request{req("2001:db8::1", 0), req("2001:db8::1", time.Millisecond)}
+	if count(RateLimit(reqs, 0, false, nil)) != 0 {
+		t.Fatal("a type ip table never holds an IPv6 address")
 	}
 }

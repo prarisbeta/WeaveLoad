@@ -158,3 +158,22 @@ func TestTerapkanHidden(t *testing.T) {
 		t.Error("viewer sees the propose link")
 	}
 }
+
+func TestSimulateEmptyDetect(t *testing.T) {
+	h := newTimeMachine(t)
+	w := tmStart(t, h, url.Values{"kind": {"detect"}, "since": {"2030-01-01"}})
+	body := tmShow(t, h, store.RoleSuperAdmin, w.Header().Get("Location"))
+	if !strings.Contains(body, "Tidak ada data") {
+		t.Fatal("an empty day must not look clean")
+	}
+}
+
+func TestSimulateApplyKeepsCloudflare(t *testing.T) {
+	h := newTimeMachine(t)
+	form := rateForm("web", "2")
+	form.Set("ignore_cf", "1")
+	body := tmShow(t, h, store.RoleSuperAdmin, tmStart(t, h, form).Header().Get("Location"))
+	if !strings.Contains(body, "ignore_cf=1") {
+		t.Fatal("Terapkan drops ignore_cf")
+	}
+}

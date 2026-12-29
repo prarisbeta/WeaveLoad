@@ -1,13 +1,10 @@
 package timemachine
 
-import (
-	"net/netip"
-	"time"
-)
+import "net/netip"
 
-const (
-	period = 10 * time.Second // http_req_rate(10s)
-	expire = 30 * time.Second // stick-table expire
+const ( // milliseconds
+	period = int64(10_000) // http_req_rate(10s)
+	expire = int64(30_000) // stick-table expire
 )
 
 // Verdicts says, request by request, what the rule would have done. Peak is
@@ -18,7 +15,7 @@ type Verdicts struct {
 }
 
 type counter struct {
-	start, last time.Time
+	start, last int64
 	curr, prev  int
 }
 
@@ -28,15 +25,16 @@ func RateLimit(reqs []Request, rps int, excludeStatic bool, allow []netip.Prefix
 	v := Verdicts{Refused: make([]bool, len(reqs)), Peak: map[netip.Addr]int{}}
 	table := map[netip.Addr]*counter{}
 	for i, r := range reqs {
-		if excludeStatic && r.Static {
+		// "stick-table type ip" holds IPv4 only, so the rule never sees IPv6.
+		if !r.IP.Is4() || (excludeStatic && r.Static) {
 			continue
 		}
 		c := table[r.IP]
-		if c == nil || r.At.Sub(c.last) > expire {
+		if c == nil || r.At-c.last > expire {
 			c = &counter{start: r.At, last: r.At}
 			table[r.IP] = c
 		}
-		el := r.At.Sub(c.start)
+		el := r.At - c.start
 		if el >= period {
 			if el < 2*period {
 				c.prev = c.curr
@@ -44,10 +42,10 @@ func RateLimit(reqs []Request, rps int, excludeStatic bool, allow []netip.Prefix
 				c.prev = 0
 			}
 			c.curr = 0
-			c.start = c.start.Add(el / period * period)
-			el = r.At.Sub(c.start)
+			c.start += el / period * period
+			el = r.At - c.start
 		}
-		rate := c.curr + int(int64(c.prev)*int64(period-el)/int64(period))
+		rate := c.curr + int(int64(c.prev)*(period-el)/period)
 		if rate > v.Peak[r.IP] {
 			v.Peak[r.IP] = rate
 		}

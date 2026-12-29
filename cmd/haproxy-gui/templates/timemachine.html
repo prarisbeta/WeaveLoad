@@ -23,6 +23,7 @@
     </label>
     <label>Batas <span class="muted">(permintaan per 10 detik per IP)</span><input type="text" name="rps" value="{{.Form.RPS}}" size="6" inputmode="numeric"></label>
     <label class="tm-check"><input type="checkbox" name="exclude_static" value="1" {{if .Form.ExcludeStatic}}checked{{end}}> Berkas statis tidak dihitung</label>
+    <label class="tm-check"><input type="checkbox" name="ignore_cf" value="1" {{if .Form.IgnoreCF}}checked{{end}}> Hitung IP pengunjung asli di balik Cloudflare</label>
     <label class="tm-wide">Daftar IP atau CIDR <span class="muted">(blokir IP)</span><textarea name="ips" rows="3">{{.Form.IPs}}</textarea></label>
     <label>Dari tanggal<input type="date" name="since" value="{{.Form.Since}}"></label>
     <label>Sampai tanggal<input type="date" name="until" value="{{.Form.Until}}"></label>
@@ -46,14 +47,15 @@
   {{else}}
   {{$spec := .Spec}}
   {{with .Report}}
-  {{if eq $spec.Kind "detect"}}
-  <p><strong>{{len .Detections}} temuan</strong> dari {{.Assessed}} baris log. Tidak ada yang dicatat atau dijalankan.</p>
+  {{if not .Assessed}}
+  <p><strong>Tidak ada data.</strong> Tidak ada baris log yang bisa dinilai untuk pilihan ini, jadi aturan ini belum teruji.</p>
+  {{else if eq $spec.Kind "detect"}}
+  {{if not .From.IsZero}}<p class="notice-warn">Log hari itu terlalu banyak. Hanya {{.Assessed}} baris terbaru yang diuji, mulai {{.From.Format "02 Jan 15:04"}}.</p>{{end}}
+  <p><strong>{{.DetectionTotal}} temuan</strong> dari {{.Assessed}} baris log. Tidak ada yang dicatat atau dijalankan.</p>
   {{if .Detections}}<table>
     <thead><tr><th>Aturan</th><th>Subjek</th><th>Jumlah terbanyak</th></tr></thead>
     <tbody>{{range .Detections}}<tr><td>{{ruleLabel .Rule}}</td><td><code>{{.Subject}}</code></td><td>{{.Count}}</td></tr>{{end}}</tbody>
   </table>{{end}}
-  {{else if not .Assessed}}
-  <p><strong>Tidak ada data.</strong> Tidak ada baris log yang bisa dinilai untuk pilihan ini, jadi aturan ini belum teruji.</p>
   {{else}}
   <p><strong>Akan ditolak: {{.Refused}}</strong> dari {{.Assessed}} permintaan ({{$.Percent}}), {{.RefusedIPs}} IP. Mungkin pelanggan asli: {{.Customers}}.</p>
   <svg class="tm-chart" viewBox="0 0 600 90" preserveAspectRatio="none" role="img" aria-label="Grafik per jam: diterima dan ditolak">
@@ -79,6 +81,7 @@
   {{end}}
   {{if $.ApplyURL}}<p><a class="btn primary" href="{{$.ApplyURL}}">Terapkan</a></p>{{end}}
   {{end}}
+  {{if .IPv6}}<p class="notice-warn">{{.IPv6}} permintaan dari IPv6 tidak dibatasi: aturan batas laju HAProxy hanya menghitung IPv4.</p>{{end}}
   {{if .Unassessed}}<p class="hint">Tidak bisa dinilai: {{.Unassessed}} permintaan ({{$.UnassessedPart}}) lewat Cloudflare tanpa alamat asli. Nyalakan <a href="/">pencatatan lapisan</a> supaya log berikutnya memuatnya.</p>{{end}}
   <p class="hint">Batasan: permintaan yang dulu sudah ditolak di frontend tidak muncul di sini, dan pengunjung nyata bisa berperilaku lain setelah ditolak.</p>
   {{end}}

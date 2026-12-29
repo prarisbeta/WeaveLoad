@@ -2,6 +2,7 @@ package timemachine
 
 import (
 	"net/netip"
+	"slices"
 	"sort"
 	"time"
 )
@@ -47,6 +48,9 @@ type Report struct {
 	Compare              []Point
 	Accuracy             *Accuracy
 	Detections           []DetectionRow
+	DetectionTotal       int
+	From                 time.Time // detector run cut to the newest lines: where it starts
+	IPv6                 int       // requests the limit cannot see
 }
 
 // Facts is what is known about an address outside the log.
@@ -70,7 +74,7 @@ func Summarize(reqs []Request, v Verdicts, unassessed int, f Facts) Report {
 		if r.Status >= 200 && r.Status < 400 {
 			t.fine++
 		}
-		at := r.At.Truncate(time.Hour)
+		at := time.UnixMilli(r.At).Truncate(time.Hour)
 		if n := len(rep.Hours); n == 0 || !rep.Hours[n-1].At.Equal(at) {
 			rep.Hours = append(rep.Hours, Hour{At: at})
 		}
@@ -108,7 +112,8 @@ func Summarize(reqs []Request, v Verdicts, unassessed int, f Facts) Report {
 			rep.Customers++
 		}
 	}
-	rep.Top = rep.Top[:min(len(rep.Top), topRows)]
+	// A copy, so the job does not keep every refused address alive.
+	rep.Top = slices.Clone(rep.Top[:min(len(rep.Top), topRows)])
 	for i := range rep.Top {
 		rep.Top[i].Country = f.Country(rep.Top[i].IP)
 	}

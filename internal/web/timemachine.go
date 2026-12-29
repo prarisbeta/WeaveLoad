@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -56,7 +57,7 @@ type tmThreshold struct{ Name, Label, Value string }
 type tmForm struct {
 	Thresholds                         []tmThreshold
 	Kind, Pool, RPS, IPs, Since, Until string
-	ExcludeStatic                      bool
+	ExcludeStatic, IgnoreCF            bool
 }
 
 type tmBar struct {
@@ -153,7 +154,7 @@ func (h *TimeMachine) render(w http.ResponseWriter, r *http.Request, status int,
 	if job, ok := h.Runner.Get(r.URL.Query().Get("id")); ok {
 		v.Job, v.Running = &job, job.State == timemachine.StateRunning
 		for _, f := range job.Files {
-			if f.Skipped != "" && len(v.Skipped) == 0 {
+			if f.Skipped != "" && !slices.ContainsFunc(v.Skipped, func(s haproxylog.ArchiveFile) bool { return s.Path == f.Path }) {
 				v.Skipped = append(v.Skipped, f)
 			}
 		}
@@ -169,6 +170,10 @@ func (h *TimeMachine) render(w http.ResponseWriter, r *http.Request, status int,
 				} else {
 					q.Set("exclude_static", "0")
 				}
+				q.Set("ignore_cf", "0")
+				if job.Spec.IgnoreCloudflare {
+					q.Set("ignore_cf", "1")
+				}
 				v.ApplyURL = "/pools/" + url.PathEscape(job.Spec.Pool) + "?" + q.Encode() + "#batas-laju"
 			}
 			// Only single addresses can be proposed, never a whole range.
@@ -182,7 +187,7 @@ func (h *TimeMachine) render(w http.ResponseWriter, r *http.Request, status int,
 // Page serves GET /security/simulate.
 func (h *TimeMachine) Page(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	form := tmForm{Kind: timemachine.KindRate, Pool: q.Get("pool"), RPS: q.Get("rps"), ExcludeStatic: true}
+	form := tmForm{Kind: timemachine.KindRate, Pool: q.Get("pool"), RPS: q.Get("rps"), ExcludeStatic: true, IgnoreCF: true}
 	if form.RPS == "" {
 		form.RPS = "200"
 	}
@@ -193,7 +198,7 @@ func (h *TimeMachine) Page(w http.ResponseWriter, r *http.Request) {
 }
 
 func formOf(s timemachine.Spec) tmForm {
-	f := tmForm{Kind: s.Kind, Pool: s.Pool, RPS: strconv.Itoa(s.RPS), ExcludeStatic: s.ExcludeStatic}
+	f := tmForm{Kind: s.Kind, Pool: s.Pool, RPS: strconv.Itoa(s.RPS), ExcludeStatic: s.ExcludeStatic, IgnoreCF: s.IgnoreCloudflare}
 	if s.Kind == timemachine.KindDetect {
 		f.Thresholds = thresholdFields(s.Thresholds)
 	}
@@ -256,7 +261,7 @@ func ReadHosts(path string) map[string]bool {
 }
 
 func (h *TimeMachine) spec(f tmForm) (timemachine.Spec, error) {
-	s := timemachine.Spec{Kind: f.Kind, ExcludeStatic: f.ExcludeStatic}
+	s := timemachine.Spec{Kind: f.Kind, ExcludeStatic: f.ExcludeStatic, IgnoreCloudflare: f.IgnoreCF}
 	for _, d := range []struct {
 		value string
 		to    *time.Time
@@ -290,7 +295,7 @@ func (h *TimeMachine) spec(f tmForm) (timemachine.Spec, error) {
 		}
 		s.Pool, s.RPS = pool.Name, rps
 		if rl := pool.RateLimit; rl != nil {
-			s.ActiveRPS, s.ActiveExcludeStatic = rl.RPS, rl.ExcludeStatic
+			s.ActiveRPS, s.ActiveExcludeStatic, s.ActiveIgnoreCF = rl.RPS, rl.ExcludeStatic, rl.IgnoreCloudflare
 			s.ActiveSince = h.limitChanged(pool.Name)
 		}
 	case timemachine.KindBlock:
@@ -351,7 +356,7 @@ func (h *TimeMachine) limitChanged(pool string) time.Time {
 func (h *TimeMachine) Start(w http.ResponseWriter, r *http.Request) {
 	form := tmForm{Kind: r.PostFormValue("kind"), Pool: r.PostFormValue("pool"), RPS: r.PostFormValue("rps"),
 		IPs: r.PostFormValue("ips"), Since: r.PostFormValue("since"), Until: r.PostFormValue("until"),
-		ExcludeStatic: r.PostFormValue("exclude_static") == "1"}
+		ExcludeStatic: r.PostFormValue("exclude_static") == "1", IgnoreCF: r.PostFormValue("ignore_cf") == "1"}
 	form.Thresholds = thresholdFields(security.DefaultThresholds())
 	for i, f := range form.Thresholds {
 		if v := r.PostFormValue("t_" + f.Name); v != "" {
@@ -406,7 +411,7 @@ type TimeMachineFacts struct {
 // Suspicious reports a security event of medium severity or worse, or a bad
 // reputation. An address that cannot be checked is not vouched for.
 func (f TimeMachineFacts) Suspicious(ip string) bool {
-	events, _, err := f.Events.ListSecurityEvents(store.SecurityFilter{Subject: ip, Limit: 100})
+	events, _, err := f.Events.ListSecurityEvents(store.SecurityFilter{SubjectType: "ip", Subject: ip, Limit: 100})
 	if err != nil {
 		return true
 	}

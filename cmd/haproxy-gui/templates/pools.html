@@ -215,7 +215,7 @@
     </label>
     <div class="u-109e0d">
       <label class="check u-bd9db1">
-        <input type="checkbox" name="ignore_cf" value="1" {{if or (not .Pool.RateLimit) .Pool.RateLimit.IgnoreCloudflare}}checked{{end}}>
+        <input type="checkbox" name="ignore_cf" value="1" {{if eq .PrefillIgnoreCF "1"}}checked{{else if ne .PrefillIgnoreCF "0"}}{{if or (not .Pool.RateLimit) .Pool.RateLimit.IgnoreCloudflare}}checked{{end}}{{end}}>
         <span><strong>Abaikan IP Proxy Cloudflare</strong> (Mengekstrak IP asli dari <code>CF-Connecting-IP</code> agar node CDN Cloudflare tidak terkena batas laju massal)</span>
       </label>
     </div>

@@ -1,6 +1,8 @@
 package timemachine
 
 import (
+	"bytes"
+	"compress/gzip"
 	"errors"
 	"fmt"
 	"os"
@@ -160,4 +162,73 @@ func TestJobDetectOneDay(t *testing.T) {
 	if j := run(t, r, s); j.State != StateFailed || !strings.Contains(j.Err, "satu hari") {
 		t.Fatalf("%+v", j)
 	}
+}
+
+func cfLines() []string {
+	var out []string
+	for i := 0; i < 10; i++ {
+		// Ten visitors behind one Cloudflare address, logged without layer marks.
+		out = append(out, logLine(i, "104.16.0.1", "web", "s1", 200, "a.id"))
+	}
+	return out
+}
+
+func TestJobCloudflareBucket(t *testing.T) {
+	s := rate
+	if j := run(t, newRunner(t, cfLines()...), s); j.Report.Refused != 5 || j.Report.Unassessed != 0 {
+		t.Fatalf("limit on the connection address: %+v", j.Report)
+	}
+	s.IgnoreCloudflare = true
+	if j := run(t, newRunner(t, cfLines()...), s); j.Report.Assessed != 0 || j.Report.Unassessed != 10 {
+		t.Fatalf("limit on the visitor: %+v", j.Report)
+	}
+}
+
+func TestJobTruncatedGzip(t *testing.T) {
+	r := newRunner(t, tenRequests()...)
+	var packed bytes.Buffer
+	w := gzip.NewWriter(&packed)
+	var b strings.Builder
+	for i := 0; i < 20000; i++ {
+		b.WriteString(logLine(i%60, fmt.Sprintf("10.%d.%d.1", i/250, i%250), "web", "s1", 200, "a.id") + "\n")
+	}
+	w.Write([]byte(b.String()))
+	w.Close()
+	if err := os.WriteFile(r.LogPath+".1.gz", packed.Bytes()[:packed.Len()/2], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	j := run(t, r, rate)
+	skipped := 0
+	for _, f := range j.Files {
+		if f.Skipped != "" {
+			skipped++
+		}
+	}
+	if j.State != StateDone || j.Report.Assessed != 10 || skipped != 1 {
+		t.Fatalf("assessed %d skipped %d", j.Report.Assessed, skipped)
+	}
+}
+
+func TestJobDetectKeepsNewest(t *testing.T) {
+	r := newRunner(t, tenRequests()...)
+	r.MaxDetectLines = 4
+	j := run(t, r, detectSpec())
+	if j.State != StateDone || j.Report.Assessed != 4 || j.Report.From.Second() != 6 {
+		t.Fatalf("%+v %+v", j, j.Report)
+	}
+}
+
+func TestJobBurstPerTick(t *testing.T) {
+	var lines []string
+	for i := 0; i < 60; i++ {
+		lines = append(lines, logLine(i, "192.0.2.1", "web", "s1", 200, "a.id"))
+	}
+	if j := run(t, newRunner(t, lines...), detectSpec()); len(j.Report.Detections) != 0 {
+		t.Fatalf("one request a second is no burst: %+v", j.Report.Detections)
+	}
+}
+
+func detectSpec() Spec {
+	return Spec{Kind: KindDetect, Thresholds: security.DefaultThresholds(),
+		Since: time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local), Until: time.Date(2026, 12, 2, 0, 0, 0, 0, time.Local)}
 }

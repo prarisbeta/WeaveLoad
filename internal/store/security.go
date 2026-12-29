@@ -102,13 +102,14 @@ func (s *Store) UpsertSecurityEvent(ev SecurityEvent) (id int64, created bool, e
 // SecurityFilter narrows ListSecurityEvents. Zero values mean "no filter" on
 // that field.
 type SecurityFilter struct {
-	Rule     string
-	Severity string
-	Status   string
-	Subject  string
-	Since    time.Time
-	Limit    int
-	Offset   int
+	SubjectType string // with Subject, uses the (subject_type, subject) index
+	Rule        string
+	Severity    string
+	Status      string
+	Subject     string
+	Since       time.Time
+	Limit       int
+	Offset      int
 }
 
 // ListSecurityEvents returns events matching filter, newest first, along
@@ -127,6 +128,10 @@ func (s *Store) ListSecurityEvents(f SecurityFilter) ([]SecurityEvent, int, erro
 	if f.Status != "" {
 		where = append(where, "status = ?")
 		args = append(args, f.Status)
+	}
+	if f.SubjectType != "" {
+		where = append(where, "subject_type = ?")
+		args = append(args, f.SubjectType)
 	}
 	if f.Subject != "" {
 		where = append(where, "subject = ?")

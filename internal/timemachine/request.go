@@ -6,18 +6,20 @@ import (
 	"net/netip"
 	"sort"
 	"strings"
-	"time"
 
 	"haproxy-gui/internal/haproxycfg"
 	"haproxy-gui/internal/haproxylog"
 )
 
-// Request is the little of a log line a simulation keeps in memory.
+// Request is the little of a log line a simulation keeps in memory; two
+// million of them have to fit.
 type Request struct {
-	At     time.Time
-	IP     netip.Addr
-	Status int
+	At     int64      // accept time, Unix milliseconds
+	IP     netip.Addr // the visitor; invalid when Cloudflare did not say
+	Conn   [4]byte    // the connection address, zero when it is not IPv4
+	Status uint16
 	Static bool
+	NoSrv  bool // refused before reaching a server
 }
 
 var cloudflare = func() []netip.Prefix {
@@ -39,26 +41,24 @@ func contains(prefixes []netip.Prefix, ip netip.Addr) bool {
 	return false
 }
 
-// FromLine turns a log line into a request. It reports false when the line has
-// no client, or came through Cloudflare without the visitor's address.
+// FromLine turns a log line into a request. It reports false when the visitor
+// is unknown: no client, or through Cloudflare without the forwarded address.
+// The request is still usable for a limit on the connection address when its At
+// is set.
 func FromLine(l haproxylog.Line) (Request, bool) {
-	ip, err := netip.ParseAddr(l.ClientIP)
+	conn, err := netip.ParseAddr(l.ClientIP)
 	if err != nil || l.Time.IsZero() {
 		return Request{}, false
 	}
-	// The forwarded address is only believed on a connection from Cloudflare.
-	if contains(cloudflare, ip) {
-		v, err := netip.ParseAddr(l.Visitor)
-		if !l.Marked || err != nil || v == ip {
-			return Request{}, false
-		}
-		ip = v
-	}
+	conn = conn.Unmap()
 	at := haproxylog.AcceptTimeMillis(l.Raw)
 	if at.IsZero() {
 		at = l.Time
 	}
-	r := Request{At: at, IP: ip.Unmap(), Status: l.StatusCode}
+	r := Request{At: at.UnixMilli(), IP: conn, Status: uint16(l.StatusCode), NoSrv: l.Server == "<NOSRV>"}
+	if conn.Is4() {
+		r.Conn = conn.As4()
+	}
 	path := strings.ToLower(l.Path)
 	for _, s := range staticSuffixes {
 		if strings.HasSuffix(path, s) {
@@ -66,10 +66,37 @@ func FromLine(l haproxylog.Line) (Request, bool) {
 			break
 		}
 	}
+	// The forwarded address is only believed on a connection from Cloudflare.
+	if contains(cloudflare, conn) {
+		v, err := netip.ParseAddr(l.Visitor)
+		if !l.Marked || err != nil || v.Unmap() == conn {
+			r.IP = netip.Addr{}
+			return r, false
+		}
+		r.IP = v.Unmap()
+	}
 	return r, true
+}
+
+// keyed appends to dst the requests as a rule sees them. With byVisitor the
+// address is the visitor's and unknown ones are left out; otherwise it is the
+// connection's. dst may be reqs[:0].
+func keyed(dst, reqs []Request, byVisitor bool) []Request {
+	for _, r := range reqs {
+		if !byVisitor {
+			r.IP = netip.Addr{}
+			if r.Conn != ([4]byte{}) {
+				r.IP = netip.AddrFrom4(r.Conn)
+			}
+		} else if !r.IP.IsValid() {
+			continue
+		}
+		dst = append(dst, r)
+	}
+	return dst
 }
 
 // SortByTime orders requests by accept time: HAProxy logs them when they end.
 func SortByTime(reqs []Request) {
-	sort.SliceStable(reqs, func(i, j int) bool { return reqs[i].At.Before(reqs[j].At) })
+	sort.SliceStable(reqs, func(i, j int) bool { return reqs[i].At < reqs[j].At })
 }

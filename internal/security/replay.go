@@ -7,8 +7,10 @@ import (
 	"haproxy-gui/internal/haproxylog"
 )
 
-// Replay feeds historical log lines through a fresh Engine, one simulated
-// minute at a time, and returns every Detection it would have raised. It
+const replayTick = 15 * time.Second
+
+// Replay feeds historical log lines through a fresh Engine, one engine
+// tick (15 s, as the live engine runs) at a time, and returns every Detection it would have raised. It
 // touches no store and no network, so it is safe to run against production
 // logs to answer "what would the detectors and the policy have done?".
 // Lines without a timestamp are skipped.
@@ -24,12 +26,13 @@ func Replay(lines []haproxylog.Line, thr Thresholds) []Detection {
 	e := NewEngine(thr)
 	var out []Detection
 	for i := 0; i < len(timed); {
-		minute := timed[i].Time.Truncate(time.Minute)
+		// Everything in one call counts as the same instant for the burst rule.
+		tick := timed[i].Time.Truncate(replayTick)
 		j := i
-		for j < len(timed) && timed[j].Time.Truncate(time.Minute).Equal(minute) {
+		for j < len(timed) && timed[j].Time.Truncate(replayTick).Equal(tick) {
 			j++
 		}
-		out = append(out, e.Ingest(timed[i:j], minute.Add(59*time.Second))...)
+		out = append(out, e.Ingest(timed[i:j], tick.Add(replayTick-time.Second))...)
 		i = j
 	}
 	return out
