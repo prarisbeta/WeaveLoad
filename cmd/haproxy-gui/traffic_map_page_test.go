@@ -115,3 +115,15 @@ func TestTrafficMapGlobeTemplate(t *testing.T) {
 		}
 	}
 }
+
+func TestGlobeScript(t *testing.T) {
+	src, err := staticFS.ReadFile("static/map.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"prefers-reduced-motion", "guiGlobe", "visibilitychange", `|| "globe"`} {
+		if !strings.Contains(string(src), want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+}
