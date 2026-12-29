@@ -921,19 +921,56 @@ document.addEventListener("click", function (e) {
   else window.guiLivePaused = paused;
 });
 
-// Serangan: remember one filtered view in this browser.
+// Serangan: keep named filtered views in this browser.
 (function () {
-  var link = document.querySelector("[data-saved-view]");
-  if (!link) return;
-  function show() {
-    var saved = localStorage.getItem("guiAttackView");
-    if (!saved || saved.charAt(0) !== "?") return;
-    link.href = "/security" + saved;
-    link.hidden = false;
+  var box = document.querySelector("[data-saved-views]");
+  if (!box) return;
+  var list = box.querySelector("ul");
+  var name = box.querySelector("[data-view-name]");
+  function load() {
+    try {
+      var saved = JSON.parse(localStorage.getItem("guiAttackViews"));
+      if (Array.isArray(saved)) return saved;
+      var old = localStorage.getItem("guiAttackView"); // the single view kept before
+      return old ? [{ name: "Tampilan 1", query: old }] : [];
+    } catch (e) { return []; }
   }
-  document.querySelector("[data-save-view]").addEventListener("click", function () {
-    localStorage.setItem("guiAttackView", location.search || "?");
-    show();
-  });
-  show();
+  function store(views) {
+    try {
+      localStorage.setItem("guiAttackViews", JSON.stringify(views));
+      localStorage.removeItem("guiAttackView");
+    } catch (e) {}
+    show(views);
+  }
+  function show(views) {
+    list.replaceChildren();
+    views.forEach(function (v) {
+      if (!v || typeof v.query !== "string" || v.query.charAt(0) !== "?") return;
+      var item = document.createElement("li");
+      var link = document.createElement("a");
+      link.href = "/security" + v.query;
+      link.textContent = v.name;
+      var drop = document.createElement("button");
+      drop.type = "button";
+      drop.textContent = "\u00d7";
+      drop.setAttribute("aria-label", "Hapus tampilan " + v.name);
+      drop.addEventListener("click", function () {
+        store(load().filter(function (other) { return other.name !== v.name; }));
+      });
+      item.append(link, drop);
+      list.appendChild(item);
+    });
+  }
+  function save() {
+    var views = load();
+    var title = name.value.trim() || "Tampilan " + (views.length + 1);
+    // The same name replaces the older view; ten are kept.
+    views = views.filter(function (v) { return v.name !== title; });
+    views.push({ name: title, query: location.search || "?" });
+    name.value = "";
+    store(views.slice(-10));
+  }
+  box.querySelector("[data-save-view]").addEventListener("click", save);
+  name.addEventListener("keydown", function (e) { if (e.key === "Enter") save(); });
+  show(load());
 })();

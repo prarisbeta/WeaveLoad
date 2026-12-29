@@ -45,11 +45,6 @@ type attackRow struct {
 	N                                       int
 }
 
-type attackBar struct {
-	X, DeniedY, DeniedH, LoggedY, LoggedH int
-	Title                                 string
-}
-
 // AttacksHandler serves the list of refused and flagged requests.
 type AttacksHandler struct {
 	Rollup    RollupReader
@@ -147,40 +142,6 @@ func attackRows(events []store.RollupEvent) []attackRow {
 	return rows
 }
 
-// attackBars stacks refused under flagged counts, on a chart 100 units high.
-func attackBars(events []store.RollupEvent, now time.Time, window time.Duration) []attackBar {
-	n, step := 12, 5*time.Minute
-	switch {
-	case window > 24*time.Hour:
-		n, step = 56, 3*time.Hour
-	case window > time.Hour:
-		n, step = 48, 30*time.Minute
-	}
-	from := now.Add(-window)
-	denied, logged := make([]int, n), make([]int, n)
-	for _, e := range events {
-		i := min(max(int(e.Bucket.Sub(from)/step), 0), n-1)
-		if e.Outcome == "logged" {
-			logged[i] += e.N
-		} else {
-			denied[i] += e.N
-		}
-	}
-	top := 1
-	for i := range denied {
-		top = max(top, denied[i]+logged[i])
-	}
-	bars := make([]attackBar, n)
-	for i := range bars {
-		d, l := denied[i]*100/top, logged[i]*100/top
-		bars[i] = attackBar{
-			X: i * 10, DeniedY: 100 - d, DeniedH: d, LoggedY: 100 - d - l, LoggedH: l,
-			Title: from.Add(time.Duration(i)*step).Format("02 Jan 15:04") + ": " + strconv.Itoa(denied[i]) + " ditolak, " + strconv.Itoa(logged[i]) + " dicatat",
-		}
-	}
-	return bars
-}
-
 // scoped reads the domain, range and filters of one request, answering 400
 // itself when a value is not one the form offers.
 func (h *AttacksHandler) scoped(w http.ResponseWriter, r *http.Request) (Chrome, attackFilter, bool) {
@@ -224,19 +185,17 @@ func (h *AttacksHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	for _, row := range rows {
 		total += row.N
 	}
+	counts, err := h.Rollup.Counts(store.RollupQuery{From: h.now().Add(-c.Scope.Window).Truncate(5 * time.Minute), Site: f.Site})
+	if err != nil {
+		http.Error(w, "failed to load counts: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
 	// Past the hourly caps a request is counted but not detailed; say so
 	// where the two numbers can be compared.
 	undetailed := 0
 	if f.Path == "" && f.IP == "" && f.Country == "" && f.Network == "" && f.Preset == "" {
-		counts, err := h.Rollup.Counts(store.RollupQuery{
-			From: h.now().Add(-c.Scope.Window).Truncate(5 * time.Minute), Site: f.Site, Layer: f.Layer, Outcome: f.Outcome,
-		})
-		if err != nil {
-			http.Error(w, "failed to load counts: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
 		for _, n := range counts {
-			if n.Outcome != "passed" {
+			if n.Outcome != "passed" && (f.Layer == "" || n.Layer == f.Layer) && (f.Outcome == "" || n.Outcome == f.Outcome) {
 				undetailed += n.N
 			}
 		}
@@ -253,16 +212,16 @@ func (h *AttacksHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Requests, Incidents    int
 		Undetailed             int
 		Rows                   []attackRow
-		Bars                   []attackBar
-		ChartWidth             int
-		Attention              attention
-		CanDecide, KillSwitch  bool
+		attackChart
+		Chips, Presets        []attackLink
+		Attention             attention
+		CanDecide, KillSwitch bool
 	}{
 		Chrome: c, Filter: f, Tab: tab, Notice: takeFlash(w, r), ExportURL: "/security/export.csv?" + export.Encode(),
 		PendingReturn: "/security?tab=manual", Requests: total, Incidents: len(rows), Undetailed: undetailed,
-		Rows: rows[:min(len(rows), attacksShown)], Bars: attackBars(events, h.now(), c.Scope.Window),
-		ChartWidth: 10 * len(attackBars(nil, h.now(), c.Scope.Window)),
-		Attention:  attention{Pending: pending}, CanDecide: u.Role.Can(store.CapRuntimeControl),
+		Rows: rows[:min(len(rows), attacksShown)], attackChart: newAttackChart(events, counts, h.now(), c.Scope.Window),
+		Chips: attackChips(r.URL.Query(), f), Presets: attackPresetLinks(r.URL.Query(), f.Preset),
+		Attention: attention{Pending: pending}, CanDecide: u.Role.Can(store.CapRuntimeControl),
 		KillSwitch: h.Policy != nil && h.Policy.Config().KillSwitch,
 	})
 }

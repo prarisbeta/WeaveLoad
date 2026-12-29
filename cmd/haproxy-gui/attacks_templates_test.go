@@ -35,3 +35,16 @@ func TestSavedViewButtonStaysHidden(t *testing.T) {
 		t.Error("the hidden saved-view link would still show")
 	}
 }
+
+// Saved views are names and addresses kept in this browser only.
+func TestSeveralSavedViews(t *testing.T) {
+	js, err := os.ReadFile("static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"guiAttackViews", "guiAttackView\"", "data-saved-views"} {
+		if !strings.Contains(string(js), want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+}

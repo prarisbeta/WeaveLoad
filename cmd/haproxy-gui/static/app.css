@@ -650,6 +650,18 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 /* Serangan */
 .attack-filter { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .attack-filter [hidden] { display: none; }
+.attack-plot { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; }
+.attack-y { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+.attack-x { grid-column: 2; display: flex; justify-content: space-between; }
+.attack-y, .attack-x { font-size: 12px; color: var(--ink-muted); }
+.attack-chart .grid { fill: none; stroke: var(--border); vector-effect: non-scaling-stroke; }
+.attack-chart .bar-seen { fill: var(--accent); opacity: .25; }
+.legend-seen::before { background: var(--accent); opacity: .4; }
+.attack-chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
+.attack-chips li { display: flex; align-items: center; border: 1px solid var(--border); border-radius: var(--radius-control); }
+.attack-chips a { padding: 5px 10px; text-decoration: none; }
+.saved-views { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.saved-views .attack-chips { margin: 0; }
 .attack-chart { display: block; width: 100%; height: 140px; }
 .attack-chart .bar-hit { fill: transparent; }
 .attack-chart .bar-denied { fill: var(--bad); }
