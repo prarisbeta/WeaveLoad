@@ -30,6 +30,14 @@
     }, 10000);
   }
 
+  // Apply results land in a box at the top, far from the button that asked.
+  function showPoolResult(evt) {
+    var target = evt.detail && evt.detail.target;
+    if (target && target.id === "pool-result") target.scrollIntoView({ block: "nearest" });
+  }
+  document.body.addEventListener("htmx:afterSwap", showPoolResult);
+  document.body.addEventListener("htmx:responseError", showPoolResult);
+
   document.body.addEventListener("htmx:responseError", function (evt) {
     var xhr = evt.detail && evt.detail.xhr;
     var target = evt.detail && evt.detail.target;

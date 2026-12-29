@@ -59,7 +59,7 @@ func buildSummary(t *testing.T, target string, role store.Role, marked, geo bool
 }
 
 func TestSummaryCountsAndLayers(t *testing.T) {
-	v := buildSummary(t, "/", store.RoleSuperAdmin, true, true)
+	v := buildSummary(t, "/?range=1h", store.RoleSuperAdmin, true, true)
 	if v.Total != 100 || v.Stopped != 30 || v.Period != "1 jam" || !v.TwoHours {
 		t.Fatalf("%+v", v)
 	}
@@ -114,11 +114,11 @@ func TestSummaryWithoutMarksAndGeo(t *testing.T) {
 
 func TestSevenDaysOnlyWhereOffered(t *testing.T) {
 	r := httptest.NewRequest("GET", "/logs?range=7d", nil)
-	if s := ParseScope(r, nil); s.Range != "1h" {
+	if s := ParseScope(r, nil); s.Range != "24h" {
 		t.Fatalf("range %q", s.Range)
 	}
 	c := Chrome{Active: "dashboard"}.WithScope(ParseScope(r, nil, "7d"))
-	if got := c.RangeLink("24h"); got != "/?range=24h" {
+	if got := c.RangeLink("1h"); got != "/?range=1h" {
 		t.Fatalf("range link %q", got)
 	}
 	if got := c.SiteLink("a.id"); got != "/?range=7d&site=a.id" {

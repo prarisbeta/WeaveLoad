@@ -113,9 +113,9 @@ func logBody(t *testing.T, target string, now func() time.Time) string {
 
 func TestLogHandler_SiteAndRange(t *testing.T) {
 	for target, want := range map[string]string{
-		"/logs":                     "off=false /other;/mine;",
-		"/logs?site=a.id":           "off=false /mine;",
-		"/logs?site=a.id&range=24h": "off=false /mine;/old;",
+		"/logs":                    "off=false /other;/mine;/old;",
+		"/logs?site=a.id":          "off=false /mine;/old;",
+		"/logs?site=a.id&range=1h": "off=false /mine;",
 		"/logs?date=2026-09-25&site=a.id&range=1h": "off=true /mine;/old;",
 	} {
 		if got := logBody(t, target, logNow); got != want {

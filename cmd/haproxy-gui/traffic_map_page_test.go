@@ -155,3 +155,15 @@ func TestGlobeLetsPhonesScroll(t *testing.T) {
 		t.Errorf("rule = %q", rule)
 	}
 }
+
+// The result box is far above the buttons that fill it, so it must come into view.
+func TestPoolResultScrollsIntoView(t *testing.T) {
+	src, err := staticFS.ReadFile("static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, handler, _ := strings.Cut(string(src), `addEventListener("htmx:afterSwap", showPoolResult)`)
+	if handler == "" || !strings.Contains(string(src), "scrollIntoView") {
+		t.Error("an apply result must scroll into view")
+	}
+}

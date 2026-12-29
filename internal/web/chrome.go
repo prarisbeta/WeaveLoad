@@ -78,6 +78,6 @@ func NewChrome(r *http.Request, active string) Chrome {
 		pts, readable := sh.Health()
 		card = healthCard(sh.Host, pts, readable)
 	}
-	return Chrome{Server: card, Sites: sites, SitesErr: sitesErr != nil, Scope: Scope{Range: "1h"}, User: u, CSRFToken: sess.CSRFToken, Active: active, Language: lang, Header: status,
+	return Chrome{Server: card, Sites: sites, SitesErr: sitesErr != nil, Scope: Scope{Range: "24h"}, User: u, CSRFToken: sess.CSRFToken, Active: active, Language: lang, Header: status,
 		Nav: NavFor(u.Role), Current: NavKey(active), Crumbs: Crumbs(active), Version: sh.Version}
 }

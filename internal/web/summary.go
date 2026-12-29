@@ -245,7 +245,7 @@ func (b *SummaryBuilder) Build(r *http.Request, c Chrome) *summaryView {
 		if s.Site != "" {
 			q.Set("site", s.Site)
 		}
-		if s.Range != "1h" {
+		if s.Range != "24h" {
 			q.Set("range", s.Range)
 		}
 		for i := 0; i+1 < len(params); i += 2 {

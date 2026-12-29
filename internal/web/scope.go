@@ -22,11 +22,11 @@ type Scope struct {
 // ParseScope reads ?site= and ?range=. Only a domain in sites is accepted.
 // more names the ranges the page offers beyond 1h and 24h.
 func ParseScope(r *http.Request, sites []string, more ...string) Scope {
-	s := Scope{Range: "1h", Window: time.Hour, Step: time.Minute}
+	s := Scope{Range: "24h", Window: 24 * time.Hour, Step: 15 * time.Minute}
 	q := r.URL.Query()
 	switch q.Get("range") {
-	case "24h":
-		s.Range, s.Window, s.Step = "24h", 24*time.Hour, 15*time.Minute
+	case "1h":
+		s.Range, s.Window, s.Step = "1h", time.Hour, time.Minute
 	case "7d":
 		if slices.Contains(more, "7d") {
 			s.Range, s.Window, s.Step = "7d", 7*24*time.Hour, 2*time.Hour
@@ -48,7 +48,7 @@ func (s Scope) Link(path string) string {
 	if s.Site != "" {
 		v.Set("site", s.Site)
 	}
-	if s.Range != "" && s.Range != "1h" {
+	if s.Range != "" && s.Range != "24h" {
 		v.Set("range", s.Range)
 	}
 	if len(v) == 0 {

@@ -66,8 +66,8 @@ func TestReview_DataInTheLastBucketOnly(t *testing.T) {
 
 func TestReview_LinksKeepKeywordAndDate(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/logs?q=node2&date=2026-09-25", nil)
-	c := Chrome{Active: "logs"}.WithScope(Scope{Range: "1h"}).Keeping(r, "q", "date")
-	if got := c.RangeLink("24h"); !strings.Contains(got, "q=node2") || !strings.Contains(got, "range=24h") {
+	c := Chrome{Active: "logs"}.WithScope(Scope{Range: "24h"}).Keeping(r, "q", "date")
+	if got := c.RangeLink("1h"); !strings.Contains(got, "q=node2") || !strings.Contains(got, "range=1h") {
 		t.Errorf("range link %q", got)
 	}
 	if got := c.SiteLink("a.id"); got != "/logs?date=2026-09-25&q=node2&site=a.id" {

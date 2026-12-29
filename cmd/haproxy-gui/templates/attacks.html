@@ -17,7 +17,7 @@
 <div class="panel">
   <form method="get" action="/security" class="attack-filter">
     {{if .Scope.Site}}<input type="hidden" name="site" value="{{.Scope.Site}}">{{end}}
-    {{if ne .Scope.Range "1h"}}<input type="hidden" name="range" value="{{.Scope.Range}}">{{end}}
+    {{if ne .Scope.Range "24h"}}<input type="hidden" name="range" value="{{.Scope.Range}}">{{end}}
     <label>Tampilan
       <select name="preset">
         <option value="">Semua</option>

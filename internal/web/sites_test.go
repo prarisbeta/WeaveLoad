@@ -45,11 +45,11 @@ func TestParseScope(t *testing.T) {
 	sites := []string{"oms.cni.net.id"}
 	parse := func(q string) Scope { return ParseScope(httptest.NewRequest("GET", "/traffic"+q, nil), sites) }
 	for q, want := range map[string]Scope{
-		"":                         {Range: "1h", Window: time.Hour, Step: time.Minute},
-		"?range=24h":               {Range: "24h", Window: 24 * time.Hour, Step: 15 * time.Minute},
-		"?range=7d":                {Range: "1h", Window: time.Hour, Step: time.Minute},
-		"?site=OMS.CNI.NET.ID:443": {Range: "1h", Window: time.Hour, Step: time.Minute, Site: "oms.cni.net.id"},
-		"?site=evil.example":       {Range: "1h", Window: time.Hour, Step: time.Minute, Unknown: true},
+		"":                         {Range: "24h", Window: 24 * time.Hour, Step: 15 * time.Minute},
+		"?range=1h":                {Range: "1h", Window: time.Hour, Step: time.Minute},
+		"?range=7d":                {Range: "24h", Window: 24 * time.Hour, Step: 15 * time.Minute},
+		"?site=OMS.CNI.NET.ID:443": {Range: "24h", Window: 24 * time.Hour, Step: 15 * time.Minute, Site: "oms.cni.net.id"},
+		"?site=evil.example":       {Range: "24h", Window: 24 * time.Hour, Step: 15 * time.Minute, Unknown: true},
 	} {
 		if got := parse(q); got != want {
 			t.Errorf("ParseScope(%q) = %+v, want %+v", q, got, want)
@@ -58,24 +58,24 @@ func TestParseScope(t *testing.T) {
 }
 
 func TestScopeLink(t *testing.T) {
-	if got := (Scope{Site: "a.id", Range: "24h"}).Link("/logs"); got != "/logs?range=24h&site=a.id" {
+	if got := (Scope{Site: "a.id", Range: "1h"}).Link("/logs"); got != "/logs?range=1h&site=a.id" {
 		t.Errorf("Link = %q", got)
 	}
-	if got := (Scope{Range: "1h"}).Link("/logs"); got != "/logs" {
+	if got := (Scope{Range: "24h"}).Link("/logs"); got != "/logs" {
 		t.Errorf("default Link = %q", got)
 	}
 }
 
 func TestChromeSiteLink(t *testing.T) {
-	c := Chrome{Active: "pools", Scope: Scope{Range: "1h"}}
+	c := Chrome{Active: "pools", Scope: Scope{Range: "24h"}}
 	if got := c.SiteLink("a.id"); got != "/traffic?site=a.id" {
 		t.Errorf("unscoped page: %q", got)
 	}
-	on := Chrome{Active: "logs"}.WithScope(Scope{Range: "24h", Site: "b.id"})
-	if got := on.SiteLink("a.id"); got != "/logs?range=24h&site=a.id" {
+	on := Chrome{Active: "logs"}.WithScope(Scope{Range: "1h", Site: "b.id"})
+	if got := on.SiteLink("a.id"); got != "/logs?range=1h&site=a.id" {
 		t.Errorf("scoped page: %q", got)
 	}
-	if got := on.SiteLink(""); got != "/logs?range=24h" {
+	if got := on.SiteLink(""); got != "/logs?range=1h" {
 		t.Errorf("all sites: %q", got)
 	}
 }
