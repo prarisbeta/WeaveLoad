@@ -540,7 +540,7 @@ body.login-page .brand-mark {
 body.login-page h1 { font-size: 17px; margin: 0 0 4px; }
 body.login-page p.sub { color: var(--ink-muted); font-size: 13px; margin: 0 0 20px; }
 body.login-page .btn {
-  display: block; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 600;
+  display: flex; height: auto; min-height: 44px; font-family: inherit; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 600;
   padding: 11px 20px; border-radius: 8px; font-size: 14px; text-align: center; width: 100%; border: none; cursor: pointer;
 }
 body.login-page .btn:hover { filter: brightness(1.06); }
