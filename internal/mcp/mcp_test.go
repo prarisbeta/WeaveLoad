@@ -56,7 +56,7 @@ func TestInitialize_NegotiatesProtocolVersion(t *testing.T) {
 		`{"jsonrpc":"2.0","id":1,"method":"initialize"}`:                                               "2024-11-05",
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`:     "2025-03-26",
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`:     "2025-06-18",
-		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2099-01-01"}}`:     "2025-06-18",
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2099-01-01"}}`:     "2025-11-25",
 		`{"jsonrpc":"2.0","id":"abc","method":"initialize","params":{"protocolVersion":"2024-11-05"}}`: "2024-11-05",
 	}
 	for line, want := range cases {

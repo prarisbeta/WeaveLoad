@@ -47,6 +47,7 @@ type Response struct {
 type Error struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
+	Data    any    `json:"data,omitempty"`
 }
 
 const (
@@ -54,19 +55,33 @@ const (
 	CodeInvalidRequest = -32600
 	CodeMethodNotFound = -32601
 	CodeInvalidParams  = -32602
+	CodeInternal       = -32603
 )
 
-// Protocol versions this server speaks. Tools-only servers behave the same in
-// all of them.
-var supportedVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
+// Versions the initialize handshake offers. Tools-only servers behave the
+// same in all of them. Newer clients are served by modern.go.
+var supportedVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
 
 const defaultVersion = "2024-11-05"
+
+const instructions = "Read-only view of a HAProxy load balancer (status, backends, servers, security detections and incidents). propose_action only records a proposal for a human operator; it never changes traffic."
+
+func (s *Server) identity() (name, version string) {
+	name, version = s.Name, s.Version
+	if name == "" {
+		name = "konsolgw-mcp"
+	}
+	if version == "" {
+		version = "1.2.0"
+	}
+	return name, version
+}
 
 // Server handles MCP requests against a Backend.
 type Server struct {
 	Backend Backend
 	Name    string // serverInfo.name, default "konsolgw-mcp"
-	Version string // serverInfo.version, default "1.1.0"
+	Version string // serverInfo.version, default "1.2.0"
 }
 
 func errResponse(id json.RawMessage, code int, msg string) *Response {
@@ -89,6 +104,9 @@ func (s *Server) Handle(ctx context.Context, req Request) *Response {
 		// initialized, cancelled, ... : nothing to do, and nothing may be sent.
 		return nil
 	}
+	if isModern(req) {
+		return s.modern(ctx, req)
+	}
 	ok := func(result any) *Response {
 		return &Response{JSONRPC: "2.0", ID: req.ID, Result: result}
 	}
@@ -99,18 +117,12 @@ func (s *Server) Handle(ctx context.Context, req Request) *Response {
 			ProtocolVersion string `json:"protocolVersion"`
 		}
 		_ = json.Unmarshal(req.Params, &p)
-		name, version := s.Name, s.Version
-		if name == "" {
-			name = "konsolgw-mcp"
-		}
-		if version == "" {
-			version = "1.1.0"
-		}
+		name, version := s.identity()
 		return ok(map[string]any{
 			"protocolVersion": negotiate(p.ProtocolVersion),
 			"serverInfo":      map[string]any{"name": name, "version": version},
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"instructions":    "Read-only view of a HAProxy load balancer (status, backends, servers, security detections and incidents). propose_action only records a proposal for a human operator; it never changes traffic.",
+			"instructions":    instructions,
 		})
 	case "ping":
 		return ok(map[string]any{})

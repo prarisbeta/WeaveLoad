@@ -29,7 +29,7 @@ func setCORS(w http.ResponseWriter) {
 	// Bearer tokens are not ambient browser credentials, so a wildcard origin
 	// lets browser-based MCP clients work without enabling CSRF-style abuse.
 	h.Set("Access-Control-Allow-Origin", "*")
-	h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id")
+	h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id, Mcp-Method, Mcp-Name")
 	h.Set("Access-Control-Allow-Methods", "POST, OPTIONS")
 	h.Set("Access-Control-Max-Age", "600")
 }
@@ -74,6 +74,11 @@ func (h *HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeRPC(w, http.StatusBadRequest, InvalidRequestResponse())
 			return
 		}
+		// 2026-07-28 allows one message per POST.
+		if r.Header.Get("MCP-Protocol-Version") >= modernVersion {
+			writeRPC(w, http.StatusBadRequest, InvalidRequestResponse())
+			return
+		}
 		var out []*Response
 		for _, m := range msgs {
 			if resp := h.one(r, srv, m); resp != nil {
@@ -88,6 +93,16 @@ func (h *HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var req Request
+	modern := json.Unmarshal(body, &req) == nil && req.JSONRPC == "2.0" && req.Method != "" && !req.IsNotification() &&
+		(isModern(req) || r.Header.Get("MCP-Protocol-Version") >= modernVersion)
+	if modern {
+		if refusal := checkHeaders(r.Header, req); refusal != nil {
+			writeRPC(w, http.StatusBadRequest, refusal)
+			return
+		}
+	}
+
 	resp := h.one(r, srv, body)
 	if resp == nil {
 		w.WriteHeader(http.StatusAccepted)
@@ -96,6 +111,14 @@ func (h *HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusOK
 	if resp.Error != nil && (resp.Error.Code == CodeParse || resp.Error.Code == CodeInvalidRequest) {
 		status = http.StatusBadRequest
+	}
+	if modern && resp.Error != nil {
+		switch resp.Error.Code {
+		case CodeUnsupportedVersion:
+			status = http.StatusBadRequest
+		case CodeMethodNotFound:
+			status = http.StatusNotFound
+		}
 	}
 	writeRPC(w, status, resp)
 }
