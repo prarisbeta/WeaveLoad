@@ -37,7 +37,7 @@
   <p class="chart-legend"><span class="legend-dot" aria-hidden="true"></span>Kejadian per jam</p>
   <svg viewBox="0 0 600 80" preserveAspectRatio="none" role="img" aria-label="Kejadian keamanan per jam, 24 jam terakhir" width="100%" height="80"><polygon fill="var(--accent)" fill-opacity="0.15" points="{{.Trend.Points}} 600,80 0,80"/><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="{{.Trend.Points}}"/></svg>
   <p class="chart-axis"><span>24 jam lalu</span><span>sekarang</span></p>
-  <p class="hint">Puncak {{.Trend.Max}} kejadian per jam, total {{.Trend.Total}}.</p>
+  <p class="hint">Puncak {{num .Trend.Max}} kejadian per jam, total {{num .Trend.Total}}.</p>
   {{else}}<p class="muted">Belum ada kejadian dalam 24 jam terakhir.</p>{{end}}
 </div>
 

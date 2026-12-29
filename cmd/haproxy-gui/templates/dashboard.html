@@ -28,14 +28,14 @@
   </div>
   <div class="stat-tile">
     <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="6" r="3"/><path d="M1.5 13c.5-2.5 2.2-4 4.5-4s4 1.5 4.5 4"/></svg></span>
-    <div class="stat-value">{{$sum.Sessions}}</div>
+    <div class="stat-value">{{num $sum.Sessions}}</div>
     <div class="stat-label">{{t $.Language "dash_active_conns"}}</div>
   </div>
 </div>
 
 {{if .Chart.Points}}
 <div class="panel" id="request-chart">
-  <h3>Permintaan 1 jam terakhir <span class="badge">{{.Chart.Total}}</span></h3>
+  <h3>Permintaan 1 jam terakhir <span class="badge">{{num .Chart.Total}}</span></h3>
   {{template "line_chart" (chartView .Chart "Permintaan per menit" "Permintaan")}}
 </div>
 {{end}}
@@ -94,7 +94,7 @@
         <div class="pie-legend-item">
           <span class="pie-swatch" style="background:{{.Color}}"></span>
           <span>{{.Name}}</span>
-          <span class="muted">{{.Sessions}} ({{.Percent}}%)</span>
+          <span class="muted">{{num .Sessions}} ({{.Percent}}%)</span>
         </div>
         {{end}}
       </div>
@@ -127,7 +127,7 @@
       </td>
       <td class="muted">{{.CheckStatus}} {{.LastCheck}}</td>
       <td>{{.Weight}}</td>
-      <td>{{.Sessions}}</td>
+      <td>{{num .Sessions}}</td>
       {{if $canOperate}}
       <td>
         <div class="row-actions">
@@ -159,7 +159,7 @@
     <p class="hint" style="margin-bottom:8px">{{t $.Language "dash_distribution_hint"}}</p>
     {{range .ConnectionsByServer}}
     <div class="chart-row">
-      <div class="chart-label"><span>{{.Name}}</span><span class="muted">{{.Sessions}}</span></div>
+      <div class="chart-label"><span>{{.Name}}</span><span class="muted">{{num .Sessions}}</span></div>
       <div class="chart-track"><div class="chart-fill" style="width:{{.Percent}}%"></div></div>
     </div>
     {{end}}

@@ -27,7 +27,7 @@
 <div class="kpi-grid u-7002f9">
   <div class="kpi-card">
     <span class="label">{{t .Language "queue_total_events"}}</span>
-    <span class="value" id="queue-depth-val">{{.Total}}</span>
+    <span class="value" id="queue-depth-val">{{num .Total}}</span>
     <span class="label">{{t .Language "queue_showing_recent" .Shown}}</span>
   </div>
   <div class="kpi-card">

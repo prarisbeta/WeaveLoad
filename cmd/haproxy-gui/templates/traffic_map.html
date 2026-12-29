@@ -3,7 +3,7 @@
   <div class="flow-head">
     <h3 id="origin-title">Asal permintaan</h3>
     <dl class="origin-totals">
-      {{if and (not .GeoOff) (not .Failed)}}<div><dt>Permintaan pada rentang</dt><dd id="live-total">{{.Total}}</dd></div>{{end}}
+      {{if and (not .GeoOff) (not .Failed)}}<div><dt>Permintaan pada rentang</dt><dd id="live-total">{{num .Total}}</dd></div>{{end}}
       <div><dt>Sejak dibuka</dt><dd id="live-since" data-site="{{.Site}}">0</dd></div>
     </dl>
   </div>
@@ -35,7 +35,7 @@
     </div>
     <canvas id="origin-globe" tabindex="0" role="img" aria-label="Globe asal permintaan. Seret atau tekan tombol panah untuk memutar. Angka per negara ada di tabel." hidden></canvas>
     <svg class="world" viewBox="0 0 360 180" role="group" aria-label="Peta asal permintaan per negara">
-      {{range .Shapes}}<path class="heat-{{.Level}}" data-code="{{.Code}}" d="{{.Path}}"{{if .N}} tabindex="0"><title>{{.Name}}: {{.N}}</title></path>{{else}}></path>{{end}}{{end}}
+      {{range .Shapes}}<path class="heat-{{.Level}}" data-code="{{.Code}}" d="{{.Path}}"{{if .N}} tabindex="0"><title>{{.Name}}: {{num .N}}</title></path>{{else}}></path>{{end}}{{end}}
     </svg>
   </div>
   <script src="/static/map.js" defer></script>
@@ -44,7 +44,7 @@
   </ul>
   <ul class="origin-tiles">
     {{$top := .Top}}
-    {{range .Tiles}}<li class="kpi-card{{if eq .Value $top}} tile-top{{end}}"><span class="label">{{.Value}}</span><span class="value">{{.N}}</span></li>{{end}}
+    {{range .Tiles}}<li class="kpi-card{{if eq .Value $top}} tile-top{{end}}"><span class="label">{{.Value}}</span><span class="value">{{num .N}}</span></li>{{end}}
   </ul>
   <p class="hint">Tanpa lokasi: {{.Unlocated}}</p>
   {{end}}
@@ -67,7 +67,7 @@
   <div class="table-scroll">
     <table>
       <tr><th>Negara</th><th class="u-7851db">Permintaan</th><th class="u-7851db">%</th></tr>
-      {{range .Rows}}<tr data-code="{{.Code}}"><td>{{flag .Code}}{{.Name}}</td><td class="u-7851db">{{.N}}</td><td class="u-7851db">{{printf "%.1f" .Pct}}</td></tr>{{end}}
+      {{range .Rows}}<tr data-code="{{.Code}}"><td>{{flag .Code}}{{.Name}}</td><td class="u-7851db">{{num .N}}</td><td class="u-7851db">{{printf "%.1f" .Pct}}</td></tr>{{end}}
     </table>
   </div>
   {{end}}

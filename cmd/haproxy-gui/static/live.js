@@ -64,7 +64,7 @@
     position = reply.posisi;
     count += reply.baru;
     missed = missed || reply.terlewat;
-    if (since) since.textContent = count + (missed ? "+" : "");
+    if (since) since.textContent = count.toLocaleString("id-ID") + (missed ? "+" : "");
     if (window.guiLivePaused) return; // app.js toggles it from the Jeda button
     if (window.guiGlobe) window.guiGlobe.ping(reply.negara);
     if (!reply.baris || !reply.baris.length) return;

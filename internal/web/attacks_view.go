@@ -2,7 +2,6 @@ package web
 
 import (
 	"net/url"
-	"strconv"
 	"time"
 
 	"haproxy-gui/internal/store"
@@ -99,8 +98,8 @@ func newAttackChart(events []store.RollupEvent, counts []store.RollupCount, now 
 		s, d, l := seen[i]*100/top, denied[i]*100/top, logged[i]*100/top
 		bars[i] = attackBar{
 			X: i * 10, SeenY: 100 - s, SeenH: s, DeniedY: 100 - d, DeniedH: d, LoggedY: 100 - d - l, LoggedH: l,
-			Title: from.Add(time.Duration(i)*step).Format("02 Jan 15:04") + ": " + strconv.Itoa(seen[i]) + " diperiksa, " +
-				strconv.Itoa(denied[i]) + " ditolak, " + strconv.Itoa(logged[i]) + " dicatat",
+			Title: from.Add(time.Duration(i)*step).Format("02 Jan 15:04") + ": " + formatNum(seen[i]) + " diperiksa, " +
+				formatNum(denied[i]) + " ditolak, " + formatNum(logged[i]) + " dicatat",
 		}
 	}
 	return attackChart{

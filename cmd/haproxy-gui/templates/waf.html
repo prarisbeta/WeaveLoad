@@ -17,7 +17,7 @@
 <div class="stat-row" id="waf-tiles">
   <div class="stat-tile">
     <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h12M8 2v12"/></svg></span>
-    <div class="stat-value">{{printf "%.0f" .Status.Requests}}</div><div class="stat-label">Permintaan diperiksa</div>
+    <div class="stat-value">{{num .Status.Requests}}</div><div class="stat-label">Permintaan diperiksa</div>
   </div>
   <div class="stat-tile {{if .Status.Denied}}bad{{end}}">
     <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M3.5 12.5 12.5 3.5"/></svg></span>
@@ -42,7 +42,7 @@
   <p class="muted">{{.Status.Error}}. Alamat metrics: <code>{{.Config.MetricsURL}}</code>. Situs tetap berjalan: tanpa agen, permintaan lolos tanpa pemeriksaan (tetap terbuka).</p>
   {{else}}
   <table>
-    <tr><th>Permintaan diperiksa</th><td>{{printf "%.0f" .Status.Requests}}</td></tr>
+    <tr><th>Permintaan diperiksa</th><td>{{num .Status.Requests}}</td></tr>
     <tr><th>Diputuskan blokir</th><td>{{printf "%.0f" .Status.Denied}}{{if .HitRate}} ({{.HitRate}}%){{end}}</td></tr>
     <tr><th>Dalam mode detect-only</th><td>{{printf "%.0f" .Status.DetectOnly}}</td></tr>
     <tr><th>Aturan cocok</th><td>{{printf "%.0f" .Status.RuleMatches}}</td></tr>
@@ -53,7 +53,7 @@
   {{if .Status.Apps}}
   <div class="table-scroll"><table>
     <tr><th>Aplikasi</th><th>Permintaan</th><th>Transaksi</th><th>Blokir</th><th>Mencurigakan</th><th>Error</th></tr>
-    {{range .Status.Apps}}<tr><td>{{or .Name "-"}}</td><td>{{printf "%.0f" .Requests}}</td><td>{{printf "%.0f" .Transactions}}</td><td>{{printf "%.0f" .Denied}}</td><td>{{printf "%.0f" .Suspicious}}</td><td>{{printf "%.0f" .Errors}}</td></tr>{{end}}
+    {{range .Status.Apps}}<tr><td>{{or .Name "-"}}</td><td>{{num .Requests}}</td><td>{{num .Transactions}}</td><td>{{num .Denied}}</td><td>{{num .Suspicious}}</td><td>{{num .Errors}}</td></tr>{{end}}
   </table></div>
   {{end}}
   {{end}}
@@ -116,7 +116,7 @@
       <td title="{{.Rule}}">{{ruleLabel .Rule}}</td>
       <td><span class="badge{{if or (eq .Severity "high") (eq .Severity "critical")}} badge-down{{end}}" title="{{.Severity}}">{{sevLabel .Severity}}</span></td>
       <td><a href="/security/ip/{{ip .Subject}}">{{ip .Subject}}</a></td>
-      <td>{{.Count}}</td>
+      <td>{{num .Count}}</td>
       <td><a href="/security/events/{{.ID}}">Detail</a></td>
     </tr>
     {{end}}

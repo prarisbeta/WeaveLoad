@@ -8,7 +8,7 @@
 {{if and .Lines (not .Empty)}}
 <div class="stat-row">
   <div class="stat-tile">
-    <div class="stat-value">{{.Tiles.Requests}}</div><div class="stat-label">Permintaan</div>
+    <div class="stat-value">{{num .Tiles.Requests}}</div><div class="stat-label">Permintaan</div>
   </div>
   {{if .Tiles.HasP95}}<div class="stat-tile">
     <div class="stat-value">{{.Tiles.P95Ms}} ms</div><div class="stat-label">P95 waktu total</div>

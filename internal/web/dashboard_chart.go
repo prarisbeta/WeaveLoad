@@ -109,7 +109,7 @@ func chartFromSeries(counts []int, labels []string, unit string, from int) reque
 		x := i * chartW / last
 		y := chartH - n*(chartH-4)/c.YMax - 2
 		pts[i-from] = fmt.Sprintf("%d,%d", x, y)
-		tip := fmt.Sprintf("%d %s", n, unit)
+		tip := formatNum(n) + " " + unit
 		if i < len(labels) && labels[i] != "" {
 			tip = labels[i] + " · " + tip
 		}
@@ -118,7 +118,7 @@ func chartFromSeries(counts []int, labels []string, unit string, from int) reque
 	c.Points = strings.Join(pts, " ")
 
 	for _, v := range []int{0, c.YMax / 2, c.YMax} {
-		c.YTicks = append(c.YTicks, chartTick{Top: topExact(v), Label: fmt.Sprint(v)})
+		c.YTicks = append(c.YTicks, chartTick{Top: topExact(v), Label: formatNum(v)})
 	}
 	if len(labels) == len(counts) {
 		for _, i := range []int{0, last / 4, last / 2, last * 3 / 4, last} {

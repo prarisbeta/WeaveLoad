@@ -15,25 +15,25 @@
     <tr><th>Kejadian keamanan</th><td><strong>{{.Report.Events}}</strong></td></tr>
     <tr><th>Insiden selesai</th><td>{{.Report.Resolved}}{{if .Report.Resolved}} &middot; MTTR rata-rata <strong>{{.Report.MTTR}}</strong>{{end}}</td></tr>
     <tr><th>Insiden masih terbuka</th><td>{{.Report.StillOpen}}</td></tr>
-    <tr><th>Aksi otomatis</th><td>{{.Report.PolicyTotal}}{{range .Report.PolicyByState}} &middot; {{.Label}}: {{.Count}}{{end}}</td></tr>
+    <tr><th>Aksi otomatis</th><td>{{num .Report.PolicyTotal}}{{range .Report.PolicyByState}} &middot; {{.Label}}: {{num .Count}}{{end}}</td></tr>
   </table>
 </div>
 
 <div class="panel">
   <h3 style="margin-top:0">Kejadian per aturan</h3>
-  {{if .Report.ByRule}}<table>{{range .Report.ByRule}}<tr><td><code>{{.Label}}</code></td><td>{{.Count}}</td></tr>{{end}}</table>
+  {{if .Report.ByRule}}<table>{{range .Report.ByRule}}<tr><td><code>{{.Label}}</code></td><td>{{num .Count}}</td></tr>{{end}}</table>
   {{else}}<p class="muted">Tidak ada kejadian pada periode ini.</p>{{end}}
 </div>
 
 <div class="panel">
   <h3 style="margin-top:0">Per tingkat keparahan</h3>
-  {{if .Report.BySeverity}}<table>{{range .Report.BySeverity}}<tr><td>{{.Label}}</td><td>{{.Count}}</td></tr>{{end}}</table>
+  {{if .Report.BySeverity}}<table>{{range .Report.BySeverity}}<tr><td>{{.Label}}</td><td>{{num .Count}}</td></tr>{{end}}</table>
   {{else}}<p class="muted">-</p>{{end}}
 </div>
 
 <div class="panel">
   <h3 style="margin-top:0">Teknik MITRE ATT&amp;CK yang terdeteksi</h3>
-  {{if .Report.MITRE}}<table>{{range .Report.MITRE}}<tr><td><a href="https://attack.mitre.org/techniques/{{.Label}}/" rel="noopener noreferrer" target="_blank">{{.Label}}</a></td><td>{{.Count}}</td></tr>{{end}}</table>
+  {{if .Report.MITRE}}<table>{{range .Report.MITRE}}<tr><td><a href="https://attack.mitre.org/techniques/{{.Label}}/" rel="noopener noreferrer" target="_blank">{{.Label}}</a></td><td>{{num .Count}}</td></tr>{{end}}</table>
   {{else}}<p class="muted">Tidak ada teknik yang terpetakan.</p>{{end}}
 </div>
 

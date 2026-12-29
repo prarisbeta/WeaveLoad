@@ -3,7 +3,7 @@
 {{if .Failed}}
 <p class="panel notice-bad" role="alert">Rekap belum bisa dibaca, jadi tidak ada angka yang ditampilkan.</p>
 {{else}}
-<p class="summary-lead"><strong>{{.Stopped}}</strong> dari <strong>{{.Total}}</strong> permintaan dihentikan dalam {{.Period}} terakhir.</p>
+<p class="summary-lead"><strong>{{num .Stopped}}</strong> dari <strong>{{num .Total}}</strong> permintaan dihentikan dalam {{.Period}} terakhir.</p>
 
 {{if not .Marks}}
 <div class="panel notice-warn">
@@ -25,12 +25,12 @@
     <button type="button" class="btn" data-flow-pause aria-pressed="false">Jeda gerak</button>
   </div>
   <div class="flow-totals">
-    <div><span class="flow-big">{{.Total}}</span><span class="muted">permintaan datang</span></div>
-    <div class="flow-stopped"><span class="flow-big">{{.Stopped}}</span><span class="muted">{{printf "%.1f" .StoppedPct}}% dihentikan</span></div>
+    <div><span class="flow-big">{{num .Total}}</span><span class="muted">permintaan datang</span></div>
+    <div class="flow-stopped"><span class="flow-big">{{num .Stopped}}</span><span class="muted">{{printf "%.1f" .StoppedPct}}% dihentikan</span></div>
   </div>
   {{if .Sources}}
   <ul class="flow-sources">
-    {{range .Sources}}<li><span class="badge">{{flag .Value}}{{.Value}}</span><strong>{{.N}}</strong></li>{{end}}
+    {{range .Sources}}<li><span class="badge">{{flag .Value}}{{.Value}}</span><strong>{{num .N}}</strong></li>{{end}}
   </ul>
   <svg class="flow-pipe flow-merge" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true">{{range .Curves}}<path d="{{.}}"/><path class="dots" d="{{.}}"/>{{end}}</svg>
   {{end}}
@@ -42,9 +42,9 @@
         {{if eq .State "off"}}
         <div class="flow-card"><span>{{.Name}}</span><span class="muted">Belum aktif</span></div>
         {{else}}
-        <a class="flow-card" href="{{.Link}}"{{if .Selected}} aria-current="true"{{end}}><span>{{.Name}}</span>{{if eq .State "watch"}}<span class="muted">Hanya mencatat</span>{{end}}{{if .Flagged}}<span class="muted">{{.Flagged}} dicatat</span>{{end}}</a>
+        <a class="flow-card" href="{{.Link}}"{{if .Selected}} aria-current="true"{{end}}><span>{{.Name}}</span>{{if eq .State "watch"}}<span class="muted">Hanya mencatat</span>{{end}}{{if .Flagged}}<span class="muted">{{num .Flagged}} dicatat</span>{{end}}</a>
         <svg class="flow-stub{{if not .N}} is-quiet{{end}}" viewBox="0 0 40 24" aria-hidden="true"><path d="M0 8C16 8 20 4 36 4M0 12H36M0 16C16 16 20 20 36 20M37 2V22"/></svg>
-        <span class="flow-count"><strong>{{.N}}</strong><span class="muted">{{printf "%.1f" .Pct}}%</span></span>
+        <span class="flow-count"><strong>{{num .N}}</strong><span class="muted">{{printf "%.1f" .Pct}}%</span></span>
         {{end}}
       </div>
     </li>
@@ -77,7 +77,7 @@
   <ul class="top-list">
     {{range .Rows}}
     <li>
-      <div class="top-line"><span class="top-value">{{.Value}}</span><strong>{{.N}}</strong><span class="muted">{{printf "%.0f" .Pct}}%</span></div>
+      <div class="top-line"><span class="top-value">{{.Value}}</span><strong>{{num .N}}</strong><span class="muted">{{printf "%.0f" .Pct}}%</span></div>
       <svg class="top-bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true"><rect class="top-track" width="100" height="4"/><rect class="top-fill" width="{{.Width}}" height="4"/></svg>
     </li>
     {{end}}
@@ -105,7 +105,7 @@
 <ul class="live-list">
   {{range .}}
   <li>
-    <div><span class="log-line">{{.Site}}{{.Path}}</span><span class="muted">{{.Time}} &middot; <a href="/security/ip/{{.IP}}">{{.IP}}</a>{{if .Country}} &middot; {{flag .Country}}{{.Country}}{{end}} &middot; {{.Layer}} &middot; {{.N}}&times;</span></div>
+    <div><span class="log-line">{{.Site}}{{.Path}}</span><span class="muted">{{.Time}} &middot; <a href="/security/ip/{{.IP}}">{{.IP}}</a>{{if .Country}} &middot; {{flag .Country}}{{.Country}}{{end}} &middot; {{.Layer}} &middot; {{num .N}}&times;</span></div>
     <span class="badge {{if eq .Outcome "denied"}}badge-down{{else}}badge-maint{{end}}">{{if eq .Outcome "denied"}}Ditolak{{else}}Dicatat{{end}}</span>
   </li>
   {{end}}

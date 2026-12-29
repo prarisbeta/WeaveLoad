@@ -13,9 +13,9 @@
 </div>
 <ul class="lc-legend">
   <li><span class="lc-key lc-key-line" aria-hidden="true"></span>{{.Unit}} {{.Per}}</li>
-  <li><span class="lc-key lc-key-peak" aria-hidden="true"></span>Puncak <strong>{{.Chart.Max}}</strong>{{if .Chart.PeakLabel}} pukul {{.Chart.PeakLabel}}{{end}}</li>
-  <li><span class="lc-key lc-key-now" aria-hidden="true"></span>Sekarang <strong>{{.Chart.Last}}</strong></li>
-  <li>Rata-rata <strong>{{.Chart.Avg}}</strong></li>
-  <li>Total <strong>{{.Chart.Total}}</strong></li>
+  <li><span class="lc-key lc-key-peak" aria-hidden="true"></span>Puncak <strong>{{num .Chart.Max}}</strong>{{if .Chart.PeakLabel}} pukul {{.Chart.PeakLabel}}{{end}}</li>
+  <li><span class="lc-key lc-key-now" aria-hidden="true"></span>Sekarang <strong>{{num .Chart.Last}}</strong></li>
+  <li>Rata-rata <strong>{{num .Chart.Avg}}</strong></li>
+  <li>Total <strong>{{num .Chart.Total}}</strong></li>
 </ul>
 {{end}}

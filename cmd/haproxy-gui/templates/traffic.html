@@ -37,7 +37,7 @@
     {{if not .Summary.TopSources}}<p class="muted">Belum ada data</p>{{else}}
     <table>
       <tr><th>IP</th><th class="u-7851db">Permintaan</th></tr>
-      {{range .Summary.TopSources}}<tr><td><a href="/security/ip/{{.Name}}">{{.Name}}</a></td><td class="u-7851db">{{.Count}}</td></tr>{{end}}
+      {{range .Summary.TopSources}}<tr><td><a href="/security/ip/{{.Name}}">{{.Name}}</a></td><td class="u-7851db">{{num .Count}}</td></tr>{{end}}
     </table>{{end}}
   </div>
   {{end}}
@@ -46,7 +46,7 @@
     {{if not .Summary.TopPaths}}<p class="muted">Belum ada data</p>{{else}}
     <table>
       <tr><th>Path</th><th class="u-7851db">Permintaan</th></tr>
-      {{range .Summary.TopPaths}}<tr><td class="log-line">{{.Name}}</td><td class="u-7851db">{{.Count}}</td></tr>{{end}}
+      {{range .Summary.TopPaths}}<tr><td class="log-line">{{.Name}}</td><td class="u-7851db">{{num .Count}}</td></tr>{{end}}
     </table>{{end}}
   </div>
   <div class="panel">
@@ -54,7 +54,7 @@
     {{if not .Summary.TopHosts}}<p class="muted">Belum ada data</p>{{else}}
     <table>
       <tr><th>Host</th><th class="u-7851db">Permintaan</th></tr>
-      {{range .Summary.TopHosts}}<tr><td>{{.Name}}</td><td class="u-7851db">{{.Count}}</td></tr>{{end}}
+      {{range .Summary.TopHosts}}<tr><td>{{.Name}}</td><td class="u-7851db">{{num .Count}}</td></tr>{{end}}
     </table>{{end}}
   </div>
   <div class="panel">
@@ -62,7 +62,7 @@
     {{if not .Summary.SlowerBackends}}<p class="muted">Belum ada data</p>{{else}}
     <table>
       <tr><th>Backend</th><th class="u-7851db">Rata-rata latensi</th><th class="u-7851db">Permintaan</th></tr>
-      {{range .Summary.SlowerBackends}}<tr><td><a href="/pools/{{.Name}}">{{.Name}}</a></td><td class="u-7851db">{{printf "%.1f" .AvgMs}} ms</td><td class="u-7851db">{{.Requests}}</td></tr>{{end}}
+      {{range .Summary.SlowerBackends}}<tr><td><a href="/pools/{{.Name}}">{{.Name}}</a></td><td class="u-7851db">{{printf "%.1f" .AvgMs}} ms</td><td class="u-7851db">{{num .Requests}}</td></tr>{{end}}
     </table>{{end}}
   </div>
 </div>

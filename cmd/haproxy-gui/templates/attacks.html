@@ -7,7 +7,7 @@
 
 <nav class="sec-tabs" aria-label="Tampilan serangan">
   <a class="sec-tab{{if ne .Tab "manual"}} current{{end}}" href="/security"{{if ne .Tab "manual"}} aria-current="page"{{end}}>Daftar</a>
-  <a class="sec-tab{{if eq .Tab "manual"}} current{{end}}" href="/security?tab=manual"{{if eq .Tab "manual"}} aria-current="page"{{end}}>Cek manual ({{len .Attention.Pending}})</a>
+  <a class="sec-tab{{if eq .Tab "manual"}} current{{end}}" href="/security?tab=manual"{{if eq .Tab "manual"}} aria-current="page"{{end}}>Cek manual ({{num (len .Attention.Pending)}})</a>
 </nav>
 
 {{if eq .Tab "manual"}}
@@ -62,12 +62,12 @@
   </div>
 </div>
 
-<p class="summary-lead"><strong>{{.Requests}}</strong> permintaan dalam <strong>{{.Incidents}}</strong> kejadian cocok dengan filter ini.</p>
-{{if .Undetailed}}<p class="hint">{{.Undetailed}} permintaan lain terhitung tetapi tidak dirinci (batas rincian per jam).</p>{{end}}
+<p class="summary-lead"><strong>{{num .Requests}}</strong> permintaan dalam <strong>{{num .Incidents}}</strong> kejadian cocok dengan filter ini.</p>
+{{if .Undetailed}}<p class="hint">{{num .Undetailed}} permintaan lain terhitung tetapi tidak dirinci (batas rincian per jam).</p>{{end}}
 
 <div class="panel">
   <div class="attack-plot">
-    <div class="attack-y" aria-hidden="true"><span>{{.Top}}</span><span>{{.Mid}}</span><span>0</span></div>
+    <div class="attack-y" aria-hidden="true"><span>{{num .Top}}</span><span>{{num .Mid}}</span><span>0</span></div>
     <svg class="attack-chart" viewBox="0 0 {{.Width}} 100" preserveAspectRatio="none" role="img" aria-label="Grafik permintaan diperiksa, ditolak, dan dicatat menurut waktu">
       <path class="grid" d="M0 0H{{.Width}}M0 50H{{.Width}}M0 100H{{.Width}}"/>
       {{range .Bars}}<g><title>{{.Title}}</title><rect class="bar-hit" x="{{.X}}" y="0" width="10" height="100"/><rect class="bar-seen" x="{{.X}}" y="{{.SeenY}}" width="8" height="{{.SeenH}}"/><rect class="bar-denied" x="{{.X}}" y="{{.DeniedY}}" width="8" height="{{.DeniedH}}"/><rect class="bar-logged" x="{{.X}}" y="{{.LoggedY}}" width="8" height="{{.LoggedH}}"/></g>{{end}}
@@ -96,14 +96,14 @@
         <td><span class="log-line">{{.Site}}{{.Path}}</span></td>
         <td>{{.Layer}}</td>
         <td><span class="badge {{if eq .Outcome "denied"}}badge-down{{else}}badge-warn{{end}}">{{if eq .Outcome "denied"}}Ditolak{{else}}Dicatat{{end}}</span></td>
-        <td>{{.N}}</td>
+        <td>{{num .N}}</td>
         <td>{{.Last.Format "02 Jan 15:04"}}</td>
       </tr>
       {{end}}
       </tbody>
     </table>
   </div>
-  {{if gt .Incidents (len .Rows)}}<p class="hint">Menampilkan {{len .Rows}} dari {{.Incidents}} kejadian. CSV memuat semuanya.</p>{{end}}
+  {{if gt .Incidents (len .Rows)}}<p class="hint">Menampilkan {{num (len .Rows)}} dari {{num .Incidents}} kejadian. CSV memuat semuanya.</p>{{end}}
   {{end}}
 </div>
 {{end}}

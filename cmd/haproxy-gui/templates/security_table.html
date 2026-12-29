@@ -3,7 +3,7 @@
   {{if not .Events}}
   <div class="empty-state"><h3>Tidak ada kejadian</h3><p>Tidak ada kejadian keamanan yang cocok dengan filter ini.</p></div>
   {{else}}
-  <p class="hint" style="margin-bottom:10px">{{.Total}} kejadian ditemukan, terbaru di atas.</p>
+  <p class="hint" style="margin-bottom:10px">{{num .Total}} kejadian ditemukan, terbaru di atas.</p>
   <div class="table-scroll">
   <table>
     <tr><th>Terakhir</th><th>Rule</th><th>Tingkat</th><th>Subjek</th><th>Pool</th><th>Negara / ISP</th><th>Jumlah</th><th>Status</th></tr>
@@ -17,7 +17,7 @@
       </td>
       <td class="muted" id="event-pool-{{.ID}}">{{if .Pool}}{{.Pool}}{{else}}-{{end}}</td>
       <td class="muted">{{with index $.Geo .Subject}}{{if .Country}}<span title="{{.CountryName}}">{{.Country}}</span>{{end}}{{with .Network}} {{.}}{{end}}{{if .ASN}} (AS{{.ASN}}){{end}}{{else}}-{{end}}</td>
-      <td>{{.Count}}</td>
+      <td>{{num .Count}}</td>
       <td>
         <a href="/security/events/{{.ID}}" style="text-decoration:none">
           {{if eq .Status "acknowledged"}}<span class="badge badge-up">✓ Ditinjau</span>

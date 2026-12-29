@@ -51,7 +51,7 @@
 {{end}}
 
 <div class="panel">
-  <h3 style="margin-top:0">Riwayat Kejadian ({{.Total}})</h3>
+  <h3 style="margin-top:0">Riwayat Kejadian ({{num .Total}})</h3>
   {{if not .Events}}
   <p class="muted">Belum ada kejadian tercatat untuk IP ini.</p>
   {{else}}
@@ -63,7 +63,7 @@
       <td class="muted" style="white-space:nowrap">{{.LastSeen.Format "2006-01-02 15:04:05"}}</td>
       <td title="{{.Rule}}">{{ruleLabel .Rule}}</td>
       <td><span class="badge{{if or (eq .Severity "high") (eq .Severity "critical")}} badge-down{{end}}" title="{{.Severity}}">{{sevLabel .Severity}}</span></td>
-      <td>{{.Count}}</td>
+      <td>{{num .Count}}</td>
       <td>
         <a href="/security/events/{{.ID}}" style="text-decoration:none">
           {{if eq .Status "acknowledged"}}<span class="badge badge-up">✓ Ditinjau</span>

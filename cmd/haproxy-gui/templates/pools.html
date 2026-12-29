@@ -13,7 +13,7 @@
 <div class="stat-row" id="pool-tiles">
   <div class="stat-tile">
     <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h12v8H2zM5 14h6"/></svg></span>
-    <div class="stat-value">{{.Summary.Total}}</div><div class="stat-label">Total pool</div>
+    <div class="stat-value">{{num .Summary.Total}}</div><div class="stat-label">Total pool</div>
   </div>
   <div class="stat-tile">
     <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m3 8.5 3 3 7-7"/></svg></span>
@@ -63,7 +63,7 @@
       </td>
       <td>{{.Up}}/{{len .Members}}{{if .Down}} <span class="badge badge-down">{{.Down}} {{t $.Language "unhealthy"}}</span>{{end}}</td>
       <td class="muted">{{.Balance}}</td>
-      <td>{{.Sessions}}</td>
+      <td>{{num .Sessions}}</td>
       <td>{{if .RateLimit}}<span class="badge badge-up">{{.RateLimit.RPS}}/10 dtk</span>{{else}}<span class="muted">-</span>{{end}}</td>
       {{if $.CanAdmin}}
       <td class="u-1c7cd4">
@@ -278,7 +278,7 @@
     <td>{{if .HasLive}}<span class="badge {{if .Live.Up}}badge-up{{else if .Live.Down}}badge-down{{else}}badge-maint{{end}}">{{if .Live.Up}}Aktif{{else if .Live.Down}}Tidak merespons{{else}}{{.Live.Status}}{{end}}</span>{{else}}<span class="badge badge-nocheck">Belum dimuat</span>{{end}}</td>
     <td class="muted">{{if .HasLive}}{{.Live.CheckStatus}} {{.Live.LastCheck}}{{end}}</td>
     <td>{{if .HasLive}}{{.Live.Weight}}{{else}}{{.Weight}}{{end}}</td>
-    <td>{{if .HasLive}}{{.Live.Sessions}}{{end}}</td>
+    <td>{{if .HasLive}}{{num .Live.Sessions}}{{end}}</td>
     {{if $.CanOperate}}
     <td>
       <div class="row-actions">
