@@ -22,7 +22,7 @@ func TestSetCrawlerBlock(t *testing.T) {
 	ua := "{ req.fhdr(user-agent) -i -m sub -f "
 	for _, want := range []string{
 		"acl gui_bot_cf src " + CloudflareCIDRs,
-		"deny_status 403 if !gui_bot_cf " + ua + CrawlerDenyFile + " } !{ src -f " + allowlistFile + " } !{ path_beg /.well-known/acme-challenge/ }",
+		"deny_status 403 if !gui_bot_cf " + ua + CrawlerDenyFile + " } !{ src -f " + allowlistFile + " } !{ var(txn.gui_acme) -m bool }",
 		"deny_status 403 if gui_bot_cf " + ua + CrawlerDenyFile + " } !{ req.hdr_ip(CF-Connecting-IP) -f " + allowlistFile + " }",
 		"str(botlog) if !gui_bot_cf " + ua + CrawlerLogFile + " }",
 	} {

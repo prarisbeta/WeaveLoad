@@ -138,7 +138,7 @@ func TestLayerMarksGeo(t *testing.T) {
 func TestGeoBlockLetsACMEThrough(t *testing.T) {
 	for _, mode := range []string{"deny", "log"} {
 		out := mustGeo(t, layerCfg, mode)
-		if n := strings.Count(out, "!{ path_beg /.well-known/acme-challenge/ }"); n != 4 {
+		if n := strings.Count(out, "!{ var(txn.gui_acme) -m bool }"); n != 4 {
 			t.Errorf("%s: certificate renewal exempt on %d of 4 lines", mode, n)
 		}
 	}

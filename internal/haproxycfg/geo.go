@@ -26,16 +26,13 @@ func geoLines(mode string) []string {
 		action = geoWatch
 	}
 	match := func(sample string) string {
-		// Certificate authorities validate from anywhere, so ACME stays open.
-		return "{ " + sample + " -f " + GeoFile + " } !{ " + sample + " -f " + allowlistFile + " } !{ path_beg /.well-known/acme-challenge/ }"
+		return "{ " + sample + " -f " + GeoFile + " } !{ " + sample + " -f " + allowlistFile + " } " + notACME
 	}
-	return []string{
-		GeoBegin,
-		"acl gui_geo_cf src " + CloudflareCIDRs,
-		"http-request " + action + " if !gui_geo_cf " + match("src"),
-		"http-request " + action + " if gui_geo_cf " + match("req.hdr_ip(CF-Connecting-IP)"),
-		GeoEnd,
-	}
+	out := append([]string{GeoBegin, "acl gui_geo_cf src " + CloudflareCIDRs}, acmeLines...)
+	return append(out,
+		"http-request "+action+" if !gui_geo_cf "+match("src"),
+		"http-request "+action+" if gui_geo_cf "+match("req.hdr_ip(CF-Connecting-IP)"),
+		GeoEnd)
 }
 
 // SetGeoBlock puts the rule into every named frontend that speaks HTTP, after

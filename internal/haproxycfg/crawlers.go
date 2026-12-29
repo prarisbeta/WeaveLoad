@@ -17,11 +17,11 @@ const (
 // crawlerLines is the fenced block. fhdr takes the whole User-Agent; hdr would
 // split it at its commas.
 func crawlerLines(deny, watch bool) []string {
-	out := []string{CrawlerBegin, "acl gui_bot_cf src " + CloudflareCIDRs}
+	out := append([]string{CrawlerBegin, "acl gui_bot_cf src " + CloudflareCIDRs}, acmeLines...)
 	rule := func(action, file string) {
 		for _, v := range []struct{ when, sample string }{{"!gui_bot_cf", "src"}, {"gui_bot_cf", "req.hdr_ip(CF-Connecting-IP)"}} {
 			out = append(out, "http-request "+action+" if "+v.when+" { req.fhdr(user-agent) -i -m sub -f "+file+" } !{ "+
-				v.sample+" -f "+allowlistFile+" } !{ path_beg /.well-known/acme-challenge/ }")
+				v.sample+" -f "+allowlistFile+" } "+notACME)
 		}
 	}
 	if deny {
