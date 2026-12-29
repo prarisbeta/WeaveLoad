@@ -1,0 +1,110 @@
+package web
+
+import (
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+
+	"haproxy-gui/internal/auth"
+	"haproxy-gui/internal/geoip"
+	"haproxy-gui/internal/haproxylog"
+	"haproxy-gui/internal/store"
+	"haproxy-gui/internal/timemachine"
+)
+
+// liveRows is the most rows one answer carries.
+const liveRows = 50
+
+// TrafficLive serves GET /api/traffic/live, which /traffic polls: the requests
+// logged since the offset the caller already has.
+type TrafficLive struct {
+	LogPath string
+	Geo     interface{ Lookup(string) geoip.Info } // nil leaves countries empty
+}
+
+type liveRow struct {
+	Waktu  string `json:"waktu"`
+	IP     string `json:"ip"`
+	Negara string `json:"negara"`
+	Domain string `json:"domain"`
+	Path   string `json:"path"`
+	Method string `json:"method"`
+	Status int    `json:"status"`
+	Tanda  string `json:"tanda"` // "ditolak", "dicatat" or ""
+}
+
+func (h *TrafficLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	q := r.URL.Query()
+	after, err := strconv.ParseInt(q.Get("after"), 10, 64)
+	if err != nil || after < 0 {
+		after = -1
+	}
+	lines, next, skipped, err := haproxylog.Follow(h.LogPath, after)
+	if err != nil {
+		http.Error(w, "log tidak bisa dibaca", http.StatusServiceUnavailable)
+		return
+	}
+	if site := haproxylog.NormalizeHost(q.Get("site")); site != "" {
+		lines = slices.DeleteFunc(lines, func(l haproxylog.Line) bool { return haproxylog.NormalizeHost(l.Host) != site })
+	}
+	out := struct {
+		Posisi   int64          `json:"posisi"`
+		Baru     int            `json:"baru"`
+		Terlewat bool           `json:"terlewat"`
+		Negara   map[string]int `json:"negara"`
+		Baris    *[]liveRow     `json:"baris,omitempty"` // nil without view_security
+	}{Posisi: next, Terlewat: skipped, Negara: map[string]int{}}
+	if after >= 0 {
+		out.Baru = len(lines)
+		for _, l := range lines {
+			if c := h.country(clientAddr(l)); c != "" {
+				out.Negara[c]++
+			}
+		}
+	}
+	u, _ := auth.UserFromContext(r.Context())
+	if u.Role.Can(store.CapViewSecurity) {
+		rows := []liveRow{}
+		for i := len(lines) - 1; i >= 0 && len(rows) < liveRows; i-- {
+			l, ip := lines[i], clientAddr(lines[i])
+			rows = append(rows, liveRow{
+				Waktu: l.Time.Format("15:04:05"), IP: ip, Negara: h.country(ip),
+				Domain: haproxylog.NormalizeHost(l.Host), Path: l.Path, Method: l.Method,
+				Status: l.StatusCode, Tanda: liveMark(l),
+			})
+		}
+		out.Baris = &rows
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out) // the client went away; nothing to do
+}
+
+func (h *TrafficLive) country(ip string) string {
+	if h.Geo == nil {
+		return ""
+	}
+	return h.Geo.Lookup(ip).Country
+}
+
+// clientAddr is the visitor behind Cloudflare, else the connection's address.
+func clientAddr(l haproxylog.Line) string {
+	if req, ok := timemachine.FromLine(l); ok {
+		return req.IP.String()
+	}
+	return l.ClientIP
+}
+
+// liveMark says what the protection layers did with a request. A 403 or 429
+// that reached no server was refused by a rule without a layer mark.
+func liveMark(l haproxylog.Line) string {
+	switch {
+	case strings.HasSuffix(l.Layer, "log"):
+		return "dicatat"
+	case l.Layer != "" || l.Server == "<NOSRV>" && (l.StatusCode == 403 || l.StatusCode == 429):
+		return "ditolak"
+	}
+	return ""
+}

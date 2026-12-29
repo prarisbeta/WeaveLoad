@@ -350,6 +350,11 @@ func buildRoutes(d routeDeps) http.Handler {
 
 	trafficMap := &web.TrafficMap{Rollup: d.store, Config: d.cfgfile, GeoOn: d.geo != nil, World: worldShapes()}
 	mux.Handle("GET /traffic", chain(&web.TrafficHandler{LogPath: d.cfg.LogPath, Templates: d.templates, Cache: logCache, Map: trafficMap}, requireAuth))
+	live := &web.TrafficLive{LogPath: d.cfg.LogPath}
+	if d.geo != nil { // same nil-interface caveat as intel
+		live.Geo = d.geo
+	}
+	mux.Handle("GET /api/traffic/live", chain(live, requireAuth))
 	// Alerts live on the Perhatian tab of the Pusat Keamanan; the old page
 	// name keeps working for bookmarks and notification links.
 	secopsPage := &web.SecopsHandler{Store: d.store, Templates: d.templates, LogPath: d.cfg.LogPath, Config: pools.Config, Policy: d.policy}
