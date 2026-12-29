@@ -135,6 +135,17 @@ func TestSimulateEmptyShowsNoData(t *testing.T) {
 	}
 }
 
+func TestSimulateDetect(t *testing.T) {
+	h := newTimeMachine(t)
+	if w := tmStart(t, h, url.Values{"kind": {"detect"}}); w.Code != http.StatusBadRequest {
+		t.Fatalf("no date: %d", w.Code)
+	}
+	w := tmStart(t, h, url.Values{"kind": {"detect"}, "since": {"2026-12-01"}, "t_HTTPAbuseBurstCount": {"3"}})
+	if body := tmShow(t, h, store.RoleViewer, w.Header().Get("Location")); !strings.Contains(body, "temuan") || !strings.Contains(body, "192.0.2.1") {
+		t.Fatal("no detection shown")
+	}
+}
+
 func TestTerapkanHidden(t *testing.T) {
 	h := newTimeMachine(t)
 	loc := tmStart(t, h, rateForm("web", "2")).Header().Get("Location")

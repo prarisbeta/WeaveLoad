@@ -6,17 +6,20 @@ import (
 	"fmt"
 	"log"
 	"net/netip"
+	"sort"
 	"strconv"
 	"sync"
 	"time"
 
 	"haproxy-gui/internal/haproxylog"
+	"haproxy-gui/internal/security"
 )
 
 // Kinds of simulation and states of a job.
 const (
-	KindRate  = "rate"
-	KindBlock = "block"
+	KindRate   = "rate"
+	KindBlock  = "block"
+	KindDetect = "detect"
 
 	StateRunning   = "running"
 	StateDone      = "done"
@@ -28,6 +31,7 @@ const (
 	keptJobs           = 5
 	defaultMaxRequests = 2_000_000
 	defaultTimeout     = 10 * time.Minute
+	maxDetectLines     = 200_000 // same bound as the policy replay
 )
 
 // Spec is what to simulate.
@@ -37,7 +41,8 @@ type Spec struct {
 	RPS           int
 	ExcludeStatic bool
 	Block         []netip.Prefix
-	Since, Until  time.Time // zero is open
+	Thresholds    security.Thresholds // for KindDetect
+	Since, Until  time.Time           // zero is open
 
 	// The limit in force on the pool, for the accuracy check; 0 when none.
 	ActiveRPS           int
@@ -167,6 +172,12 @@ func (r *Runner) simulate(ctx context.Context, j *Job) (*Report, error) {
 	if limit == 0 {
 		limit = defaultMaxRequests
 	}
+	if s.Kind == KindDetect {
+		if s.Since.IsZero() || s.Until.IsZero() || s.Until.Sub(s.Since) > 25*time.Hour { // 25: a clock change
+			return nil, errors.New("simulasi detektor dibatasi satu hari")
+		}
+		limit = min(limit, maxDetectLines)
+	}
 	files, err := haproxylog.Archive(r.LogPath)
 	if err != nil {
 		return nil, fmt.Errorf("log tidak bisa dibaca: %w", err)
@@ -174,6 +185,7 @@ func (r *Runner) simulate(ctx context.Context, j *Job) (*Report, error) {
 	r.setFiles(j, files, 0)
 
 	var reqs []Request
+	var lines []haproxylog.Line
 	unassessed := 0
 	logged := map[netip.Addr]int{}
 	seen := append([]haproxylog.ArchiveFile(nil), files...)
@@ -185,6 +197,13 @@ func (r *Runner) simulate(ctx context.Context, j *Job) (*Report, error) {
 		}
 		skipped, err := haproxylog.ScanArchive(ctx, files[i:i+1], s.Since, s.Until, func(l haproxylog.Line) error {
 			if l.ClientIP == "" || (s.Kind == KindRate && l.Backend != s.Pool) {
+				return nil
+			}
+			if s.Kind == KindDetect {
+				if len(lines) >= limit {
+					return fmt.Errorf("lebih dari %d baris. Pilih rentang lebih pendek", limit)
+				}
+				lines = append(lines, l)
 				return nil
 			}
 			if s.Kind == KindRate && hosts[haproxylog.NormalizeHost(l.Host)] {
@@ -211,6 +230,10 @@ func (r *Runner) simulate(ctx context.Context, j *Job) (*Report, error) {
 			seen[i] = skipped[0]
 		}
 		r.setFiles(j, seen, (i+1)*90/len(files))
+	}
+	if s.Kind == KindDetect {
+		rep := &Report{Assessed: len(lines), Detections: detections(security.Replay(lines, s.Thresholds))}
+		return rep, ctx.Err()
 	}
 	SortByTime(reqs)
 
@@ -241,6 +264,27 @@ func (r *Runner) simulate(ctx context.Context, j *Job) (*Report, error) {
 		rep.Accuracy = CompareAccuracy(tail, RateLimit(tail, s.ActiveRPS, s.ActiveExcludeStatic, allow), logged)
 	}
 	return &rep, ctx.Err()
+}
+
+// detections folds the per-minute findings into one row per rule and subject.
+func detections(found []security.Detection) []DetectionRow {
+	type key struct{ rule, subject string }
+	most := map[key]int{}
+	for _, d := range found {
+		k := key{string(d.Rule), d.Subject}
+		most[k] = max(most[k], d.Count)
+	}
+	out := make([]DetectionRow, 0, len(most))
+	for k, n := range most {
+		out = append(out, DetectionRow{Rule: k.rule, Subject: k.subject, Count: n})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Rule+out[i].Subject < out[j].Rule+out[j].Subject
+	})
+	return out[:min(len(out), topRows)]
 }
 
 func (r *Runner) setFiles(j *Job, files []haproxylog.ArchiveFile, progress int) {

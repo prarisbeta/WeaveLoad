@@ -31,6 +31,12 @@ type Point struct{ RPS, Refused, IPs int }
 // Matched, Missed and Extra count addresses.
 type Accuracy struct{ Logged, Simulated, Matched, Missed, Extra int }
 
+// DetectionRow is one subject a detector rule would have flagged.
+type DetectionRow struct {
+	Rule, Subject string
+	Count         int
+}
+
 // Report is what one simulation found.
 type Report struct {
 	Assessed, Unassessed int
@@ -40,6 +46,7 @@ type Report struct {
 	Top                  []IPRow
 	Compare              []Point
 	Accuracy             *Accuracy
+	Detections           []DetectionRow
 }
 
 // Facts is what is known about an address outside the log.

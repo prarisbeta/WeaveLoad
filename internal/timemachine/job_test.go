@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"haproxy-gui/internal/security"
 )
 
 func logLine(sec int, ip, pool, server string, status int, host string) string {
@@ -130,5 +132,32 @@ func TestJobKeepsFive(t *testing.T) {
 	list := r.List()
 	if len(list) != 5 || list[0].ID != last {
 		t.Fatalf("%d %v", len(list), list)
+	}
+}
+
+func TestJobDetect(t *testing.T) {
+	var lines []string
+	for i := 0; i < 5; i++ {
+		lines = append(lines, strings.Replace(logLine(i, "192.0.2.1", "web", "s1", 401, "a.id"), "GET / ", "POST /login ", 1))
+	}
+	r := newRunner(t, lines...)
+	s := Spec{Kind: KindDetect, Thresholds: security.DefaultThresholds(),
+		Since: time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local), Until: time.Date(2026, 12, 2, 0, 0, 0, 0, time.Local)}
+	if j := run(t, r, s); j.State != StateDone || len(j.Report.Detections) != 0 {
+		t.Fatalf("default: %+v %+v", j, j.Report)
+	}
+	s.Thresholds.BruteForceThreshold = 3
+	j := run(t, r, s)
+	if d := j.Report.Detections; len(d) != 1 || d[0].Subject != "192.0.2.1" || j.Report.Assessed != 5 {
+		t.Fatalf("lowered: %+v", j.Report)
+	}
+}
+
+func TestJobDetectOneDay(t *testing.T) {
+	r := newRunner(t, tenRequests()...)
+	s := Spec{Kind: KindDetect, Thresholds: security.DefaultThresholds(),
+		Since: time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local), Until: time.Date(2026, 12, 3, 0, 0, 0, 0, time.Local)}
+	if j := run(t, r, s); j.State != StateFailed || !strings.Contains(j.Err, "satu hari") {
+		t.Fatalf("%+v", j)
 	}
 }

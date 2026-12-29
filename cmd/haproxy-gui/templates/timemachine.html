@@ -15,6 +15,7 @@
       <select name="kind">
         <option value="rate" {{if eq .Form.Kind "rate"}}selected{{end}}>Batas laju</option>
         <option value="block" {{if eq .Form.Kind "block"}}selected{{end}}>Blokir IP</option>
+        <option value="detect" {{if eq .Form.Kind "detect"}}selected{{end}}>Ambang detektor (satu hari)</option>
       </select>
     </label>
     <label>Kelompok server <span class="muted">(batas laju)</span>
@@ -25,6 +26,10 @@
     <label>Daftar IP atau CIDR <span class="muted">(blokir IP)</span><textarea name="ips" rows="3">{{.Form.IPs}}</textarea></label>
     <label>Dari tanggal<input type="date" name="since" value="{{.Form.Since}}"></label>
     <label>Sampai tanggal<input type="date" name="until" value="{{.Form.Until}}"></label>
+    <fieldset>
+      <legend>Ambang detektor <span class="muted">(hanya untuk jenis ambang detektor)</span></legend>
+      {{range .Form.Thresholds}}<label>{{.Label}}<input type="text" name="t_{{.Name}}" value="{{.Value}}" size="6" inputmode="numeric"></label>{{end}}
+    </fieldset>
     <button type="submit" class="primary">Jalankan simulasi</button>
   </form>
 </div>
@@ -41,7 +46,13 @@
   {{else}}
   {{$spec := .Spec}}
   {{with .Report}}
-  {{if not .Assessed}}
+  {{if eq $spec.Kind "detect"}}
+  <p><strong>{{len .Detections}} temuan</strong> dari {{.Assessed}} baris log. Tidak ada yang dicatat atau dijalankan.</p>
+  {{if .Detections}}<table>
+    <thead><tr><th>Aturan</th><th>Subjek</th><th>Jumlah terbanyak</th></tr></thead>
+    <tbody>{{range .Detections}}<tr><td>{{ruleLabel .Rule}}</td><td><code>{{.Subject}}</code></td><td>{{.Count}}</td></tr>{{end}}</tbody>
+  </table>{{end}}
+  {{else if not .Assessed}}
   <p><strong>Tidak ada data.</strong> Tidak ada baris log yang bisa dinilai untuk pilihan ini, jadi aturan ini belum teruji.</p>
   {{else}}
   <p><strong>Akan ditolak: {{.Refused}}</strong> dari {{.Assessed}} permintaan ({{$.Percent}}), {{.RefusedIPs}} IP. Mungkin pelanggan asli: {{.Customers}}.</p>

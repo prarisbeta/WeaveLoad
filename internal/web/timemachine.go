@@ -15,6 +15,7 @@ import (
 	"haproxy-gui/internal/geoip"
 	"haproxy-gui/internal/haproxycfg"
 	"haproxy-gui/internal/haproxylog"
+	"haproxy-gui/internal/security"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/timemachine"
 )
@@ -35,7 +36,25 @@ type TimeMachine struct {
 	Templates *template.Template
 }
 
+// tmThresholds are the detector counts the form offers.
+var tmThresholds = []struct {
+	Name, Label string
+	of          func(*security.Thresholds) *int
+}{
+	{"BruteForceThreshold", "Login gagal per 5 menit", func(t *security.Thresholds) *int { return &t.BruteForceThreshold }},
+	{"RateAnomalyFloor", "Lonjakan permintaan per menit", func(t *security.Thresholds) *int { return &t.RateAnomalyFloor }},
+	{"PathScanUniqueThresh", "Path berbeda saat pemindaian", func(t *security.Thresholds) *int { return &t.PathScanUniqueThresh }},
+	{"HTTPAbusePostPerWindow", "POST per menit", func(t *security.Thresholds) *int { return &t.HTTPAbusePostPerWindow }},
+	{"HTTPAbuse4xxPerWindow", "Jawaban 4xx per menit", func(t *security.Thresholds) *int { return &t.HTTPAbuse4xxPerWindow }},
+	{"HTTPAbuse5xxPerWindow", "Jawaban 5xx per menit", func(t *security.Thresholds) *int { return &t.HTTPAbuse5xxPerWindow }},
+	{"HTTPAbuseBurstCount", "Ledakan permintaan per 10 detik", func(t *security.Thresholds) *int { return &t.HTTPAbuseBurstCount }},
+	{"RateLimitedThreshold", "Jawaban 429 per 5 menit", func(t *security.Thresholds) *int { return &t.RateLimitedThreshold }},
+}
+
+type tmThreshold struct{ Name, Label, Value string }
+
 type tmForm struct {
+	Thresholds                         []tmThreshold
 	Kind, Pool, RPS, IPs, Since, Until string
 	ExcludeStatic                      bool
 }
@@ -103,7 +122,19 @@ func bars(hours []timemachine.Hour) []tmBar {
 	return out
 }
 
+// thresholdFields fills the inputs from t.
+func thresholdFields(t security.Thresholds) []tmThreshold {
+	out := make([]tmThreshold, len(tmThresholds))
+	for i, f := range tmThresholds {
+		out[i] = tmThreshold{f.Name, f.Label, strconv.Itoa(*f.of(&t))}
+	}
+	return out
+}
+
 func (h *TimeMachine) render(w http.ResponseWriter, r *http.Request, status int, form tmForm, problem string) {
+	if form.Thresholds == nil {
+		form.Thresholds = thresholdFields(security.DefaultThresholds())
+	}
 	v := &timeMachineView{Chrome: NewChrome(r, "attacks"), Error: problem, Form: form, Pools: h.pools(), Jobs: h.Runner.List()}
 	files, err := haproxylog.Archive(h.Runner.LogPath)
 	if err != nil && v.Error == "" {
@@ -163,6 +194,9 @@ func (h *TimeMachine) Page(w http.ResponseWriter, r *http.Request) {
 
 func formOf(s timemachine.Spec) tmForm {
 	f := tmForm{Kind: s.Kind, Pool: s.Pool, RPS: strconv.Itoa(s.RPS), ExcludeStatic: s.ExcludeStatic}
+	if s.Kind == timemachine.KindDetect {
+		f.Thresholds = thresholdFields(s.Thresholds)
+	}
 	ips := make([]string, len(s.Block))
 	for i, p := range s.Block {
 		ips[i] = p.String()
@@ -270,6 +304,28 @@ func (h *TimeMachine) spec(f tmForm) (timemachine.Spec, error) {
 		if len(s.Block) == 0 || len(s.Block) > maxSimulatedList {
 			return s, fmt.Errorf("isi 1 sampai %d IP atau CIDR", maxSimulatedList)
 		}
+	case timemachine.KindDetect:
+		if s.Since.IsZero() {
+			return s, errors.New("pilih tanggal untuk simulasi detektor")
+		}
+		if s.Until.IsZero() {
+			s.Until = s.Since.AddDate(0, 0, 1)
+		}
+		if s.Until.After(s.Since.AddDate(0, 0, 1)) {
+			return s, errors.New("simulasi detektor dibatasi satu hari")
+		}
+		s.Thresholds = security.DefaultThresholds()
+		for _, field := range f.Thresholds {
+			n, err := strconv.Atoi(strings.TrimSpace(field.Value))
+			if err != nil || n < 1 || n > maxSimulatedRPS {
+				return s, fmt.Errorf("%s harus angka 1 sampai %d", field.Label, maxSimulatedRPS)
+			}
+			for _, known := range tmThresholds {
+				if known.Name == field.Name {
+					*known.of(&s.Thresholds) = n
+				}
+			}
+		}
 	default:
 		return s, errors.New("jenis simulasi tidak dikenal")
 	}
@@ -296,6 +352,12 @@ func (h *TimeMachine) Start(w http.ResponseWriter, r *http.Request) {
 	form := tmForm{Kind: r.PostFormValue("kind"), Pool: r.PostFormValue("pool"), RPS: r.PostFormValue("rps"),
 		IPs: r.PostFormValue("ips"), Since: r.PostFormValue("since"), Until: r.PostFormValue("until"),
 		ExcludeStatic: r.PostFormValue("exclude_static") == "1"}
+	form.Thresholds = thresholdFields(security.DefaultThresholds())
+	for i, f := range form.Thresholds {
+		if v := r.PostFormValue("t_" + f.Name); v != "" {
+			form.Thresholds[i].Value = v
+		}
+	}
 	s, err := h.spec(form)
 	if err != nil {
 		h.render(w, r, http.StatusBadRequest, form, err.Error())
