@@ -127,3 +127,18 @@ func TestGlobeScript(t *testing.T) {
 		}
 	}
 }
+
+func TestLiveScript(t *testing.T) {
+	src, err := staticFS.ReadFile("static/live.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"textContent", "document.hidden"} {
+		if !strings.Contains(string(src), want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+	if strings.Contains(string(src), "innerHTML") {
+		t.Error("log text must never be parsed as HTML")
+	}
+}
