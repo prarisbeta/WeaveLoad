@@ -90,7 +90,7 @@ func TestSummaryLayerFilter(t *testing.T) {
 
 func TestSummaryViewerSeesNoAddresses(t *testing.T) {
 	v := buildSummary(t, "/?top=ip", store.RoleViewer, true, true)
-	if v.CanSecurity || v.CanMark || len(v.Events) != 0 || v.LiveURL != "" || v.TopKey == "ip" {
+	if v.CanSecurity || v.CanMark || len(v.Events) != 0 || v.LiveSite != "" || v.TopKey == "ip" {
 		t.Fatalf("%+v", v)
 	}
 	for _, tab := range v.Tabs {

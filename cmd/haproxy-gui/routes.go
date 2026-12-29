@@ -169,7 +169,6 @@ func buildRoutes(d routeDeps) http.Handler {
 	dashboard := &web.DashboardHandler{Summary: summary, Stats: d.runtime, Sys: d.sys, DiskPaths: d.cfg.SysDiskPaths, Templates: d.templates, LogPath: d.cfg.LogPath}
 	mux.Handle("GET /{$}", chain(dashboard, requireAuth))
 	mux.Handle("GET /api/dashboard", chain(dashboard, requireAuth))
-	mux.Handle("GET /api/summary/live", chain(&web.SummaryLive{Summary: summary, Templates: d.templates}, requireAuth, requireViewSecurity))
 
 	pools := &web.PoolService{Config: d.cfgfile, Stats: d.runtime, Runtime: d.runtime, Maps: d.runtime, Audit: d.store, Templates: d.templates}
 	if d.certs != nil { // a nil *certs.Store in the interface would not compare equal to nil

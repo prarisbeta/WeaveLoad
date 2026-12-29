@@ -32,11 +32,12 @@
   <ul class="flow-sources">
     {{range .Sources}}<li><span class="badge">{{flag .Value}}{{.Value}}</span><strong>{{.N}}</strong></li>{{end}}
   </ul>
+  <svg class="flow-pipe flow-merge" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true">{{range .Curves}}<path d="{{.}}"/><path class="dots" d="{{.}}"/>{{end}}</svg>
   {{end}}
   <ol class="flow-layers">
     {{range .Layers}}
     <li class="flow-layer{{if eq .State "off"}} is-off{{end}}{{if .Selected}} is-selected{{end}}">
-      <svg class="flow-pipe" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="M20 0V26M35 0V26M50 0V26M65 0V26M80 0V26"/></svg>
+      <svg class="flow-pipe" viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0C50 13 20 13 20 26M50 0C50 13 35 13 35 26M50 0V26M50 0C50 13 65 13 65 26M50 0C50 13 80 13 80 26"/><path class="dots" d="M50 0C50 13 20 13 20 26M50 0C50 13 35 13 35 26M50 0V26M50 0C50 13 65 13 65 26M50 0C50 13 80 13 80 26"/></svg>
       <div class="flow-row">
         {{if eq .State "off"}}
         <div class="flow-card"><span>{{.Name}}</span><span class="muted">Belum aktif</span></div>
@@ -85,12 +86,15 @@
 </div>
 
 {{if .CanSecurity}}
-<div class="panel" id="live-events">
+<div class="panel" id="live-events" data-only="attack" data-site="{{.LiveSite}}" data-layer="{{.LiveLayer}}">
   <div class="flow-head">
     <h3>Kejadian langsung</h3>
     <button type="button" class="btn" data-live-pause aria-pressed="false">Jeda</button>
   </div>
-  <div hx-get="{{.LiveURL}}" hx-trigger="every 5s [!window.guiLivePaused]" hx-swap="innerHTML">{{template "summary_live" .Events}}</div>
+  <p id="live-state" class="hint" role="status"></p>
+  <div id="live-fallback">{{template "summary_live" .Events}}</div>
+  <ul id="live-list" class="live-list" hidden></ul>
+  <script src="/static/live.js" defer></script>
 </div>
 {{end}}
 {{end}}

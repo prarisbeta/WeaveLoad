@@ -1,7 +1,7 @@
 package web
 
 import (
-	"html/template"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"haproxy-gui/internal/haproxycfg"
-	"haproxy-gui/internal/haproxylog"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/waf"
 )
@@ -89,8 +88,10 @@ type summaryView struct {
 	TopKey      string
 	Events      []liveEvent
 	GeoOff      bool
-	TwoHours    bool // the top lists cover two hours
-	LiveURL     string
+	TwoHours    bool   // the top lists cover two hours
+	LiveSite    string // what /api/traffic/live is asked for
+	LiveLayer   string
+	Curves      []string // one line from each source to the first layer
 	Failed      bool
 }
 
@@ -290,6 +291,7 @@ func (b *SummaryBuilder) Build(r *http.Request, c Chrome) *summaryView {
 			countries = append(countries[:4:4], store.TopValue{Value: "Lainnya", N: rest})
 		}
 		v.Sources = summaryRows(countries, total)
+		v.Curves = flowCurves(len(v.Sources))
 	}
 
 	lists.Outcome, lists.Layer = "denied", layer
@@ -330,17 +332,21 @@ func (b *SummaryBuilder) Build(r *http.Request, c Chrome) *summaryView {
 	}
 
 	if v.CanSecurity {
-		q := url.Values{}
-		if s.Site != "" {
-			q.Set("site", s.Site)
-		}
-		if layer != "" {
-			q.Set("layer", layer)
-		}
-		v.LiveURL = "/api/summary/live?" + q.Encode()
+		v.LiveSite, v.LiveLayer = s.Site, layer
 		v.Events = b.live(s.Site, layer)
 	}
 	return v
+}
+
+// flowCurves draws one path per source in a box 100 wide and 36 high: each
+// starts above its own equal column and they meet at the middle.
+func flowCurves(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		x := (float64(i) + .5) * 100 / float64(n)
+		out[i] = fmt.Sprintf("M%.1f 0C%.1f 22 50 14 50 36", x, x)
+	}
+	return out
 }
 
 // live returns the newest refused and flagged requests of the last day.
@@ -357,15 +363,4 @@ func (b *SummaryBuilder) live(site, layer string) []liveEvent {
 		}
 	}
 	return out
-}
-
-// SummaryLive serves GET /api/summary/live, the fragment the page polls.
-type SummaryLive struct {
-	Summary   *SummaryBuilder
-	Templates *template.Template
-}
-
-func (h *SummaryLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	site := haproxylog.NormalizeHost(r.URL.Query().Get("site"))
-	renderTemplate(w, h.Templates, "summary_live", h.Summary.live(site, r.URL.Query().Get("layer")))
 }

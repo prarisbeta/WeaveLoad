@@ -33,6 +33,8 @@ type liveRow struct {
 	Method string `json:"method"`
 	Status int    `json:"status"`
 	Tanda  string `json:"tanda"` // "ditolak", "dicatat" or ""
+	// Jaringan is the source network, "AS13335 Cloudflare".
+	Jaringan string `json:"jaringan"`
 }
 
 func (h *TrafficLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -67,7 +69,7 @@ func (h *TrafficLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if after >= 0 {
 		out.Baru = len(lines)
 		for _, l := range lines {
-			if c := h.country(clientAddr(l)); c != "" {
+			if c := h.lookup(clientAddr(l)).Country; c != "" {
 				out.Negara[c]++
 			}
 		}
@@ -75,15 +77,20 @@ func (h *TrafficLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFromContext(r.Context())
 	if u.Role.Can(store.CapViewSecurity) {
 		rows, attacks := []liveRow{}, []liveRow{}
+		layer := q.Get("layer") // narrows the marked rows only
 		for i := len(lines) - 1; i >= 0 && (len(rows) < liveRows || len(attacks) < liveRows); i-- {
 			l, mark := lines[i], liveMark(lines[i])
+			if layer != "" && strings.TrimSuffix(l.Layer, "log") != strings.TrimSuffix(layer, "log") {
+				mark = ""
+			}
 			all, marked := len(rows) < liveRows, mark != "" && len(attacks) < liveRows
 			if !all && !marked {
 				continue
 			}
 			ip := clientAddr(l)
+			info := h.lookup(ip)
 			row := liveRow{
-				Waktu: l.Time.Format("15:04:05"), IP: ip, Negara: h.country(ip),
+				Waktu: l.Time.Format("15:04:05"), IP: ip, Negara: info.Country, Jaringan: network(info),
 				Domain: haproxylog.NormalizeHost(l.Host), Path: l.Path, Method: l.Method,
 				Status: l.StatusCode, Tanda: mark,
 			}
@@ -100,11 +107,18 @@ func (h *TrafficLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(out) // the client went away; nothing to do
 }
 
-func (h *TrafficLive) country(ip string) string {
+func (h *TrafficLive) lookup(ip string) geoip.Info {
 	if h.Geo == nil {
-		return ""
+		return geoip.Info{}
 	}
-	return h.Geo.Lookup(ip).Country
+	return h.Geo.Lookup(ip)
+}
+
+func network(i geoip.Info) string {
+	if i.ASN == 0 {
+		return i.ASOrg
+	}
+	return strings.TrimSpace("AS" + strconv.FormatUint(uint64(i.ASN), 10) + " " + i.ASOrg)
 }
 
 // clientAddr is the visitor behind Cloudflare, else the connection's address.

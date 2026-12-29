@@ -3,15 +3,18 @@
 // with textContent, never parsed as HTML.
 (function () {
   "use strict";
+  // Trafik has the counter; Ringkasan only lists the refused and flagged rows.
   var since = document.getElementById("live-since");
-  if (!since) return;
+  var root = since || document.querySelector("#live-events[data-only]");
+  if (!root) return;
+  var fallback = document.getElementById("live-fallback");
 
   var panel = document.getElementById("live-panel"); // null without view_security
   var list = document.getElementById("live-list");
   var state = document.getElementById("live-state");
   var KEEP = 50, EVERY = 5000;
   var rows = [], marked = [], count = 0, missed = false;
-  var position = null, attacks = false;
+  var position = null, attacks = !since;
   var busy = false, stopped = false, timer = 0;
 
   function el(tag, text, className) {
@@ -33,7 +36,7 @@
       flag.alt = "";
       meta.appendChild(flag);
     }
-    meta.append((r.negara || "??") + " · ", ip, " · " + r.method + " " + r.status + " · " + r.waktu);
+    meta.append((r.negara || "??") + " · ", ip, " · " + r.method + " " + r.status + " · " + r.waktu + (r.jaringan ? " · " + r.jaringan : ""));
     left.appendChild(meta);
     item.appendChild(left);
     if (r.tanda) {
@@ -46,6 +49,11 @@
   function render() {
     if (!list) return;
     var shown = attacks ? marked : rows;
+    if (fallback) { // the last day's totals stay until a live row arrives
+      if (!shown.length) return;
+      fallback.hidden = true;
+      list.hidden = false;
+    }
     list.replaceChildren.apply(list, shown.map(row));
     if (!shown.length) {
       list.appendChild(el("li", attacks ? "Belum ada serangan." : "Belum ada permintaan.", "muted"));
@@ -56,7 +64,7 @@
     position = reply.posisi;
     count += reply.baru;
     missed = missed || reply.terlewat;
-    since.textContent = count + (missed ? "+" : "");
+    if (since) since.textContent = count + (missed ? "+" : "");
     if (window.guiLivePaused) return; // app.js toggles it from the Jeda button
     if (window.guiGlobe) window.guiGlobe.ping(reply.negara);
     if (!reply.baris || !reply.baris.length) return;
@@ -69,7 +77,8 @@
     clearTimeout(timer);
     if (busy || stopped || document.hidden) return;
     busy = true;
-    var query = new URLSearchParams({ site: since.getAttribute("data-site") });
+    var query = new URLSearchParams({ site: root.getAttribute("data-site") || "" });
+    if (root.getAttribute("data-layer")) query.set("layer", root.getAttribute("data-layer"));
     if (position !== null) query.set("after", position);
     fetch("/api/traffic/live?" + query)
       .then(function (res) {
