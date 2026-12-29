@@ -80,3 +80,33 @@ func TestFollow(t *testing.T) {
 		t.Fatalf("first line is not whole: %q", lines[0].Raw)
 	}
 }
+
+// A replacement file can already be longer than the old position.
+func TestFollowRotatedAndOutgrown(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "haproxy.log")
+	appendTo(t, p, followLine("/a")+"\n")
+	next, _, _ := follow(t, p, -1, 1)
+	body := followLine("/"+strings.Repeat("x", 300)) + "\n" + followLine("/y") + "\n"
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, skipped, got := follow(t, p, next, 2)
+	if !skipped || got[0].ClientIP != "192.0.2.1" {
+		t.Fatalf("skipped %v, first %q", skipped, got[0].ClientIP)
+	}
+}
+
+func TestPathNeverShowsQuery(t *testing.T) {
+	for target, want := range map[string]string{
+		"/login?next=https://app.id/reset/SECRET": "/login",
+		"/wp-login.php?x=://a/healthz":            "/wp-login.php",
+		"https://a.id:443/p?q=1":                  "/p",
+		"https://a.id":                            "/",
+		"https://a.id?next=https://b.id/SECRET":   "/",
+		"/go/https://b.id/x":                      "/go/https://b.id/x",
+	} {
+		if got := normalizePath(target); got != want {
+			t.Errorf("normalizePath(%q) = %q, want %q", target, got, want)
+		}
+	}
+}

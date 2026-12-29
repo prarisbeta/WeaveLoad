@@ -36,6 +36,16 @@ func Follow(path string, after int64) (lines []Line, next int64, skipped bool, e
 		cut = start > 0
 	case after > size: // rotated
 		start = 0
+	case after > 0:
+		// A position handed out here follows a newline. Anything else means
+		// the file was replaced by one already longer than the old one.
+		var b [1]byte
+		if _, err := f.ReadAt(b[:], after-1); err != nil {
+			return nil, 0, false, err
+		}
+		if b[0] != '\n' {
+			start, skipped = 0, true
+		}
 	}
 	if size-start > followMax {
 		start, cut, skipped = size-followMax, true, true

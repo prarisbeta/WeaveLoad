@@ -10,7 +10,7 @@
   var list = document.getElementById("live-list");
   var state = document.getElementById("live-state");
   var KEEP = 50, EVERY = 5000;
-  var rows = [], count = 0, missed = false;
+  var rows = [], marked = [], count = 0, missed = false;
   var position = null, attacks = false;
   var busy = false, stopped = false, timer = 0;
 
@@ -39,7 +39,7 @@
 
   function render() {
     if (!list) return;
-    var shown = attacks ? rows.filter(function (r) { return r.tanda; }) : rows;
+    var shown = attacks ? marked : rows;
     list.replaceChildren.apply(list, shown.map(row));
     if (!shown.length) {
       list.appendChild(el("li", attacks ? "Belum ada serangan." : "Belum ada permintaan.", "muted"));
@@ -55,6 +55,7 @@
     if (window.guiGlobe) window.guiGlobe.ping(reply.negara);
     if (!reply.baris || !reply.baris.length) return;
     rows = reply.baris.concat(rows).slice(0, KEEP);
+    marked = reply.serangan.concat(marked).slice(0, KEEP);
     render();
   }
 

@@ -212,15 +212,14 @@ func unescapeCapture(s string) string {
 // the query string and, for absolute-form targets (HTTP/2 sends the full
 // "https://host:port/path"), the scheme and authority as well.
 func normalizePath(target string) string {
-	if i := strings.Index(target, "://"); i >= 0 {
+	// The query goes first: it may hold a URL of its own, token and all.
+	target, _, _ = strings.Cut(target, "?")
+	if i := strings.Index(target, "://"); i >= 0 && !strings.HasPrefix(target, "/") {
 		if j := strings.IndexByte(target[i+3:], '/'); j >= 0 {
 			target = target[i+3+j:]
 		} else {
 			target = "/"
 		}
-	}
-	if i := strings.IndexByte(target, '?'); i >= 0 {
-		target = target[:i]
 	}
 	return target
 }

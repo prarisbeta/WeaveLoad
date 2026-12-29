@@ -47,6 +47,11 @@ func (h *TrafficLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "log tidak bisa dibaca", http.StatusServiceUnavailable)
 		return
 	}
+	// Public traffic only, as in the totals: the page's own polling comes in
+	// through the GUI frontend and would count and light up itself.
+	lines = slices.DeleteFunc(lines, func(l haproxylog.Line) bool {
+		return !slices.Contains(BlocklistFrontends, strings.TrimSuffix(l.Frontend, "~"))
+	})
 	if site := haproxylog.NormalizeHost(q.Get("site")); site != "" {
 		lines = slices.DeleteFunc(lines, func(l haproxylog.Line) bool { return haproxylog.NormalizeHost(l.Host) != site })
 	}
@@ -56,6 +61,8 @@ func (h *TrafficLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Terlewat bool           `json:"terlewat"`
 		Negara   map[string]int `json:"negara"`
 		Baris    *[]liveRow     `json:"baris,omitempty"` // nil without view_security
+		// The newest marked rows, so busy traffic cannot push them out.
+		Serangan *[]liveRow `json:"serangan,omitempty"`
 	}{Posisi: next, Terlewat: skipped, Negara: map[string]int{}}
 	if after >= 0 {
 		out.Baru = len(lines)
@@ -67,16 +74,27 @@ func (h *TrafficLive) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	u, _ := auth.UserFromContext(r.Context())
 	if u.Role.Can(store.CapViewSecurity) {
-		rows := []liveRow{}
-		for i := len(lines) - 1; i >= 0 && len(rows) < liveRows; i-- {
-			l, ip := lines[i], clientAddr(lines[i])
-			rows = append(rows, liveRow{
+		rows, attacks := []liveRow{}, []liveRow{}
+		for i := len(lines) - 1; i >= 0 && (len(rows) < liveRows || len(attacks) < liveRows); i-- {
+			l, mark := lines[i], liveMark(lines[i])
+			all, marked := len(rows) < liveRows, mark != "" && len(attacks) < liveRows
+			if !all && !marked {
+				continue
+			}
+			ip := clientAddr(l)
+			row := liveRow{
 				Waktu: l.Time.Format("15:04:05"), IP: ip, Negara: h.country(ip),
 				Domain: haproxylog.NormalizeHost(l.Host), Path: l.Path, Method: l.Method,
-				Status: l.StatusCode, Tanda: liveMark(l),
-			})
+				Status: l.StatusCode, Tanda: mark,
+			}
+			if all {
+				rows = append(rows, row)
+			}
+			if marked {
+				attacks = append(attacks, row)
+			}
 		}
-		out.Baris = &rows
+		out.Baris, out.Serangan = &rows, &attacks
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out) // the client went away; nothing to do

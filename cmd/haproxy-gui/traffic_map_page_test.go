@@ -133,12 +133,25 @@ func TestLiveScript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"textContent", "document.hidden"} {
+	for _, want := range []string{"textContent", "document.hidden", "reply.serangan"} {
 		if !strings.Contains(string(src), want) {
 			t.Errorf("missing %q", want)
 		}
 	}
 	if strings.Contains(string(src), "innerHTML") {
 		t.Error("log text must never be parsed as HTML")
+	}
+}
+
+// The globe sits at the top of the page, so a swipe on it must still scroll.
+func TestGlobeLetsPhonesScroll(t *testing.T) {
+	css, err := staticFS.ReadFile("static/app.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rule, _ := strings.Cut(string(css), "#origin-globe {")
+	rule, _, _ = strings.Cut(rule, "}")
+	if !strings.Contains(rule, "touch-action: pan-y") {
+		t.Errorf("rule = %q", rule)
 	}
 }

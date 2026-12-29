@@ -681,7 +681,7 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .table-scroll { max-height: 340px; overflow: auto; }
 .seg button { padding: 6px 12px; font: inherit; font-size: 12.5px; border: 0; border-radius: 0; background: none; color: var(--ink-muted); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-#origin-globe { display: block; width: 100%; max-width: 420px; aspect-ratio: 1; margin: 10px auto; touch-action: none; cursor: grab; }
+#origin-globe { display: block; width: 100%; max-width: 420px; aspect-ratio: 1; margin: 10px auto; touch-action: pan-y; cursor: grab; }
 #origin-map [hidden] { display: none; }
 .origin-totals { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; text-align: right; }
 .origin-totals dt { font-size: 12px; color: var(--ink-muted); }

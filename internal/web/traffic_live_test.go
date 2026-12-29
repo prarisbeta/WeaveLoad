@@ -38,6 +38,7 @@ type liveReply struct {
 	Terlewat bool           `json:"terlewat"`
 	Negara   map[string]int `json:"negara"`
 	Baris    []liveRow      `json:"baris"`
+	Serangan []liveRow      `json:"serangan"`
 }
 
 func liveGet(t *testing.T, h *TrafficLive, role store.Role, query string) (liveReply, *httptest.ResponseRecorder) {
@@ -147,5 +148,29 @@ func TestLiveNotStored(t *testing.T) {
 	h := &TrafficLive{LogPath: liveLog(t, plain("192.0.2.1", "a.id", "/1"))}
 	if _, w := liveGet(t, h, store.RoleSuperAdmin, ""); w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal(w.Header())
+	}
+}
+
+func TestLiveSkipsOwnFrontend(t *testing.T) {
+	own := strings.Replace(plain("192.0.2.9", "a.id", "/api/traffic/live"), "https_in~", "https_gui_in~", 1)
+	h := &TrafficLive{LogPath: liveLog(t, own, plain("192.0.2.1", "a.id", "/1"))}
+	r, _ := liveGet(t, h, store.RoleSuperAdmin, "after=0")
+	if r.Baru != 1 || len(r.Baris) != 1 || r.Baris[0].Path != "/1" {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestLiveAttacksSurviveBusyTraffic(t *testing.T) {
+	lines := []string{liveLine("192.0.2.7", "<NOSRV>", "waf", "-", "a.id", "/attack", 403)}
+	for i := 0; i < 80; i++ {
+		lines = append(lines, plain("192.0.2.1", "a.id", "/ok"))
+	}
+	h := &TrafficLive{LogPath: liveLog(t, lines...)}
+	r, _ := liveGet(t, h, store.RoleSuperAdmin, "after=0")
+	if len(r.Baris) != 50 || len(r.Serangan) != 1 || r.Serangan[0].Path != "/attack" {
+		t.Fatalf("%d rows, attacks %+v", len(r.Baris), r.Serangan)
+	}
+	if _, w := liveGet(t, h, store.RoleViewer, "after=0"); strings.Contains(w.Body.String(), "serangan") {
+		t.Fatal(w.Body.String())
 	}
 }
