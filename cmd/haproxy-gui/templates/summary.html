@@ -30,7 +30,7 @@
   </div>
   {{if .Sources}}
   <ul class="flow-sources">
-    {{range .Sources}}<li><span class="badge">{{.Value}}</span><strong>{{.N}}</strong></li>{{end}}
+    {{range .Sources}}<li><span class="badge">{{flag .Value}}{{.Value}}</span><strong>{{.N}}</strong></li>{{end}}
   </ul>
   {{end}}
   <ol class="flow-layers">
@@ -101,7 +101,7 @@
 <ul class="live-list">
   {{range .}}
   <li>
-    <div><span class="log-line">{{.Site}}{{.Path}}</span><span class="muted">{{.Time}} &middot; <a href="/security/ip/{{.IP}}">{{.IP}}</a>{{if .Country}} &middot; {{.Country}}{{end}} &middot; {{.Layer}} &middot; {{.N}}&times;</span></div>
+    <div><span class="log-line">{{.Site}}{{.Path}}</span><span class="muted">{{.Time}} &middot; <a href="/security/ip/{{.IP}}">{{.IP}}</a>{{if .Country}} &middot; {{flag .Country}}{{.Country}}{{end}} &middot; {{.Layer}} &middot; {{.N}}&times;</span></div>
     <span class="badge {{if eq .Outcome "denied"}}badge-down{{else}}badge-maint{{end}}">{{if eq .Outcome "denied"}}Ditolak{{else}}Dicatat{{end}}</span>
   </li>
   {{end}}

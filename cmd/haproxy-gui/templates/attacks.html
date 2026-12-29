@@ -84,7 +84,7 @@
       {{range .Rows}}
       <tr>
         <td><a href="/security/ip/{{.IP}}">{{.IP}}</a></td>
-        <td>{{or .Country "-"}}</td>
+        <td>{{flag .Country}}{{or .Country "-"}}</td>
         <td><span class="log-line">{{.Site}}{{.Path}}</span></td>
         <td>{{.Layer}}</td>
         <td><span class="badge {{if eq .Outcome "denied"}}badge-down{{else}}badge-warn{{end}}">{{if eq .Outcome "denied"}}Ditolak{{else}}Dicatat{{end}}</span></td>

@@ -67,7 +67,7 @@
   <div class="table-scroll">
     <table>
       <tr><th>Negara</th><th class="u-7851db">Permintaan</th><th class="u-7851db">%</th></tr>
-      {{range .Rows}}<tr data-code="{{.Code}}"><td>{{.Name}}</td><td class="u-7851db">{{.N}}</td><td class="u-7851db">{{printf "%.1f" .Pct}}</td></tr>{{end}}
+      {{range .Rows}}<tr data-code="{{.Code}}"><td>{{flag .Code}}{{.Name}}</td><td class="u-7851db">{{.N}}</td><td class="u-7851db">{{printf "%.1f" .Pct}}</td></tr>{{end}}
     </table>
   </div>
   {{end}}

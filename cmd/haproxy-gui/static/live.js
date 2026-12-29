@@ -27,6 +27,12 @@
     var meta = el("span", "", "hint");
     var ip = el("a", r.ip);
     ip.href = "/security/ip/" + encodeURIComponent(r.ip);
+    if (/^[A-Z]{2}$/.test(r.negara)) {
+      var flag = el("img", "", "flag");
+      flag.src = "/static/flags/" + r.negara.toLowerCase() + ".svg";
+      flag.alt = "";
+      meta.appendChild(flag);
+    }
     meta.append((r.negara || "??") + " · ", ip, " · " + r.method + " " + r.status + " · " + r.waktu);
     left.appendChild(meta);
     item.appendChild(left);
