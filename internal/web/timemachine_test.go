@@ -88,7 +88,7 @@ func TestSimulatePostStarts(t *testing.T) {
 		t.Fatalf("%d %s", w.Code, w.Header().Get("Location"))
 	}
 	body := tmShow(t, h, store.RoleSuperAdmin, w.Header().Get("Location"))
-	for _, want := range []string{"192.0.2.1", "/pools/web?", "<rect", "akurasi belum bisa dinilai"} {
+	for _, want := range []string{"192.0.2.1", "/pools/web?", "<rect", "Akurasi belum bisa dinilai"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("page lacks %q", want)
 		}

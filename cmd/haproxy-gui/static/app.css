@@ -687,3 +687,10 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .tm-chart { display: block; width: 100%; height: 90px; }
 .tm-pass { fill: var(--ink-muted); }
 .tm-refuse { fill: var(--bad); }
+.tm-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; align-items: end; }
+.tm-form label { display: flex; flex-direction: column; gap: 6px; }
+.tm-form label.tm-check { flex-direction: row; align-items: center; }
+.tm-form .tm-wide, .tm-form fieldset { grid-column: 1 / -1; }
+.tm-form fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; align-items: end; }
+.tm-form button { justify-self: start; }
+.tm-form textarea { height: 88px; min-height: 88px; }
