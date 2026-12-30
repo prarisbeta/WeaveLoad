@@ -18,6 +18,7 @@
 {{if and (not .Pools) (not .Error)}}<p class="panel">Belum ada pool mode HTTP.</p>{{end}}
 
 {{$v := .}}
+<div class="cache-grid">
 {{range .Pools}}
 <section class="panel cache-pool">
   <div class="cache-head">
@@ -71,6 +72,7 @@
   {{end}}
 </section>
 {{end}}
+</div>
 
 {{if and .CanSave .Active}}
 <form class="panel" method="post" action="/api/cache-flush" data-confirm="Semua cache di server ini dikosongkan dan HAProxy di-reload. Lanjutkan?">

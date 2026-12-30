@@ -760,7 +760,13 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .node-more[open] > summary { margin-bottom: 8px; }
 
 /* Cache file statis */
-.cache-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+/* One small tile per pool; the one being configured takes the whole row. */
+.cache-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; align-items: start; margin: 0 0 16px; }
+.cache-grid .cache-pool { margin: 0; min-width: 0; padding: 12px 16px; }
+.cache-pool:has(details[open]) { grid-column: 1 / -1; }
+.cache-pool .hint { margin: 4px 0; overflow-wrap: anywhere; }
+.cache-pool .cache-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0 4px; font-size: 13px; }
+.cache-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cache-head h3 { margin: 0; overflow-wrap: anywhere; }
 .cache-head a { margin-left: auto; }
 .cache-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0 0 12px; }
