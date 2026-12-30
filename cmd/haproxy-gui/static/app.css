@@ -778,4 +778,5 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .cache-nums label { display: flex; flex-direction: column; gap: 4px; }
 .cache-warn { padding: 8px 12px; border-radius: var(--radius-control); margin: 0; font-size: 13px; }
 .cache-preview pre { overflow-x: auto; max-width: 100%; }
-.cache-path { overflow-wrap: anywhere; min-width: 220px; }
+.cache-form textarea { min-height: 0; }
+.cache-path { overflow-wrap: anywhere; min-width: 160px; }
