@@ -37,3 +37,15 @@ func TestAttackChartHasSeenSeriesAndAxes(t *testing.T) {
 		t.Fatalf("top %d mid %d %+v %s %s %s", c.Top, c.Mid, last, c.From, c.Half, c.To)
 	}
 }
+
+// A handful of refusals beside thousands of requests must still be visible.
+func TestAttackChartKeepsSmallBarsVisible(t *testing.T) {
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.Local)
+	at := now.Add(-time.Minute)
+	c := newAttackChart(
+		[]store.RollupEvent{{Bucket: at, Outcome: "denied", N: 1}, {Bucket: at, Outcome: "logged", N: 999}},
+		[]store.RollupCount{{Bucket: at, Outcome: "passed", N: 1000}}, now, time.Hour)
+	if b := c.Bars[11]; b.DeniedH != 2 || b.LoggedH != 98 || b.LoggedY != 0 || c.Bars[0].DeniedH != 0 {
+		t.Fatalf("%+v %+v", b, c.Bars[0])
+	}
+}

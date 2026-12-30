@@ -80,23 +80,21 @@
 <div class="panel">
   <div class="flow-head">
     <h3>Sumber teratas</h3>
-    <a href="{{.ExportURL}}">Unduh CSV</a>
+    <a class="btn" href="{{.ExportURL}}">Unduh CSV</a>
   </div>
   {{if not .Rows}}
   <p class="muted">Tidak ada permintaan yang cocok. Pencatatan lapisan diaktifkan di <a href="/">Ringkasan</a>.</p>
   {{else}}
   <div class="table-scroll attack-table">
     <table>
-      <thead><tr><th>IP</th><th>Negara</th><th>Domain dan path terakhir</th><th>Lapisan</th><th>Hasil</th><th>Jumlah</th><th>Terakhir</th></tr></thead>
+      <thead><tr><th>Sumber</th><th>Halaman terakhir</th><th>Hasil dan lapisan</th><th class="num">Jumlah</th><th>Terakhir</th></tr></thead>
       <tbody>
       {{range .Rows}}
       <tr>
-        <td><a href="/security/ip/{{.IP}}">{{.IP}}</a></td>
-        <td>{{flag .Country}}{{or .Country "-"}}</td>
-        <td><span class="log-line">{{.Site}}{{.Path}}</span></td>
-        <td>{{.Layer}}</td>
-        <td><span class="badge {{if eq .Outcome "denied"}}badge-down{{else}}badge-warn{{end}}">{{if eq .Outcome "denied"}}Ditolak{{else}}Dicatat{{end}}</span></td>
-        <td>{{num .N}}</td>
+        <td class="source"><a href="/security/ip/{{.IP}}">{{.IP}}</a><span class="muted">{{flag .Country}}{{or .Country "-"}}</span></td>
+        <td class="page"><span class="log-line">{{.Site}}{{.Path}}</span></td>
+        <td class="result"><span class="badge {{if eq .Outcome "denied"}}badge-down{{else}}badge-warn{{end}}">{{if eq .Outcome "denied"}}Ditolak{{else}}Dicatat{{end}}</span><span class="muted">{{.Layer}}</span></td>
+        <td class="num">{{num .N}}</td>
         <td>{{.Last.Format "02 Jan 15:04"}}</td>
       </tr>
       {{end}}

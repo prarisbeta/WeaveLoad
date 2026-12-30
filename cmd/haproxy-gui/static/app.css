@@ -655,8 +655,8 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .attack-x { grid-column: 2; display: flex; justify-content: space-between; }
 .attack-y, .attack-x { font-size: 12px; color: var(--ink-muted); }
 .attack-chart .grid { fill: none; stroke: var(--border); vector-effect: non-scaling-stroke; }
-.attack-chart .bar-seen { fill: var(--accent); opacity: .25; }
-.legend-seen::before { background: var(--accent); opacity: .4; }
+.attack-chart .bar-seen { fill: var(--ink-muted); opacity: .22; }
+.legend-seen::before { background: var(--ink-muted); opacity: .4; }
 .attack-chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 10px 0 0; padding: 0; }
 .attack-chips li { display: flex; align-items: center; border: 1px solid var(--border); border-radius: var(--radius-control); }
 .attack-chips a { padding: 5px 10px; text-decoration: none; }
@@ -665,11 +665,11 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .attack-chart { display: block; width: 100%; height: 140px; }
 .attack-chart .bar-hit { fill: transparent; }
 .attack-chart .bar-denied { fill: var(--bad); }
-.attack-chart .bar-logged { fill: var(--warn); }
+.attack-chart .bar-logged { fill: var(--accent); }
 .legend { margin-right: 12px; }
 .legend::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
 .legend-denied::before { background: var(--bad); }
-.legend-logged::before { background: var(--warn); }
+.legend-logged::before { background: var(--accent); }
 .attack-table .log-line { display: inline-block; min-width: 200px; }
 
 /* Blokir negara & jaringan */
@@ -716,3 +716,15 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .tm-form textarea { height: 88px; min-height: 88px; }
 
 .flag { width: 16px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+
+/* Serangan list: headings stay while the rows scroll, one line per value. */
+.table-scroll.attack-table { max-height: 560px; }
+.attack-table th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.attack-table td { padding: 8px 10px; white-space: nowrap; vertical-align: middle; }
+.attack-table td.page { white-space: normal; overflow-wrap: anywhere; width: 100%; }
+.attack-table .source a { display: block; font-variant-numeric: tabular-nums; }
+.attack-table .result .muted { display: block; margin-top: 3px; }
+.attack-table .source .muted, .attack-table .result .muted { font-size: 12px; }
+.attack-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.attack-table td.num { font-weight: 600; }
+.attack-table tbody tr:hover { background: var(--accent-soft); }

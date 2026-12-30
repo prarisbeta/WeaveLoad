@@ -96,6 +96,10 @@ func newAttackChart(events []store.RollupEvent, counts []store.RollupCount, now 
 	bars := make([]attackBar, n)
 	for i := range bars {
 		s, d, l := seen[i]*100/top, denied[i]*100/top, logged[i]*100/top
+		if denied[i] > 0 {
+			d = max(d, 2) // a few refusals must not vanish beside thousands
+		}
+		l = min(l, 100-d)
 		bars[i] = attackBar{
 			X: i * 10, SeenY: 100 - s, SeenH: s, DeniedY: 100 - d, DeniedH: d, LoggedY: 100 - d - l, LoggedH: l,
 			Title: from.Add(time.Duration(i)*step).Format("02 Jan 15:04") + ": " + formatNum(seen[i]) + " diperiksa, " +
