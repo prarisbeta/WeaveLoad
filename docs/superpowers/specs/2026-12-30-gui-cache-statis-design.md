@@ -29,6 +29,7 @@ Berhasil bila, pada domain yang diaktifkan:
 Daftar pool mode HTTP, seperti halaman batas laju. Pengaturan per pool:
 
 - sakelar **Cache**;
+- **Jenis file**: kotak centang per ekstensi, dikelompokkan (lihat "Jenis file");
 - **Domain**: kosong berarti semua domain di pool itu; bila diisi, hanya domain
   terpilih yang memakai cache;
 - **"File statis sama untuk semua orang"**: mengabaikan cookie. Diberi
@@ -45,6 +46,27 @@ Angka per pool: persentase hit, byte dari cache, jumlah objek, memori terpakai.
 
 Tombol **Kosongkan cache**: reload HAProxy. Mengosongkan semua pool di server
 itu, dan dinyatakan begitu di halaman.
+
+### Jenis file
+
+| Kelompok | Ekstensi | Bawaan |
+|---|---|---|
+| CSS dan JavaScript | `.css .js .mjs .map` | tercentang |
+| Gambar | `.png .jpg .jpeg .gif .webp .avif .svg .ico .bmp` | tercentang |
+| Font | `.woff .woff2 .ttf .otf .eot` | tercentang |
+| Video dan audio | `.mp4 .webm .mp3 .ogg .wav` | tidak |
+
+Hanya ekstensi dari daftar ini (sama dengan `StaticExtensions`) yang bisa
+dipilih. Video dan audio umumnya lebih besar dari objek maksimal.
+
+### Daftar file dari cache
+
+Per pool, 50 file yang paling sering dijawab cache: domain, path, jumlah hit,
+byte, dan waktu terakhir. Sumbernya log HAProxy dalam 24 jam terakhir, jadi ini
+file yang **sudah disajikan** dari cache, bukan isi memori saat ini.
+`show cache` hanya memberi hash, bukan alamat. File yang tersimpan tetapi belum
+pernah dipakai lagi tidak muncul. Query string dibuang dari path karena bisa
+berisi token.
 
 Pool HTTP dan HTTPS dari situs yang sama (`http_oms`, `https_oms`) adalah dua
 pool dan diatur masing-masing.
@@ -74,7 +96,7 @@ Di **akhir backend pool itu** (bukan frontend):
 # haproxy-gui:cache begin
 filter cache gui_https_oms
 acl gc_host      hdr(host),lower,field(1,:) -m str <domain terpilih>
-acl gc_static    path_end -i <StaticExtensions>
+acl gc_static    path_end -i <ekstensi terpilih>
 acl gc_get       method GET
 acl gc_auth      req.hdr(Authorization) -m found
 acl gc_cookie    req.hdr(Cookie) -m found
@@ -92,6 +114,8 @@ Aturan yang tidak boleh dilanggar:
   disisipkan di awal backend, jadi tetap mendahului.
 - Tanpa pilihan domain, `gc_host` tidak ditulis. Dengan "File statis sama untuk
   semua orang", `!gc_cookie` tidak ditulis.
+- Ekstensi yang tidak ada di `StaticExtensions` ditolak. Cache aktif tanpa satu
+  pun ekstensi ditolak.
 - Nama domain divalidasi dengan `ValidDomain` sebelum masuk konfigurasi.
 - Mematikan cache di sebuah pool menghapus blok dan bagian `cache` pool itu.
 
@@ -131,6 +155,8 @@ Unit (Go):
 
 - blok yang dihasilkan tanpa pilihan domain, dengan satu, dan dengan banyak domain;
 - mengubah satu pool tidak menyentuh pool lain;
+- ekstensi di luar daftar dan pilihan kosong ditolak;
+- daftar file: hit dijumlah per domain dan path, query string dibuang;
 - menerapkan dua kali tidak menggandakan blok; mematikan mengembalikan
   konfigurasi asal;
 - backend mode TCP tidak disentuh;
@@ -141,6 +167,7 @@ Di server 2, sebelum server 1:
 
 - `haproxy -c` lulus di 2.8 dan 3.4;
 - permintaan kedua tidak muncul di log backend;
+- ekstensi yang tidak dicentang tetap diteruskan ke backend;
 - domain di luar pilihan tidak memakai cache;
 - dua domain dengan nama file sama mendapat isi masing-masing;
 - respons dengan `Set-Cookie` tidak disimpan;
