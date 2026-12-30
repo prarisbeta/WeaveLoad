@@ -33,7 +33,7 @@ func attacksHandler(t *testing.T) *AttacksHandler {
 	}}, store.RollupState{FileID: "y"}); err != nil {
 		t.Fatal(err)
 	}
-	tpl := template.Must(template.New("attacks.html").Parse(`{{.Requests}} permintaan dalam {{.Incidents}} kejadian|tab={{.Tab}}|bars={{len .Bars}}|pending={{len .Attention.Pending}}`))
+	tpl := template.Must(template.New("attacks.html").Parse(`{{.Requests}} permintaan dalam {{.Incidents}} kejadian|tab={{.Tab}}|bars={{len .Bars}}|pending={{len .Attention.Pending}}|denied={{.Denied}}|logged={{.Logged}}|sources={{.Sources}}`))
 	return &AttacksHandler{
 		Rollup: db, Store: fakeAttackStore{risk: []store.IPRisk{{IP: "198.51.100.3", State: "blocked"}, {IP: "198.51.100.1", State: "normal"}}},
 		Templates: tpl, Now: func() time.Time { return sumNow },
@@ -145,5 +145,12 @@ func TestAttacksSaysWhenDetailIsMissing(t *testing.T) {
 	}
 	if got := getAttacks(t, h.ServeHTTP, "/security?path=api").Body.String(); got != "undetailed=0" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestAttacksTotals(t *testing.T) {
+	rec := getAttacks(t, attacksHandler(t).ServeHTTP, "/security")
+	if want := "denied=28|logged=2|sources=4"; !strings.Contains(rec.Body.String(), want) {
+		t.Fatalf("got %s, want %s", rec.Body.String(), want)
 	}
 }

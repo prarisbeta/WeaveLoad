@@ -39,6 +39,7 @@
       <td><strong>{{.Host}}</strong></td>
       <td><span class="badge {{if eq .Up .Total}}badge-up{{else if eq .Up 0}}badge-down{{else}}badge-maint{{end}}">{{.Up}}/{{.Total}}</span></td>
       <td>
+        {{if gt (len .Uses) 4}}<details class="node-more"><summary>{{len .Uses}} pool</summary>{{end}}
         <div class="node-uses">
         {{range .Uses}}
         <a class="node-use" href="/pools/{{.Pool}}" title="{{.Server}}{{if .HasLive}}: {{.Live.Status}}{{end}}">
@@ -46,6 +47,7 @@
         </a>
         {{end}}
         </div>
+        {{if gt (len .Uses) 4}}</details>{{end}}
       </td>
       {{if $.CanRuntime}}
       <td>

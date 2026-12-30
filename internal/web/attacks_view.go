@@ -74,7 +74,7 @@ func newAttackChart(events []store.RollupEvent, counts []store.RollupCount, now 
 	case window > 24*time.Hour:
 		n, step, format = 56, 3*time.Hour, "02 Jan"
 	case window > time.Hour:
-		n, step = 48, 30*time.Minute
+		n, step, format = 48, 30*time.Minute, "02 Jan 15:04"
 	}
 	from := now.Add(-window)
 	slot := func(t time.Time) int { return min(max(int(t.Sub(from)/step), 0), n-1) }

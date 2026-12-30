@@ -35,7 +35,7 @@ var inlineStyleBaseline = map[string]int{
 	"queue.html":               0,
 	"report_weekly.html":       7,
 	"secops.html":              2,
-	"security.html":            7,
+	"security.html":            5,
 	"security_event.html":      25,
 	"security_ip.html":         9,
 	"security_table.html":      4,

@@ -181,9 +181,16 @@ func (h *AttacksHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows := attackRows(events)
-	total := 0
+	total, denied, logged := 0, 0, 0
+	sources := map[string]bool{}
 	for _, row := range rows {
 		total += row.N
+		sources[row.IP] = true
+		if row.Outcome == "logged" {
+			logged += row.N
+		} else {
+			denied += row.N
+		}
 	}
 	counts, err := h.Rollup.Counts(store.RollupQuery{From: h.now().Add(-c.Scope.Window).Truncate(5 * time.Minute), Site: f.Site})
 	if err != nil {
@@ -211,6 +218,8 @@ func (h *AttacksHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		PendingReturn          string
 		Requests, Incidents    int
 		Undetailed             int
+		Denied, Logged         int
+		Sources                int
 		Rows                   []attackRow
 		attackChart
 		Chips, Presets        []attackLink
@@ -219,6 +228,7 @@ func (h *AttacksHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}{
 		Chrome: c, Filter: f, Tab: tab, Notice: takeFlash(w, r), ExportURL: "/security/export.csv?" + export.Encode(),
 		PendingReturn: "/security?tab=manual", Requests: total, Incidents: len(rows), Undetailed: undetailed,
+		Denied: denied, Logged: logged, Sources: len(sources),
 		Rows: rows[:min(len(rows), attacksShown)], attackChart: newAttackChart(events, counts, h.now(), c.Scope.Window),
 		Chips: attackChips(r.URL.Query(), f), Presets: attackPresetLinks(r.URL.Query(), f.Preset),
 		Attention: attention{Pending: pending}, CanDecide: u.Role.Can(store.CapRuntimeControl),
