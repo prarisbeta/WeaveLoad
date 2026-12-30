@@ -522,6 +522,19 @@ func TestRateLimitApply_AppliesAndAudits(t *testing.T) {
 	}
 }
 
+// The limit counts over 10 seconds; saying "per second" reads ten times looser.
+func TestRateLimitApply_MessageNamesTheTenSecondWindow(t *testing.T) {
+	cs := &fakeConfigStore{
+		active: poolCfg, validateRes: cfgfile.ValidateResult{OK: true},
+		draftPath: "/staging/d.cfg", applyRes: cfgfile.ApplyResult{OK: true},
+	}
+	rec := serve(&RateLimitApply{newPoolService(t, cs, &fakeAudit{})}, "POST /api/pools/{name}/rate-limit/apply",
+		adminReq(http.MethodPost, "/api/pools/web/rate-limit/apply", rateLimitForm()))
+	if want := "20 permintaan per 10 detik per alamat IP"; !strings.Contains(rec.Body.String(), want) {
+		t.Fatalf("body = %q, want %q", rec.Body.String(), want)
+	}
+}
+
 func TestRateLimitApply_CloudflareSupport(t *testing.T) {
 	cs := &fakeConfigStore{
 		active: poolCfg, validateRes: cfgfile.ValidateResult{OK: true},

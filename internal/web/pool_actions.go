@@ -359,7 +359,7 @@ func (h *RateLimitApply) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.applyChange(w, r, "pool.rate_limit.set", pool, block, updated,
-		fmt.Sprintf("Batas laju %s (%d permintaan/detik per alamat IP) diterapkan di %s dan HAProxy dimuat ulang.", spec.Action, spec.RPS, pool))
+		fmt.Sprintf("Batas laju %s (%d permintaan per 10 detik per alamat IP) diterapkan di %s dan HAProxy dimuat ulang.", spec.Action, spec.RPS, pool))
 }
 
 // RateLimitRemove turns off a pool's rate limit — applied directly (no

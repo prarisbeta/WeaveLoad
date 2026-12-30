@@ -488,7 +488,7 @@ func SetRateLimit(content, pool string, spec RateLimitSpec) (string, string, err
 		return "", "", fmt.Errorf(`aksi harus "deny" atau "tarpit"`)
 	}
 	if spec.RPS < 1 || spec.RPS > 100000 {
-		return "", "", fmt.Errorf("batas permintaan/detik harus 1-100000")
+		return "", "", fmt.Errorf("batas permintaan per 10 detik harus 1-100000")
 	}
 
 	indent := "        "
