@@ -302,3 +302,10 @@ func TestParseCutRequestLine(t *testing.T) {
 		t.Fatalf("%+v", l)
 	}
 }
+
+func TestParseLine_Bytes(t *testing.T) {
+	l := parseLine(`::ffff:3.111.138.44:39516 [26/Sep/2026:08:21:10.602] https_in~ https_oms/<CACHE> 0/0/3/13/16 200 1045 - - LR-- 3/2/0/0/0 0/0 {oms.cni.net.id} "HEAD / HTTP/1.1"`)
+	if l.Bytes != 1045 || l.Server != "<CACHE>" || l.Host != "oms.cni.net.id" || l.Termination != "LR--" || l.Method != "HEAD" || l.Path != "/" {
+		t.Errorf("parsed %+v", l)
+	}
+}

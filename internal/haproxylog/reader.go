@@ -24,6 +24,7 @@ type Line struct {
 	Raw        string
 	Time       time.Time
 	StatusCode int
+	Bytes      int64 // bytes sent to the client, headers included
 
 	ClientIP string
 	Host     string // first captured request header ("{host|...}"), if any
@@ -97,7 +98,7 @@ var statusRE = regexp.MustCompile(`\s(\d{3})\s\d+\s`)
 var httplogRE = regexp.MustCompile(
 	`([0-9a-fA-F.:]+):(\d+)\s+\[[^\]]+\]\s+(\S+)\s+(\S+)/(\S+)\s+` +
 		`(-?\d+)/(-?\d+)/(-?\d+)/(-?\d+)/(-?\d+)\s+` +
-		`(\d{3})\s+\d+\s+\S+\s+\S+\s+(\S{4})\s+` +
+		`(\d{3})\s+(\d+)\s+\S+\s+\S+\s+(\S{4})\s+` +
 		`\d+/\d+/\d+/\d+/\d+\s+\d+/\d+\s+` +
 		// Response captures may follow; then the layer mark, which the server
 		// writes before the request so that nothing a client sends can sit there.
@@ -137,20 +138,21 @@ func parseLine(raw string) Line {
 		l.Tc, _ = strconv.Atoi(m[8])
 		l.Tr, _ = strconv.Atoi(m[9])
 		l.Tt, _ = strconv.Atoi(m[10])
-		l.Termination = m[12]
-		h := splitHeaders(m[13])
+		l.Bytes, _ = strconv.ParseInt(m[12], 10, 64)
+		l.Termination = m[13]
+		h := splitHeaders(m[14])
 		l.Host, l.UserAgent, l.AcceptLanguage, l.HeaderHash = h[0], h[1], h[2], h[3]
 		l.Visitor = l.ClientIP
-		l.Marked = m[14] != ""
-		if m[14] != "-" {
-			l.Layer = m[14]
+		l.Marked = m[15] != ""
+		if m[15] != "-" {
+			l.Layer = m[15]
 		}
-		if m[15] != "" && m[15] != "-" {
-			l.Visitor = CanonicalIP(m[15])
+		if m[16] != "" && m[16] != "-" {
+			l.Visitor = CanonicalIP(m[16])
 		}
-		l.Method = m[16]
-		l.Target = m[17]
-		l.Path = normalizePath(m[17])
+		l.Method = m[17]
+		l.Target = m[18]
+		l.Path = normalizePath(m[18])
 	}
 	return l
 }
