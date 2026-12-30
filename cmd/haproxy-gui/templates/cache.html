@@ -11,8 +11,8 @@
 <div class="stat-row">
   <div class="stat-tile"><div class="stat-value">{{.Active}}</div><div class="stat-label">Pool memakai cache</div></div>
   <div class="stat-tile"><div class="stat-value">{{.Reserved}} MB</div><div class="stat-label">Memori dipesan dari {{.MaxTotal}} MB</div></div>
-  <div class="stat-tile"><div class="stat-value">{{num .Hits}}</div><div class="stat-label">Hit 24 jam</div></div>
-  <div class="stat-tile"><div class="stat-value">{{bytes .HitBytes}}</div><div class="stat-label">Byte dari cache 24 jam</div></div>
+  <div class="stat-tile"><div class="stat-value">{{if .LogError}}&mdash;{{else}}{{num .Hits}}{{end}}</div><div class="stat-label">Hit 24 jam</div></div>
+  <div class="stat-tile"><div class="stat-value">{{if .LogError}}&mdash;{{else}}{{bytes .HitBytes}}{{end}}</div><div class="stat-label">Byte dari cache 24 jam</div></div>
 </div>
 
 {{if and (not .Pools) (not .Error)}}<p class="panel">Belum ada pool mode HTTP.</p>{{end}}
@@ -29,7 +29,7 @@
   {{if eq .State "Cache aktif"}}
   <dl class="cache-figures">
     <div><dt>Hit</dt><dd>{{if .Requests}}{{.HitPercent}}% ({{num .Hits}} dari {{num .Requests}}){{else}}&mdash;{{end}}</dd></div>
-    <div><dt>Byte dari cache</dt><dd>{{bytes .HitBytes}}</dd></div>
+    <div><dt>Byte dari cache</dt><dd>{{if $v.LogError}}&mdash;{{else}}{{bytes .HitBytes}}{{end}}</dd></div>
     <div><dt>Objek tersimpan</dt><dd>{{if $v.ShowError}}&mdash;{{else}}{{num .Objects}}{{end}}</dd></div>
     <div><dt>Memori terpakai</dt><dd>{{if $v.ShowError}}&mdash;{{else}}{{bytes .UsedBytes}} dari {{.Spec.SizeMB}} MB{{end}}</dd></div>
   </dl>
@@ -73,7 +73,7 @@
 {{end}}
 
 {{if and .CanSave .Active}}
-<form class="panel" method="post" action="/api/cache/flush" data-confirm="Semua cache di server ini dikosongkan dan HAProxy di-reload. Lanjutkan?">
+<form class="panel" method="post" action="/api/cache-flush" data-confirm="Semua cache di server ini dikosongkan dan HAProxy di-reload. Lanjutkan?">
   <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
   <h3>Kosongkan cache</h3>
   <p class="hint">Mengosongkan cache semua pool di server ini sekaligus.</p>

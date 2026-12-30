@@ -123,10 +123,10 @@ func TestFilterCacheFiles(t *testing.T) {
 }
 
 func TestCacheFiles_HostileHostHasNoLink(t *testing.T) {
-	if got := fileLink(`evil.com"><script>`, "/a.css"); got != "" {
+	if got := fileLink(true, `evil.com"><script>`, "/a.css"); got != "" {
 		t.Errorf("link %q", got)
 	}
-	if got := fileLink("a.id", "/x y.css#f"); got != "https://a.id/x%20y.css%23f" {
+	if got := fileLink(true, "a.id", "/x y.css#f"); got != "https://a.id/x%20y.css%23f" {
 		t.Errorf("link %q", got)
 	}
 }

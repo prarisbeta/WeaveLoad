@@ -2,6 +2,7 @@ package haproxycfg
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -146,8 +147,23 @@ func SetPoolDomain(content, pool, old, repl string) (string, []DomainChange, err
 			lines[i] = next
 		}
 	}
+	out := strings.Join(lines, "\n")
+	// The cache's domain filter would otherwise keep matching only the old name.
+	if s, ok := CacheOf(content, pool); ok {
+		if i := slices.Index(s.Domains, strings.ToLower(old)); i >= 0 {
+			before := strings.Join(s.Domains, " ")
+			s.Domains[i] = repl
+			next, err := SetCache(out, pool, s)
+			if err != nil {
+				return "", nil, err
+			}
+			after, _ := CacheOf(next, pool)
+			out = next
+			changes = append(changes, DomainChange{Pool: pool, Before: "domain cache: " + before, After: "domain cache: " + strings.Join(after.Domains, " ")})
+		}
+	}
 	if len(changes) == 0 {
 		return content, nil, nil
 	}
-	return strings.Join(lines, "\n"), changes, nil
+	return out, changes, nil
 }

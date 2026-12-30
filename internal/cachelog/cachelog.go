@@ -5,7 +5,9 @@ package cachelog
 
 import (
 	"context"
+	"fmt"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -26,6 +28,7 @@ type File struct {
 	Hits            int
 	Bytes           int64
 	Last            time.Time
+	TLS             bool // the latest hit came over HTTPS
 }
 
 // Pool is one pool's figures. Requests counts every GET for a cached file
@@ -47,6 +50,14 @@ func Summarize(ctx context.Context, logPath string, since time.Time, exts map[st
 	files, err := haproxylog.Archive(logPath)
 	if err != nil {
 		return nil, err
+	}
+	if len(files) == 0 {
+		return nil, fmt.Errorf("log tidak ditemukan: %s", logPath)
+	}
+	for _, f := range files {
+		if f.Skipped != "" && f.Path == filepath.Clean(logPath) {
+			return nil, fmt.Errorf("log tidak bisa dibaca: %s", f.Skipped)
+		}
 	}
 	// Rotations last written before the window hold nothing for it.
 	files = slices.DeleteFunc(files, func(f haproxylog.ArchiveFile) bool { return !f.To.IsZero() && f.To.Before(since) })
@@ -83,7 +94,7 @@ func Summarize(ctx context.Context, logPath string, since time.Time, exts map[st
 		f.Hits++
 		f.Bytes += l.Bytes
 		if !l.Time.Before(f.Last) {
-			f.Last, f.Size = l.Time, l.Bytes
+			f.Last, f.Size, f.TLS = l.Time, l.Bytes, strings.HasSuffix(l.Frontend, "~")
 		}
 		return nil
 	})

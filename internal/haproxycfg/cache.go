@@ -124,6 +124,10 @@ func SetCache(content, pool string, spec CacheSpec) (string, error) {
 	if p.Kind != "backend" || sectionMode(clean, pool) != "http" {
 		return content, fmt.Errorf("kelompok %s bukan backend mode HTTP", pool)
 	}
+	// HAProxy cuts a cache name at 32 characters and then cannot find it.
+	if most := 32 - len(CacheName("")); spec.Cache && len(pool) > most {
+		return content, fmt.Errorf("nama kelompok %s terlalu panjang untuk cache: maksimal %d karakter", pool, most)
+	}
 	spec, err := checkCacheSpec(clean, spec)
 	if err != nil {
 		return content, err

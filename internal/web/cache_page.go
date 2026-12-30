@@ -139,7 +139,11 @@ func (p *CachePage) Page(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			spec = haproxycfg.DefaultCacheSpec()
 		}
-		c := cachePool{Name: name, State: "Mati", Spec: spec, Known: haproxycfg.PoolDomains(content, name),
+		known := haproxycfg.PoolDomains(content, name)
+		if len(known) == 0 {
+			known, _ = p.Service.poolDomainsFromMaps(name) // unreadable maps only cost the hint
+		}
+		c := cachePool{Name: name, State: "Mati", Spec: spec, Known: known,
 			DomainsText: strings.Join(spec.Domains, "\n")}
 		for _, g := range cacheGroups {
 			group := cacheGroup{Label: g.label}
@@ -258,7 +262,7 @@ func (p *CachePage) Save(w http.ResponseWriter, r *http.Request) {
 		func(content string) (string, error) { return haproxycfg.SetCache(content, pool, spec) })
 }
 
-// Flush is POST /api/cache/flush: applying the active config reloads HAProxy,
+// Flush is POST /api/cache-flush: applying the active config reloads HAProxy,
 // and a new process starts with empty caches.
 func (p *CachePage) Flush(w http.ResponseWriter, r *http.Request) {
 	u, _ := auth.UserFromContext(r.Context())

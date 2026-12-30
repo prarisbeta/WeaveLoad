@@ -41,11 +41,19 @@ func filterCacheFiles(files []cachelog.File, q, host, ext, sortBy string, page i
 
 // fileLink is the address to open, "" when the Host a client sent is not a
 // plain domain name.
-func fileLink(host, path string) string {
+func fileLink(tls bool, host, path string) string {
 	if !haproxycfg.ValidDomain(host) || !strings.HasPrefix(path, "/") {
 		return ""
 	}
-	return (&url.URL{Scheme: "https", Host: host, Path: path}).String()
+	u := url.URL{Scheme: "http", Host: host, Path: path}
+	if tls {
+		u.Scheme = "https"
+	}
+	// The log holds the address as it was requested: already escaped.
+	if plain, err := url.PathUnescape(path); err == nil {
+		u.Path, u.RawPath = plain, path
+	}
+	return u.String()
 }
 
 type cacheFileRow struct {
@@ -103,7 +111,7 @@ func (p *CachePage) Files(w http.ResponseWriter, r *http.Request) {
 	rows, pages := filterCacheFiles(all.Files, v.Q, v.Host, v.Ext, v.Sort, page)
 	v.Page, v.Pages = min(max(page, 1), pages), pages
 	for _, f := range rows {
-		v.Rows = append(v.Rows, cacheFileRow{f, fileLink(f.Host, f.Path)})
+		v.Rows = append(v.Rows, cacheFileRow{f, fileLink(f.TLS, f.Host, f.Path)})
 	}
 	link := func(n int) string {
 		q.Set("page", strconv.Itoa(n))

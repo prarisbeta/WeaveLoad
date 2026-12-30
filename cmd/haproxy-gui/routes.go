@@ -241,7 +241,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	}
 	mux.Handle("GET /cache", chain(http.HandlerFunc(cache.Page), requireAuth))
 	mux.Handle("GET /cache/{pool}/files", chain(http.HandlerFunc(cache.Files), requireAuth, requireViewLogs))
-	mux.Handle("POST /api/cache/flush", chain(http.HandlerFunc(cache.Flush), requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("POST /api/cache-flush", chain(http.HandlerFunc(cache.Flush), requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/cache/{pool}", chain(http.HandlerFunc(cache.Save), requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/cache/{pool}/preview", chain(http.HandlerFunc(cache.Preview), requireAuth, requireManageConfig, auth.RequireCSRF))
 	bots := &web.CrawlerPage{Service: pools, Rollup: d.store, Templates: d.templates, DenyPath: haproxycfg.CrawlerDenyFile, LogPath: haproxycfg.CrawlerLogFile}

@@ -297,6 +297,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"nodes.html", http.MethodGet, "/nodes", nil, "192.168.200.108"},
 		{"cache.html", http.MethodGet, "/cache", nil, "Kosongkan cache"},
 		{"cache_pool", http.MethodGet, "/cache", nil, "Atur https_oms"},
+		{"cache_flush_route", http.MethodGet, "/cache", nil, `action="/api/cache-flush"`},
 		{"cache_files.html", http.MethodGet, "/cache/https_oms/files", nil, "/assets/app.css"},
 		{"cache_preview.html", http.MethodPost, "/api/cache/https_oms/preview",
 			url.Values{"cache": {"1"}, "ext": {".css"}, "size": {"16"}, "object": {"512"}, "age": {"3600"}},
