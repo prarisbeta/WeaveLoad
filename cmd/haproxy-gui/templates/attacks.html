@@ -44,12 +44,12 @@
         <option value="ip" {{if eq .Filter.Layer "ip"}}selected{{end}}>Daftar IP</option>
         <option value="geo" {{if eq .Filter.Layer "geo"}}selected{{end}}>Negara dan jaringan (tolak)</option>
         <option value="geolog" {{if eq .Filter.Layer "geolog"}}selected{{end}}>Negara dan jaringan (catat)</option>
-        <option value="lim" {{if eq .Filter.Layer "lim"}}selected{{end}}>Batas permintaan</option>
         <option value="bot" {{if eq .Filter.Layer "bot"}}selected{{end}}>Bot dan AI</option>
-        <option value="waf" {{if eq .Filter.Layer "waf"}}selected{{end}}>Deteksi serangan (tolak)</option>
         <option value="challenge" {{if eq .Filter.Layer "challenge"}}selected{{end}}>Cek browser</option>
         <option value="challengelog" {{if eq .Filter.Layer "challengelog"}}selected{{end}}>Cek browser (catat)</option>
+        <option value="waf" {{if eq .Filter.Layer "waf"}}selected{{end}}>Deteksi serangan (tolak)</option>
         <option value="waflog" {{if eq .Filter.Layer "waflog"}}selected{{end}}>Deteksi serangan (catat)</option>
+        <option value="lim" {{if eq .Filter.Layer "lim"}}selected{{end}}>Batas permintaan</option>
       </select>
     </label>
     <label>Kode negara <input type="text" name="country" value="{{.Filter.Country}}" maxlength="2" size="3" placeholder="ID"></label>

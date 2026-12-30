@@ -173,3 +173,22 @@ func TestAttackFilterAcceptsGeo(t *testing.T) {
 		}
 	}
 }
+
+// The diagram must list the layers as HAProxy runs them: the per-pool limit
+// lives in the backend, after every frontend rule.
+func TestLayerOrder(t *testing.T) {
+	front := "frontend http_in\n    bind :80\n"
+	for name, c := range map[string]struct{ cfg, want string }{
+		"no waf":                   {front, "ip geo bot challenge waf lim"},
+		"waf before routing":       {front + haproxycfg.BlocklistBegin + "\n" + haproxycfg.WAFBegin + "\n", "ip geo bot challenge waf lim"},
+		"waf right after the host": {front + haproxycfg.WAFBegin + "\n" + haproxycfg.BlocklistBegin + "\n", "waf ip geo bot challenge lim"},
+	} {
+		var got []string
+		for _, l := range layersInOrder(c.cfg) {
+			got = append(got, l.Code)
+		}
+		if s := strings.Join(got, " "); s != c.want {
+			t.Errorf("%s: %q, want %q", name, s, c.want)
+		}
+	}
+}

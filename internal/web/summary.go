@@ -28,10 +28,24 @@ type RollupReader interface {
 var layerNames = []struct{ Code, Name string }{
 	{"ip", "Daftar IP"},
 	{"geo", "Negara dan jaringan"},
-	{"lim", "Batas permintaan"},
 	{"bot", "Bot dan AI"},
 	{"challenge", "Cek browser"},
 	{"waf", "Deteksi serangan"},
+	{"lim", "Batas permintaan"}, // per pool, in the backend: after every frontend rule
+}
+
+// layersInOrder is layerNames as this config runs them. connect-waf.sh puts
+// the WAF right after the Host capture, ahead of the other frontend rules.
+func layersInOrder(content string) []struct{ Code, Name string } {
+	out := slices.Clone(layerNames)
+	waf := strings.Index(content, haproxycfg.WAFBegin)
+	ip := strings.Index(content, haproxycfg.BlocklistBegin)
+	if waf < 0 || ip < 0 || waf > ip {
+		return out
+	}
+	i := slices.IndexFunc(out, func(l struct{ Code, Name string }) bool { return l.Code == "waf" })
+	w := out[i]
+	return slices.Insert(slices.Delete(out, i, i+1), 0, w)
 }
 
 func layerName(code string) string {
@@ -260,7 +274,7 @@ func (b *SummaryBuilder) Build(r *http.Request, c Chrome) *summaryView {
 		return "/?" + q.Encode()
 	}
 	topKey := r.URL.Query().Get("top")
-	for _, l := range layerNames {
+	for _, l := range layersInOrder(content) {
 		card := layerCard{Code: l.Code, Name: l.Name, State: "off"}
 		if st := states[l.Code]; l.Code != "" && st != "" {
 			card.State = st
