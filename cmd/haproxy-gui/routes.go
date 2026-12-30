@@ -235,6 +235,15 @@ func buildRoutes(d routeDeps) http.Handler {
 	}
 	mux.Handle("GET /security/geo", chain(http.HandlerFunc(geoBlock.Page), requireAuth, requireViewSecurity))
 	mux.Handle("POST /api/geo", chain(http.HandlerFunc(geoBlock.Save), requireAuth, requireManageConfig, auth.RequireCSRF))
+	cache := &web.CachePage{Service: pools, Templates: d.templates, LogPath: d.cfg.LogPath}
+	if d.runtime != nil {
+		cache.Show = d.runtime.ShowCache
+	}
+	mux.Handle("GET /cache", chain(http.HandlerFunc(cache.Page), requireAuth))
+	mux.Handle("GET /cache/{pool}/files", chain(http.HandlerFunc(cache.Files), requireAuth, requireViewLogs))
+	mux.Handle("POST /api/cache/flush", chain(http.HandlerFunc(cache.Flush), requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("POST /api/cache/{pool}", chain(http.HandlerFunc(cache.Save), requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("POST /api/cache/{pool}/preview", chain(http.HandlerFunc(cache.Preview), requireAuth, requireManageConfig, auth.RequireCSRF))
 	bots := &web.CrawlerPage{Service: pools, Rollup: d.store, Templates: d.templates, DenyPath: haproxycfg.CrawlerDenyFile, LogPath: haproxycfg.CrawlerLogFile}
 	challenge := &web.ChallengePage{Service: pools, Rollup: d.store, Templates: d.templates,
 		OnPath: haproxycfg.ChallengeOnFile, LogPath: haproxycfg.ChallengeLogFile, ExemptPath: haproxycfg.ChallengeExemptFile,

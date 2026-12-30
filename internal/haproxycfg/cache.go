@@ -303,3 +303,31 @@ func checkCacheSpec(others string, s CacheSpec) (CacheSpec, error) {
 	}
 	return s, nil
 }
+
+// HTTPBackends are the pools a cache can be set on, in config order.
+func HTTPBackends(content string) []string {
+	var out []string
+	for _, p := range Parse(content).Pools {
+		if p.Kind == "backend" && sectionMode(content, p.Name) == "http" {
+			out = append(out, p.Name)
+		}
+	}
+	return out
+}
+
+// CacheText is what the GUI wrote for pool: the cache section and the block in
+// the backend.
+func CacheText(content, pool string) string {
+	rest := strings.Split(removeCache(content, pool), "\n")
+	var added []string
+	// Both blocks are whole runs of lines, so what removal drops is their text.
+	i := 0
+	for _, l := range strings.Split(content, "\n") {
+		if i < len(rest) && l == rest[i] {
+			i++
+			continue
+		}
+		added = append(added, strings.TrimRight(l, "\r"))
+	}
+	return strings.TrimSpace(strings.Join(added, "\n"))
+}

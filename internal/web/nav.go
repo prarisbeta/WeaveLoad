@@ -33,6 +33,7 @@ var navGroups = []NavGroup{
 	{LabelKey: "nav_grp_situs", Items: []NavItem{
 		{Key: "domains", Href: "/domains", LabelKey: "nav_domains", Icon: `<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>`},
 		{Key: "pools", Href: "/pools", LabelKey: "nav_pools", Icon: `<rect x="3" y="4" width="18" height="5" rx="1.5"/><rect x="3" y="15" width="18" height="5" rx="1.5"/><path d="M7 6.5h.01M7 17.5h.01"/>`},
+		{Key: "cache", Href: "/cache", LabelKey: "nav_cache", Icon: `<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>`},
 		{Key: "nodes", Href: "/nodes", LabelKey: "nav_nodes", Icon: `<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v4M12 11.5L6.5 17M12 11.5l5.5 5.5"/>`},
 		{Key: "certs", Href: "/certs", LabelKey: "nav_certs", Icon: `<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>`},
 		{Key: "acl", Href: "/acl", LabelKey: "nav_acl", Icon: `<path d="M4 6h16M4 12h10M4 18h16"/>`},

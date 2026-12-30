@@ -1,0 +1,50 @@
+{{define "cache_files.html"}}{{template "chrome_header" .}}{{template "cache_files_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "cache_files_content"}}
+<p><a href="/cache">&larr; {{t .Language "nav_cache"}}</a></p>
+<h1>File di cache: {{.Pool}}</h1>
+<p class="hint">File yang sudah disajikan dari cache dalam 24 jam terakhir, bukan isi memori saat ini. Ukuran termasuk header. Query string tidak ditampilkan.</p>
+{{if .LogError}}<p class="panel notice-warn">Log HAProxy tidak bisa dibaca: {{.LogError}}</p>{{end}}
+{{if .Truncated}}<p class="panel notice-warn">Daftar dibatasi 10.000 alamat; sisanya tidak ditampilkan.</p>{{end}}
+
+<div class="panel">
+  <form class="filter-form" method="get">
+    <label>Cari path<input type="search" name="q" value="{{.Q}}"></label>
+    <label>Domain<select name="host"><option value="">Semua</option>{{$h := .Host}}{{range .Hosts}}<option value="{{.}}" {{if eq . $h}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+    <label>Jenis<select name="ext"><option value="">Semua</option>{{$e := .Ext}}{{range .Exts}}<option value="{{.}}" {{if eq . $e}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+    <label>Urutkan<select name="sort">
+      <option value="hits">Hit terbanyak</option>
+      <option value="size" {{if eq .Sort "size"}}selected{{end}}>Ukuran terbesar</option>
+      <option value="last" {{if eq .Sort "last"}}selected{{end}}>Terakhir dipakai</option>
+    </select></label>
+    <button type="submit">Tampilkan</button>
+  </form>
+</div>
+
+{{if .Rows}}
+<div class="panel table-scroll">
+  <table>
+    <thead><tr><th>Domain</th><th>Path</th><th>Jenis</th><th>Ukuran</th><th>Hit</th><th>Byte dari cache</th><th>Terakhir</th><th></th></tr></thead>
+    <tbody>
+      {{range .Rows}}
+      <tr>
+        <td>{{.Host}}</td>
+        <td class="cache-path">{{.Path}}</td>
+        <td>{{.Ext}}</td>
+        <td>{{bytes .Size}}</td>
+        <td>{{num .Hits}}</td>
+        <td>{{bytes .Bytes}}</td>
+        <td>{{.Last.Format "02 Jan 15:04"}}</td>
+        <td>{{if .Link}}<a href="{{.Link}}" target="_blank" rel="noopener noreferrer">Buka</a>{{end}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+<p>Halaman {{.Page}} dari {{.Pages}}{{if .Prev}} &middot; <a href="{{.Prev}}">Sebelumnya</a>{{end}}{{if .Next}} &middot; <a href="{{.Next}}">Berikutnya</a>{{end}}</p>
+{{else if .Total}}
+<p class="panel">Tidak ada file yang cocok dengan saringan. <a href="/cache/{{.Pool}}/files">Hapus saringan</a></p>
+{{else}}
+<p class="panel">Belum ada hit dalam 24 jam terakhir.</p>
+{{end}}
+{{end}}

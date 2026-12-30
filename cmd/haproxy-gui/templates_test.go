@@ -17,6 +17,7 @@ import (
 	"haproxy-gui/internal/certs"
 	"haproxy-gui/internal/cfgfile"
 	"haproxy-gui/internal/fleet"
+	"haproxy-gui/internal/haproxycfg"
 	"haproxy-gui/internal/policy"
 	"haproxy-gui/internal/store"
 	"haproxy-gui/internal/waf"
@@ -181,6 +182,28 @@ func realTemplates(t *testing.T) *template.Template {
 	return tpl
 }
 
+func cachedConfig(t *testing.T, content string) string {
+	t.Helper()
+	spec := haproxycfg.DefaultCacheSpec()
+	spec.Cache = true
+	out, err := haproxycfg.SetCache(content, "https_oms", spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func cacheLog(t *testing.T) string {
+	t.Helper()
+	at := time.Now().Add(-time.Minute).Format("02/Jan/2006:15:04:05.000")
+	path := filepath.Join(t.TempDir(), "haproxy.log")
+	line := "10.0.0.1:5000 [" + at + "] https_in~ https_oms/<CACHE> 0/0/0/0/0 200 4096 - - LR-- 2/1/0/0/0 0/0 {oms.cni.net.id} \"GET /assets/app.css HTTP/1.1\"\n"
+	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 	cfgBytes, err := os.ReadFile(filepath.Join("..", "..", "tuning", "haproxy.cfg"))
 	if err != nil {
@@ -234,6 +257,10 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 	mux.Handle("GET /pools/{name}", &web.PoolDetailHandler{PoolService: svc})
 	mux.Handle("GET /pools/{name}/members/{member}/edit", &web.PoolMemberEditForm{PoolService: svc})
 	mux.Handle("GET /nodes", &web.NodesHandler{PoolService: svc})
+	cached := cachedConfig(t, string(cfgBytes))
+	cachePage := &web.CachePage{Service: &web.PoolService{Config: fileConfig{cached}, Templates: realTemplates(t)}, Templates: realTemplates(t), LogPath: cacheLog(t)}
+	mux.HandleFunc("GET /cache", cachePage.Page)
+	mux.HandleFunc("GET /cache/{pool}/files", cachePage.Files)
 	mux.Handle("POST /api/pools/{name}/members/preview", &web.PoolMemberPreview{PoolService: svc})
 	mux.Handle("POST /api/pools/{name}/members/edit/preview", &web.PoolMemberEditPreview{PoolService: svc})
 	mux.Handle("POST /api/pools/new/preview", &web.PoolNewPreview{PoolService: svc})
@@ -267,6 +294,9 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"pool_rate_limit_tile", http.MethodGet, "/pools", nil, "Batas laju aktif"},
 		{"pool_detail.html", http.MethodGet, "/pools/https_oms?node=192.168.200.120", nil, "Tambah anggota"},
 		{"nodes.html", http.MethodGet, "/nodes", nil, "192.168.200.108"},
+		{"cache.html", http.MethodGet, "/cache", nil, "Kosongkan cache"},
+		{"cache_pool", http.MethodGet, "/cache", nil, "Atur https_oms"},
+		{"cache_files.html", http.MethodGet, "/cache/https_oms/files", nil, "/assets/app.css"},
 		{"nodes_health_tile", http.MethodGet, "/nodes", nil, `id="node-healthy"`},
 		{"preview.html", http.MethodPost, "/api/pools/https_oms/members/preview",
 			url.Values{"name": {"node03"}, "host": {"192.168.200.120"}, "port": {"443"}, "clone_from": {"node01"}},

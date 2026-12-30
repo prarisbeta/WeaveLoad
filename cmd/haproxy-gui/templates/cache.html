@@ -1,0 +1,92 @@
+{{define "cache.html"}}{{template "chrome_header" .}}{{template "cache_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "cache_content"}}
+<h1>{{t .Language "nav_cache"}}</h1>
+<p class="hint">HAProxy menjawab sendiri file statis dari RAM, sehingga backend tidak dimintai lagi. Angka hit dihitung dari log 24 jam terakhir.</p>
+{{if .Notice}}<p class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="panel notice-bad" role="alert">Konfigurasi tidak bisa dibaca: {{.Error}}</p>{{end}}
+{{if .LogError}}<p class="panel notice-warn">Log HAProxy tidak bisa dibaca, angka hit kosong: {{.LogError}}</p>{{end}}
+{{if .ShowError}}<p class="panel notice-warn">Soket HAProxy tidak bisa dibaca, angka memori kosong: {{.ShowError}}</p>{{end}}
+
+<div class="stat-row">
+  <div class="stat-tile"><div class="stat-value">{{.Active}}</div><div class="stat-label">Pool memakai cache</div></div>
+  <div class="stat-tile"><div class="stat-value">{{.Reserved}} MB</div><div class="stat-label">Memori dipesan dari {{.MaxTotal}} MB</div></div>
+  <div class="stat-tile"><div class="stat-value">{{num .Hits}}</div><div class="stat-label">Hit 24 jam</div></div>
+  <div class="stat-tile"><div class="stat-value">{{bytes .HitBytes}}</div><div class="stat-label">Byte dari cache 24 jam</div></div>
+</div>
+
+{{if and (not .Pools) (not .Error)}}<p class="panel">Belum ada pool mode HTTP.</p>{{end}}
+
+{{$v := .}}
+{{range .Pools}}
+<section class="panel cache-pool">
+  <div class="cache-head">
+    <h3>{{.Name}}</h3>
+    <span class="badge {{if eq .State "Cache aktif"}}badge-up{{else if eq .State "Mati"}}badge-nocheck{{else}}badge-maint{{end}}">{{.State}}</span>
+    {{if and .Spec.Cache (eq .State "Cache aktif")}}<a href="/cache/{{.Name}}/files">Lihat file</a>{{end}}
+  </div>
+  <p class="hint">{{range $i, $d := .Known}}{{if $i}}, {{end}}{{$d}}{{else}}Domain pool ini tidak terbaca dari konfigurasi.{{end}}</p>
+  {{if eq .State "Cache aktif"}}
+  <dl class="cache-figures">
+    <div><dt>Hit</dt><dd>{{if .Requests}}{{.HitPercent}}% ({{num .Hits}} dari {{num .Requests}}){{else}}&mdash;{{end}}</dd></div>
+    <div><dt>Byte dari cache</dt><dd>{{bytes .HitBytes}}</dd></div>
+    <div><dt>Objek tersimpan</dt><dd>{{if $v.ShowError}}&mdash;{{else}}{{num .Objects}}{{end}}</dd></div>
+    <div><dt>Memori terpakai</dt><dd>{{if $v.ShowError}}&mdash;{{else}}{{bytes .UsedBytes}} dari {{.Spec.SizeMB}} MB{{end}}</dd></div>
+  </dl>
+  {{if and (not .Hits) (not $v.LogError)}}<p class="hint">Belum ada hit dalam 24 jam terakhir.</p>{{end}}
+  {{if .Truncated}}<p class="hint">Daftar file dibatasi 10.000 alamat.</p>{{end}}
+  {{end}}
+
+  {{if $v.CanSave}}
+  <details>
+    <summary>Atur {{.Name}}</summary>
+    <form class="cache-form" method="post" action="/api/cache/{{.Name}}" data-confirm="Terapkan pengaturan cache {{.Name}}? HAProxy dimuat ulang.">
+      <input type="hidden" name="csrf_token" value="{{$v.CSRFToken}}">
+      <label class="check"><input type="checkbox" name="cache" value="1" {{if eq .State "Cache aktif"}}checked{{end}}> Aktifkan cache file statis</label>
+      <div class="cache-exts">
+        {{range .Groups}}
+        <fieldset>
+          <legend>{{.Label}}</legend>
+          {{range .Exts}}<label class="check"><input type="checkbox" name="ext" value="{{.Ext}}" {{if .Checked}}checked{{end}}> {{.Ext}}</label>{{end}}
+        </fieldset>
+        {{end}}
+      </div>
+      <label for="cache-domains-{{.Name}}">Domain, satu per baris (kosong berarti semua domain di pool ini)</label>
+      <textarea id="cache-domains-{{.Name}}" name="domains" rows="3">{{.DomainsText}}</textarea>
+      <label class="check"><input type="checkbox" name="shared" value="1" {{if .Spec.Shared}}checked{{end}}> File statis sama untuk semua orang (abaikan cookie)</label>
+      <p class="notice-warn cache-warn">Jangan aktifkan bila situs menyajikan file pribadi berdasarkan login cookie.</p>
+      <div class="cache-nums">
+        <label>Ukuran (MB)<input type="number" name="size" min="1" max="512" value="{{.Spec.SizeMB}}" required></label>
+        <label>Objek maksimal (KB)<input type="number" name="object" min="1" value="{{.Spec.ObjectKB}}" required></label>
+        <label>Umur maksimal (detik)<input type="number" name="age" min="60" max="86400" value="{{.Spec.MaxAgeSec}}" required></label>
+      </div>
+      <label class="check"><input type="checkbox" name="gzip" value="1" {{if .Spec.Gzip}}checked{{end}}> Kompresi gzip</label>
+      <p class="hint">Berlaku untuk semua domain di pool ini. HTML tidak dikompresi.</p>
+      <div class="cache-actions">
+        <button type="button" hx-post="/api/cache/{{.Name}}/preview" hx-include="closest form" hx-target="next .cache-preview">Pratinjau</button>
+      </div>
+      <div class="cache-preview" aria-live="polite"></div>
+    </form>
+  </details>
+  {{end}}
+</section>
+{{end}}
+
+{{if and .CanSave .Active}}
+<form class="panel" method="post" action="/api/cache/flush" data-confirm="Semua cache di server ini dikosongkan dan HAProxy di-reload. Lanjutkan?">
+  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+  <h3>Kosongkan cache</h3>
+  <p class="hint">Mengosongkan cache semua pool di server ini sekaligus.</p>
+  <button type="submit" class="danger">Kosongkan cache</button>
+</form>
+{{end}}
+{{end}}
+
+{{define "cache_preview.html"}}
+{{if .Error}}<p class="notice-bad panel" role="alert">{{.Error}}</p>
+{{else}}
+  <pre>{{if .Config}}{{.Config}}{{else}}Blok cache pool ini dihapus dari konfigurasi.{{end}}</pre>
+  {{if .Validation.OK}}<p class="notice-ok panel">Konfigurasi valid.</p><button type="submit" class="primary">Terapkan</button>
+  {{else}}<p class="notice-bad panel">Konfigurasi tidak valid, tidak bisa diterapkan.</p><pre>{{.Validation.Output}}</pre>{{end}}
+{{end}}
+{{end}}
