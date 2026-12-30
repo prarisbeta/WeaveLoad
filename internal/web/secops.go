@@ -99,18 +99,9 @@ func collectAttention(s SecopsStore) (attention, error) {
 	}
 	a.Pending = pending
 
-	alerts, err := s.ListAlerts()
+	a.Alerts, err = s.ListActiveAlerts(attentionLimit)
 	if err != nil {
 		return a, err
-	}
-	for _, al := range alerts {
-		if al.Status != "active" {
-			continue
-		}
-		a.Alerts = append(a.Alerts, al)
-		if len(a.Alerts) == attentionLimit {
-			break
-		}
 	}
 
 	for _, status := range []string{"open", "investigating"} {

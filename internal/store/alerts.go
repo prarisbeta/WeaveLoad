@@ -34,6 +34,13 @@ func (s *Store) ListAlerts() ([]Alert, error) {
 	return s.queryAlerts(`ORDER BY id DESC`)
 }
 
+// ListActiveAlerts returns the newest limit alerts nobody has handled. The
+// table grows without bound and every page asks, so the query does the
+// filtering, in the order of the (status, created_at) index.
+func (s *Store) ListActiveAlerts(limit int) ([]Alert, error) {
+	return s.queryAlerts(`WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT ?`, limit)
+}
+
 // queryAlerts selects alerts with the given WHERE/ORDER tail.
 func (s *Store) queryAlerts(tail string, args ...any) ([]Alert, error) {
 	rows, err := s.db.Query(`SELECT id, rule, severity, subject, message, status, created_at, COALESCE(acked_at,''), COALESCE(acked_by,''),

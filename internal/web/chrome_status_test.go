@@ -30,8 +30,8 @@ func (f *fakeAttn) ListPolicyActions(status string, _ int) ([]store.PolicyAction
 	}
 	return nil, nil
 }
-func (f *fakeAttn) ListAlerts() ([]store.Alert, error) {
-	out := make([]store.Alert, f.alerts)
+func (f *fakeAttn) ListActiveAlerts(limit int) ([]store.Alert, error) {
+	out := make([]store.Alert, min(f.alerts, limit))
 	for i := range out {
 		out[i].Status = "active"
 	}
