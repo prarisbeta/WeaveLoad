@@ -322,3 +322,23 @@ func TestClearTable_RetriesMappedKey(t *testing.T) {
 		t.Fatalf("commands = %q", got)
 	}
 }
+
+func TestShowCache(t *testing.T) {
+	sock := fakeSocket(t, func(cmd string) string {
+		if cmd != "show cache" {
+			t.Errorf("unexpected command: %q", cmd)
+		}
+		return "0x7f9f: gui_https_oms (shctx:0x7f9f, available blocks:16384)\n" +
+			"0x7f9f0c8 hash:2472264982 vary:0x0000000000000000 size:284 (1 blocks), refcount:0, expire:3598\n" +
+			"0x7f9f4f8 hash:4035320078 vary:0x0000000000000000000000000000000000000000 size:5000 (5 blocks), refcount:0, expire:10\n" +
+			"0x7f9f4f9 hash:1 vary:0x0 size:900 (1 blocks), refcount:0, expire:-3\n" +
+			"0x703e: gui_http_oms (shctx:0x703e, available blocks:8192)\n\n"
+	})
+	got, err := New(sock).ShowCache()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got["gui_https_oms"] != (CacheUse{Objects: 2, Bytes: 6 * 1024}) || got["gui_http_oms"] != (CacheUse{}) {
+		t.Errorf("got %+v", got)
+	}
+}
