@@ -59,14 +59,21 @@ itu, dan dinyatakan begitu di halaman.
 Hanya ekstensi dari daftar ini (sama dengan `StaticExtensions`) yang bisa
 dipilih. Video dan audio umumnya lebih besar dari objek maksimal.
 
-### Daftar file dari cache
+### Lihat file di cache
 
-Per pool, 50 file yang paling sering dijawab cache: domain, path, jumlah hit,
-byte, dan waktu terakhir. Sumbernya log HAProxy dalam 24 jam terakhir, jadi ini
-file yang **sudah disajikan** dari cache, bukan isi memori saat ini.
-`show cache` hanya memberi hash, bukan alamat. File yang tersimpan tetapi belum
-pernah dipakai lagi tidak muncul. Query string dibuang dari path karena bisa
-berisi token.
+Tiap pool punya tombol **Lihat file** yang membuka halaman daftar file.
+
+- Kolom: domain, path, jenis, ukuran, jumlah hit, byte dihemat, terakhir
+  dipakai.
+- Cari berdasarkan path, saring per domain dan jenis file, urutkan per hit,
+  ukuran, atau waktu. 50 baris per halaman.
+- Tautan **Buka** membuka alamat file di tab baru.
+
+Sumbernya log HAProxy dalam 24 jam terakhir, jadi ini file yang **sudah
+disajikan** dari cache, bukan isi memori saat ini. `show cache` hanya memberi
+hash, bukan alamat. File yang tersimpan tetapi belum pernah dipakai lagi tidak
+muncul, dan file yang sudah kedaluwarsa masih bisa muncul. Halaman menyatakan
+hal ini. Query string dibuang dari path karena bisa berisi token.
 
 Pool HTTP dan HTTPS dari situs yang sama (`http_oms`, `https_oms`) adalah dua
 pool dan diatur masing-masing.
@@ -157,6 +164,8 @@ Unit (Go):
 - mengubah satu pool tidak menyentuh pool lain;
 - ekstensi di luar daftar dan pilihan kosong ditolak;
 - daftar file: hit dijumlah per domain dan path, query string dibuang;
+- daftar file: cari, saring, urutkan, dan halaman; path dari log ditampilkan
+  sebagai teks, tidak dijalankan sebagai HTML;
 - menerapkan dua kali tidak menggandakan blok; mematikan mengembalikan
   konfigurasi asal;
 - backend mode TCP tidak disentuh;
