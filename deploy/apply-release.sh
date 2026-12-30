@@ -60,6 +60,13 @@ if [ -f "$REL/bin/konsolgw-vpnd" ]; then
     if [ $vpn_changed -eq 1 ] && systemctl is-active --quiet konsolgw-vpnd; then
       systemctl daemon-reload
       systemctl restart konsolgw-vpnd || fail "restart konsolgw-vpnd"
+      # "restart" succeeds even when the process dies at once.
+      vpn_up=0
+      for _ in 1 2 3 4 5; do
+        sleep 1
+        /usr/local/bin/konsolgw-vpnd status 2>/dev/null | grep -q '"Running":true' && { vpn_up=1; break; }
+      done
+      [ $vpn_up -eq 1 ] || fail "the VPN did not come back"
     fi
   fi
 fi

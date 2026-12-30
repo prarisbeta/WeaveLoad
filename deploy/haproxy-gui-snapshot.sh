@@ -117,6 +117,11 @@ do_restore() {
   echo "    undo with: sudo haproxy-gui-snapshot restore \$(basename \$(ls -1t $SNAP_DIR/snap-*pre-restore*.tar.gz | head -1) .tar.gz)"
 
   systemctl stop "$SERVICE" 2>/dev/null || true
+  # A tunnel installed after the snapshot would keep running, with every device
+  # let in and nothing left to revoke them with.
+  if grep -qxF /etc/systemd/system/konsolgw-vpnd.service "$work/ABSENT"; then
+    systemctl disable --now konsolgw-vpnd 2>/dev/null || true
+  fi
   # Remove what the snapshot did not have.
   local f d
   while IFS= read -r f; do [ -n "$f" ] && rm -f -- "$f"; done < "$work/ABSENT"

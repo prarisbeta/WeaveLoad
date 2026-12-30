@@ -90,6 +90,13 @@ func run(path string) error {
 	if err := os.WriteFile("/proc/sys/net/ipv4/conf/"+iface+"/forwarding", []byte("0\n"), 0o644); err != nil {
 		return fmt.Errorf("matikan penerusan: %w", err)
 	}
+	// The setting above is rewritten whenever net.ipv4.ip_forward changes, so a
+	// routing rule holds the line too: what arrives on wg0 and is not for this
+	// server is refused. Local delivery comes first (rule 0, table local).
+	_ = ip("rule", "del", "pref", "100", "iif", iface) // left by a previous run
+	if err := ip("rule", "add", "pref", "100", "iif", iface, "prohibit"); err != nil {
+		return err
+	}
 	if err := ip("addr", "add", s.ServerIP()+"/24", "dev", iface); err != nil {
 		return err
 	}
@@ -113,7 +120,8 @@ func run(path string) error {
 	case <-stop:
 		return nil
 	case <-dev.Wait():
-		return nil
+		// An error exit, so systemd starts the tunnel again.
+		return errors.New("perangkat " + iface + " tertutup")
 	case err := <-failed:
 		return err
 	}

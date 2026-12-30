@@ -74,7 +74,19 @@ func TestAddRemove_PushToDevice(t *testing.T) {
 	if err != nil || json.Unmarshal([]byte(out), &p) != nil || p.IP != "10.77.1.2" || !strings.Contains(d.applied, "allowed_ip=10.77.1.2/32") {
 		t.Fatalf("%v %q applied=%q", err, out, d.applied)
 	}
-	if _, err := run1(d, path, "remove", "laptop"); err != nil || strings.Contains(d.applied, "allowed_ip=") {
+	onlyOne := func() {
+		t.Helper()
+		// replace_peers or listen_port would drop every other admin's session.
+		for _, bad := range []string{"replace_peers", "listen_port", "private_key"} {
+			if strings.Contains(d.applied, bad) {
+				t.Errorf("change resets the tunnel: %q", d.applied)
+			}
+		}
+	}
+	onlyOne()
+	_, err = run1(d, path, "remove", "laptop")
+	onlyOne()
+	if err != nil || !strings.Contains(d.applied, "remove=true") || strings.Contains(d.applied, "allowed_ip=") {
 		t.Errorf("%v applied=%q", err, d.applied)
 	}
 }

@@ -21,7 +21,7 @@ cp bin/haproxy-gui bin/konsolgw-mcp bin/konsolgw-vpnd "$DIST/bin/"
 # The WAF agent binary is built separately; when present it ships in the release.
 [ -f bin/waf-agent ] && cp bin/waf-agent "$DIST/bin/"
 cp deploy/*.sh deploy/*.service deploy/*.example deploy/*.snippet deploy/*.html deploy/sudoers.haproxy-gui "$DIST/deploy/"
-rm "$DIST/deploy/vpn-itest.sh" # a developer's test, not for servers
+rm "$DIST/deploy/"*-itest.sh # developers' tests, not for servers
 if [ -d "deploy/errors" ]; then
   cp -r deploy/errors "$DIST/deploy/"
 fi

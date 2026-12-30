@@ -28,6 +28,25 @@ func (s State) UAPI() (string, error) {
 	return b.String(), nil
 }
 
+// AddUAPI lets one device in and RemoveUAPI revokes one. A running tunnel is
+// changed one device at a time: sending UAPI() again would drop every session.
+func AddUAPI(p Peer) (string, error) {
+	pub, err := decodeKey(p.PublicKey)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("public_key=%x\nreplace_allowed_ips=true\nallowed_ip=%s/32\n", pub, p.IP), nil
+}
+
+// RemoveUAPI: see AddUAPI.
+func RemoveUAPI(p Peer) (string, error) {
+	pub, err := decodeKey(p.PublicKey)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("public_key=%x\nremove=true\n", pub), nil
+}
+
 // PeerStatus is what the running tunnel knows about one device.
 type PeerStatus struct {
 	LastHandshake    time.Time // zero: never connected

@@ -60,7 +60,8 @@ func GenerateKey() (priv, pub string, err error) {
 // decodeKey accepts exactly the 44 characters of a base64 32-byte key.
 func decodeKey(k string) ([]byte, error) {
 	b, err := base64.StdEncoding.DecodeString(k)
-	if err != nil || len(k) != 44 || len(b) != 32 {
+	// Re-encoding refuses the other spellings Go decodes to the same bytes.
+	if err != nil || len(b) != 32 || base64.StdEncoding.EncodeToString(b) != k {
 		return nil, errors.New("kunci tidak sah")
 	}
 	return b, nil
@@ -84,6 +85,9 @@ func NewState(subnet, endpoint string) (State, error) {
 	p, err := netip.ParsePrefix(subnet)
 	if err != nil || !p.Addr().Is4() || p.Bits() != 24 || p.Masked() != p {
 		return State{}, fmt.Errorf("jaringan %q harus IPv4 /24, misalnya 10.77.1.0/24", subnet)
+	}
+	if !p.Addr().IsPrivate() {
+		return State{}, fmt.Errorf("jaringan %q bukan jaringan privat (10/8, 172.16/12, 192.168/16)", subnet)
 	}
 	if !endpointRE.MatchString(endpoint) {
 		return State{}, fmt.Errorf("alamat server %q tidak sah", endpoint)

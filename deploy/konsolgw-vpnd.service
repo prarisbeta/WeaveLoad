@@ -5,7 +5,7 @@ After=network.target
 [Service]
 Type=simple
 ExecStart=/usr/local/bin/konsolgw-vpnd run
-Restart=on-failure
+Restart=always
 RestartSec=2s
 # Root: it creates wg0 and sets its address. Only what systemd 219 understands.
 NoNewPrivileges=true

@@ -26,6 +26,10 @@ chmod 755 "$BIN"
 if [ -f "$STATE" ]; then
   echo "NOTE  $STATE exists: network and address stay as they were"
 else
+  # A network this server already routes would be pulled into the tunnel.
+  inside=$(ip -4 route show table main root "$1" 2>/dev/null || true)
+  around=$(ip -4 route show table main match "$1" 2>/dev/null | grep -v '^default' || true)
+  [ -z "$inside$around" ] || die "$1 overlaps a route of this server, pick another network: $inside $around"
   "$BIN" init "$1" "$2"
 fi
 

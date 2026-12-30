@@ -58,12 +58,12 @@ func command(args []string, path string, apply func(string) error, get func() (s
 		if strings.ContainsFunc(rest[2], unicode.IsControl) || len(rest[2]) > 254 {
 			return errors.New("email tidak sah")
 		}
-		return change(path, apply, out, func(s vpn.State) (vpn.State, vpn.Peer, error) {
+		return change(path, apply, vpn.AddUAPI, out, func(s vpn.State) (vpn.State, vpn.Peer, error) {
 			return s.Add(rest[0], rest[1], rest[2], time.Now())
 		})
 
 	case cmd == "remove" && len(rest) == 1:
-		return change(path, apply, out, func(s vpn.State) (vpn.State, vpn.Peer, error) {
+		return change(path, apply, vpn.RemoveUAPI, out, func(s vpn.State) (vpn.State, vpn.Peer, error) {
 			return s.Remove(rest[0])
 		})
 
@@ -91,14 +91,14 @@ func command(args []string, path string, apply func(string) error, get func() (s
 
 // change edits the state and the running tunnel together: when the tunnel
 // refuses, nothing is written, so a revoke never only looks done.
-func change(path string, apply func(string) error, out io.Writer, edit func(vpn.State) (vpn.State, vpn.Peer, error)) error {
+func change(path string, apply func(string) error, delta func(vpn.Peer) (string, error), out io.Writer, edit func(vpn.State) (vpn.State, vpn.Peer, error)) error {
 	var peer vpn.Peer
 	_, err := vpn.Update(path, func(s vpn.State) (vpn.State, error) {
 		next, p, err := edit(s)
 		if err != nil {
 			return s, err
 		}
-		text, err := next.UAPI()
+		text, err := delta(p)
 		if err != nil {
 			return s, err
 		}
