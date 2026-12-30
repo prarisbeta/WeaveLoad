@@ -115,8 +115,20 @@ func Parse(content string) Config {
 		}
 	}
 
+	inCache := false
 	for i, raw := range strings.Split(content, "\n") {
 		text := strings.TrimRight(raw, "\r")
+		// The cache block at the end of a backend is not part of the body an
+		// edit may append to; a server added later belongs above it.
+		if t := strings.TrimSpace(text); t != text && strings.HasPrefix(t, CacheBegin) {
+			inCache = true
+		}
+		if inCache {
+			inCache = strings.TrimSpace(text) != CacheEnd
+			if directive(text) != "server" {
+				continue
+			}
+		}
 		if cur != nil {
 			if m := rateLimitMarkerRE.FindStringSubmatch(strings.TrimSpace(text)); m != nil {
 				rps, _ := strconv.Atoi(m[1])
