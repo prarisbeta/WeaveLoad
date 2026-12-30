@@ -28,7 +28,8 @@ Berhasil bila, pada domain yang diaktifkan:
   orang"**. Pilihan kedua mengabaikan cookie, dan diberi peringatan: jangan
   aktifkan bila situs menyajikan file pribadi berdasarkan login cookie.
 - Pengaturan bersama: ukuran total (bawaan 64 MB), objek maksimal (512 KB),
-  umur maksimal (1 jam).
+  umur maksimal (1 jam). Formulir menolak ukuran total di luar 1–512 MB dan
+  objek maksimal yang lebih dari setengah ukuran total.
 - Sakelar **Kompresi gzip**, berlaku untuk semua situs (lihat "Kompresi").
 - Angka per domain: persentase hit dan byte dari cache. Angka bersama: jumlah
   objek tersimpan dan memori terpakai.
