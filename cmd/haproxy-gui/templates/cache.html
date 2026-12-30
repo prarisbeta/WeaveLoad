@@ -85,8 +85,27 @@
 {{define "cache_preview.html"}}
 {{if .Error}}<p class="notice-bad panel" role="alert">{{.Error}}</p>
 {{else}}
-  <pre>{{if .Config}}{{.Config}}{{else}}Blok cache pool ini dihapus dari konfigurasi.{{end}}</pre>
-  {{if .Validation.OK}}<p class="notice-ok panel">Konfigurasi valid.</p><button type="submit" class="primary">Terapkan</button>
-  {{else}}<p class="notice-bad panel">Konfigurasi tidak valid, tidak bisa diterapkan.</p><pre>{{.Validation.Output}}</pre>{{end}}
+  {{if .Validation.OK}}
+  <div class="panel notice-ok cache-result">
+    <div><strong>Konfigurasi valid.</strong><p class="hint">Belum diterapkan. HAProxy dimuat ulang saat diterapkan.</p></div>
+    <button type="submit" class="primary">Terapkan</button>
+  </div>
+  {{else}}<p class="notice-bad panel" role="alert">Konfigurasi tidak valid, tidak bisa diterapkan.</p><pre>{{.Validation.Output}}</pre>{{end}}
+  <dl class="cache-figures">
+    {{with .Spec}}
+    {{if .Cache}}
+    <div><dt>File yang disimpan</dt><dd>{{len .Extensions}} jenis ekstensi</dd></div>
+    <div><dt>Domain</dt><dd>{{range $i, $d := .Domains}}{{if $i}}, {{end}}{{$d}}{{else}}Semua domain di pool ini{{end}}</dd></div>
+    <div><dt>Pengunjung ber-cookie</dt><dd>{{if .Shared}}Ikut memakai cache{{else}}Tidak memakai cache{{end}}</dd></div>
+    <div><dt>Memori</dt><dd>{{.SizeMB}} MB, objek maks {{.ObjectKB}} KB</dd></div>
+    <div><dt>Umur maksimal</dt><dd>{{.MaxAgeSec}} detik</dd></div>
+    {{else}}<div><dt>Cache file statis</dt><dd>Mati</dd></div>{{end}}
+    <div><dt>Kompresi gzip</dt><dd>{{if .Gzip}}Aktif{{else}}Mati{{end}}</dd></div>
+    {{end}}
+  </dl>
+  <details class="cache-config">
+    <summary>Lihat konfigurasi yang akan ditulis</summary>
+    <pre>{{if .Config}}{{.Config}}{{else}}Blok cache pool ini dihapus dari konfigurasi.{{end}}</pre>
+  </details>
 {{end}}
 {{end}}

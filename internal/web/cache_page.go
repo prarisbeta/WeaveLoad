@@ -186,6 +186,7 @@ type cachePreview struct {
 	Config     string // the lines that will be in the backend
 	Error      string
 	Validation poolResult
+	Spec       haproxycfg.CacheSpec // as submitted, for the summary
 }
 
 // Preview is POST /api/cache/{pool}/preview: nothing is changed.
@@ -194,12 +195,12 @@ func (p *CachePage) Preview(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid form body", http.StatusBadRequest)
 		return
 	}
-	var out cachePreview
+	out := cachePreview{Spec: cacheSpecFromForm(r)}
 	content, err := p.Service.Config.Active()
 	if err == nil {
 		var updated string
 		pool := r.PathValue("pool")
-		if updated, err = haproxycfg.SetCache(content, pool, cacheSpecFromForm(r)); err == nil {
+		if updated, err = haproxycfg.SetCache(content, pool, out.Spec); err == nil {
 			out.Config = haproxycfg.CacheText(updated, pool)
 			v, verr := p.Service.Config.Validate(updated)
 			out.Validation, err = poolResult{OK: v.OK, Output: v.Output}, verr

@@ -777,6 +777,8 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .cache-nums { display: flex; flex-wrap: wrap; gap: 12px; }
 .cache-nums label { display: flex; flex-direction: column; gap: 4px; }
 .cache-warn { padding: 8px 12px; border-radius: var(--radius-control); margin: 0; font-size: 13px; }
-.cache-preview pre { overflow-x: auto; max-width: 100%; }
+.cache-preview pre { overflow: auto; max-width: 100%; max-height: 360px; white-space: pre; word-break: normal; }
+.cache-result { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.cache-result p { margin: 0; }
 .cache-form textarea { min-height: 0; }
 .cache-path { overflow-wrap: anywhere; min-width: 160px; }

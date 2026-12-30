@@ -261,6 +261,7 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 	cachePage := &web.CachePage{Service: &web.PoolService{Config: fileConfig{cached}, Templates: realTemplates(t)}, Templates: realTemplates(t), LogPath: cacheLog(t)}
 	mux.HandleFunc("GET /cache", cachePage.Page)
 	mux.HandleFunc("GET /cache/{pool}/files", cachePage.Files)
+	mux.HandleFunc("POST /api/cache/{pool}/preview", cachePage.Preview)
 	mux.Handle("POST /api/pools/{name}/members/preview", &web.PoolMemberPreview{PoolService: svc})
 	mux.Handle("POST /api/pools/{name}/members/edit/preview", &web.PoolMemberEditPreview{PoolService: svc})
 	mux.Handle("POST /api/pools/new/preview", &web.PoolNewPreview{PoolService: svc})
@@ -297,6 +298,9 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"cache.html", http.MethodGet, "/cache", nil, "Kosongkan cache"},
 		{"cache_pool", http.MethodGet, "/cache", nil, "Atur https_oms"},
 		{"cache_files.html", http.MethodGet, "/cache/https_oms/files", nil, "/assets/app.css"},
+		{"cache_preview.html", http.MethodPost, "/api/cache/https_oms/preview",
+			url.Values{"cache": {"1"}, "ext": {".css"}, "size": {"16"}, "object": {"512"}, "age": {"3600"}},
+			`<details class="cache-config">`},
 		{"nodes_health_tile", http.MethodGet, "/nodes", nil, `id="node-healthy"`},
 		{"preview.html", http.MethodPost, "/api/pools/https_oms/members/preview",
 			url.Values{"name": {"node03"}, "host": {"192.168.200.120"}, "port": {"443"}, "clone_from": {"node01"}},
