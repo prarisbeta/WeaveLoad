@@ -125,10 +125,13 @@ func acceptTime(raw string) time.Time {
 
 func parseLine(raw string) Line {
 	l := Line{Raw: raw, Time: acceptTime(raw)}
-	if m := statusRE.FindStringSubmatch(raw); m != nil {
-		l.StatusCode, _ = strconv.Atoi(m[1])
-	}
-	if m := httplogRE.FindStringSubmatch(raw); m != nil {
+	m := matchHTTPLog(raw)
+	if m == nil {
+		if s := statusRE.FindStringSubmatch(raw); s != nil {
+			l.StatusCode, _ = strconv.Atoi(s[1])
+		}
+	} else {
+		l.StatusCode, _ = strconv.Atoi(m[11])
 		l.ClientIP = CanonicalIP(m[1])
 		l.Frontend = m[3]
 		l.Backend = m[4]
@@ -155,6 +158,22 @@ func parseLine(raw string) Line {
 		l.Path = normalizePath(m[18])
 	}
 	return l
+}
+
+// httplogAtRE is httplogRE held to where it starts. An unanchored search tries
+// every position of the syslog prefix and costs many times the match itself.
+var httplogAtRE = regexp.MustCompile("^(?:" + httplogRE.String() + ")")
+
+// matchHTTPLog applies httplogRE, first at the word before the accept date,
+// which is the client address on every ordinary line.
+func matchHTTPLog(raw string) []string {
+	if i := strings.Index(raw, " ["); i > 0 {
+		start := strings.LastIndexByte(raw[:i], ' ') + 1
+		if m := httplogAtRE.FindStringSubmatch(raw[start:]); m != nil {
+			return m
+		}
+	}
+	return httplogRE.FindStringSubmatch(raw)
 }
 
 // CanonicalIP writes an IPv4-mapped IPv6 address ("::ffff:18.141.238.237",
@@ -244,7 +263,11 @@ func Read(path string, filter Filter) ([]Line, error) {
 	keyword := strings.ToLower(strings.TrimSpace(filter.Keyword))
 	wantDate := !filter.Date.IsZero()
 
-	window := make([]Line, 0, limit)
+	// Only the lines that are returned get parsed: parsing costs far more than
+	// reading, and a day's log holds many times the limit. A host filter has to
+	// parse to know the host.
+	var window []Line
+	var raws []string
 	var lastTime time.Time
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 64*1024), 1<<20)
@@ -263,11 +286,20 @@ func Read(path string, filter Filter) ([]Line, error) {
 		if keyword != "" && !strings.Contains(strings.ToLower(raw), keyword) {
 			continue
 		}
-		l := parseLine(raw)
-		if wantDate && (l.Time.IsZero() || !sameDay(l.Time, filter.Date)) {
+		if wantDate {
+			if t := acceptTime(raw); t.IsZero() || !sameDay(t, filter.Date) {
+				continue
+			}
+		}
+		if filter.Host == "" {
+			raws = append(raws, raw)
+			if len(raws) > limit {
+				raws = raws[1:]
+			}
 			continue
 		}
-		if filter.Host != "" && NormalizeHost(l.Host) != filter.Host {
+		l := parseLine(raw)
+		if NormalizeHost(l.Host) != filter.Host {
 			continue
 		}
 		window = append(window, l)
@@ -277,6 +309,12 @@ func Read(path string, filter Filter) ([]Line, error) {
 	}
 	if err := sc.Err(); err != nil {
 		return nil, err
+	}
+	if filter.Host == "" {
+		window = make([]Line, len(raws))
+		for i, raw := range raws {
+			window[i] = parseLine(raw)
+		}
 	}
 	reverse(window)
 	return window, nil

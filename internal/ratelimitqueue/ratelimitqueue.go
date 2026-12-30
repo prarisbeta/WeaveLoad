@@ -79,7 +79,7 @@ func Extract(path string, since time.Time, limitedPools map[string]bool, blockSt
 	if len(limitedPools) == 0 {
 		return nil, newest, nil
 	}
-	lines, err := haproxylog.Read(path, haproxylog.Filter{Date: time.Now(), Limit: 5000})
+	lines, err := haproxylog.Read(path, haproxylog.Filter{Date: time.Now(), Since: since, Limit: 5000})
 	if err != nil {
 		return nil, since, err
 	}

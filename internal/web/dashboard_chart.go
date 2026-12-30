@@ -159,7 +159,7 @@ func (cc *chartCache) get(logPath string, now time.Time) requestChart {
 	if !cc.at.IsZero() && now.Sub(cc.at) < chartTTL {
 		return cc.data
 	}
-	lines, err := haproxylog.Read(logPath, haproxylog.Filter{Date: now, Limit: seriesLogLines})
+	lines, err := haproxylog.Read(logPath, haproxylog.Filter{Date: now, Since: now.Add(-(chartMinutes + 1) * time.Minute), Limit: seriesLogLines})
 	if err != nil {
 		return requestChart{}
 	}
