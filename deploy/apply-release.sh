@@ -45,10 +45,24 @@ step "3/6 install binaries, root helpers, sudoers, unit"
 visudo -cf "$HERE/sudoers.haproxy-gui" || fail "sudoers file failed validation"
 install -o root -g root -m 755 "$REL/bin/haproxy-gui" /usr/local/bin/haproxy-gui || fail "install haproxy-gui"
 install -o root -g root -m 755 "$REL/bin/konsolgw-mcp" /usr/local/bin/konsolgw-mcp || fail "install konsolgw-mcp"
-for h in apply restart install-cert remove-cert waf; do
+for h in apply restart install-cert remove-cert waf vpn; do
   install -o root -g root -m 750 "$HERE/haproxy-gui-$h.sh" "/usr/local/sbin/haproxy-gui-$h" || fail "install helper $h"
 done
 install -o root -g root -m 440 "$HERE/sudoers.haproxy-gui" /etc/sudoers.d/haproxy-gui || fail "install sudoers"
+# The admin VPN is switched on by install-vpn.sh; here only an existing one is
+# brought up to date, and its tunnel restarted when the binary changed.
+if [ -f "$REL/bin/konsolgw-vpnd" ]; then
+  vpn_changed=0
+  cmp -s "$REL/bin/konsolgw-vpnd" /usr/local/bin/konsolgw-vpnd || vpn_changed=1
+  install -o root -g root -m 755 "$REL/bin/konsolgw-vpnd" /usr/local/bin/konsolgw-vpnd || fail "install konsolgw-vpnd"
+  if [ -f /etc/systemd/system/konsolgw-vpnd.service ]; then
+    install -o root -g root -m 644 "$HERE/konsolgw-vpnd.service" /etc/systemd/system/konsolgw-vpnd.service || fail "install the VPN unit"
+    if [ $vpn_changed -eq 1 ] && systemctl is-active --quiet konsolgw-vpnd; then
+      systemctl daemon-reload
+      systemctl restart konsolgw-vpnd || fail "restart konsolgw-vpnd"
+    fi
+  fi
+fi
 # Keep servers switched off from the GUI across a plain "systemctl restart
 # haproxy", a reboot or a crash (dump on stop + every 30 seconds).
 bash "$HERE/install-server-state.sh" || fail "install the server-state persistence"

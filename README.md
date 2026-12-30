@@ -83,6 +83,22 @@ No `make` on Windows Git Bash? Run `bash release.sh` instead — same steps.
    sqlite3 /var/lib/haproxy-gui/app.db "UPDATE users SET role='admin' WHERE email='you@cni.net.id';"
    ```
 
+## Admin VPN (optional)
+
+A WireGuard tunnel to this server only, managed on the GUI's VPN page
+(super admin and platform admin). Run once per server, after
+`apply-release.sh`, with a network of its own for each server:
+
+```
+sudo bash deploy/install-vpn.sh 10.77.1.0/24 <public-ip>
+```
+
+It needs `/dev/net/tun` and UDP 51820 reachable from outside. A device's
+private key is shown once, when it is added, and is not kept. The server key
+and the device list live in `/etc/haproxy-gui/vpn/state.json` (root only);
+restoring an older snapshot also brings back devices revoked since then, so
+check the VPN page after a rollback. Nothing else is closed by installing it.
+
 ## Why IP, not a domain
 
 There's no `haproxy-gui.cni.net.id` (or similar) registered, and the person

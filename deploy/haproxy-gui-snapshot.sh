@@ -29,6 +29,9 @@ FILES=(
   /usr/local/sbin/haproxy-gui-remove-cert
   /usr/local/sbin/haproxy-gui-waf
   /usr/local/sbin/haproxy-gui-save-state
+  /usr/local/bin/konsolgw-vpnd
+  /usr/local/sbin/haproxy-gui-vpn
+  /etc/systemd/system/konsolgw-vpnd.service
   /etc/systemd/system/haproxy.service.d/gui-server-state.conf
   /etc/systemd/system/haproxy-gui-save-state.service
   /etc/systemd/system/haproxy-gui-save-state.timer
@@ -42,7 +45,7 @@ FILES=(
   /var/lib/haproxy-gui/app.db-shm
 )
 # Directories restored exactly (files added after the snapshot are removed).
-DIRS=(/etc/haproxy/ssl /etc/haproxy/errors /etc/haproxy/maps)
+DIRS=(/etc/haproxy/ssl /etc/haproxy/errors /etc/haproxy/maps /etc/haproxy-gui/vpn)
 
 die() { echo "error: $*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "run as root (sudo)"
@@ -124,6 +127,8 @@ do_restore() {
   tar -xzpf "$archive" -C / --exclude=PRESENT --exclude=ABSENT --exclude=DIRS --exclude=INFO
   systemctl daemon-reload
   if "$HAPROXY_BIN" -c -q -f "$ACTIVE_CFG"; then systemctl reload haproxy; else echo "warning: restored haproxy.cfg fails 'haproxy -c'; HAProxy not reloaded" >&2; fi
+  # The tunnel holds its devices in memory: make it read the restored ones.
+  systemctl try-restart konsolgw-vpnd 2>/dev/null || true
   systemctl start "$SERVICE"
   sleep 1
   systemctl --no-pager --lines=0 status "$SERVICE" | head -4 || true

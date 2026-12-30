@@ -12,15 +12,16 @@ echo "==> building bin/haproxy-gui (linux/amd64, static) at $VER"
 MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD":/src -w /src \
   -v gocache:/root/.cache/go-build -v gomod:/go/pkg/mod \
   -e GOOS=linux -e GOARCH=amd64 -e CGO_ENABLED=0 \
-  "$IMG" sh -c "go build -trimpath -ldflags='-s -w -X main.version=${VER} -X main.licensePublicKey=${LICENSE_PUBKEY:-}' -o bin/haproxy-gui ./cmd/haproxy-gui && go build -trimpath -ldflags='-s -w' -o bin/konsolgw-mcp ./cmd/konsolgw-mcp"
+  "$IMG" sh -c "go build -trimpath -ldflags='-s -w -X main.version=${VER} -X main.licensePublicKey=${LICENSE_PUBKEY:-}' -o bin/haproxy-gui ./cmd/haproxy-gui && go build -trimpath -ldflags='-s -w' -o bin/konsolgw-mcp ./cmd/konsolgw-mcp && go build -trimpath -ldflags='-s -w' -o bin/konsolgw-vpnd ./cmd/konsolgw-vpnd"
 
 DIST="dist/haproxy-gui-${VER}"
 rm -rf "dist/haproxy-gui-${VER}" "dist/haproxy-gui-${VER}.tar.gz" "dist/haproxy-gui-${VER}.tar.gz.sha256"
 mkdir -p "$DIST/bin" "$DIST/deploy"
-cp bin/haproxy-gui bin/konsolgw-mcp "$DIST/bin/"
+cp bin/haproxy-gui bin/konsolgw-mcp bin/konsolgw-vpnd "$DIST/bin/"
 # The WAF agent binary is built separately; when present it ships in the release.
 [ -f bin/waf-agent ] && cp bin/waf-agent "$DIST/bin/"
 cp deploy/*.sh deploy/*.service deploy/*.example deploy/*.snippet deploy/*.html deploy/sudoers.haproxy-gui "$DIST/deploy/"
+rm "$DIST/deploy/vpn-itest.sh" # a developer's test, not for servers
 if [ -d "deploy/errors" ]; then
   cp -r deploy/errors "$DIST/deploy/"
 fi
