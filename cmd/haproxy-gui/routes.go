@@ -36,6 +36,7 @@ import (
 	"haproxy-gui/internal/threatintel"
 	"haproxy-gui/internal/timemachine"
 	"haproxy-gui/internal/traffic"
+	"haproxy-gui/internal/vpn"
 	"haproxy-gui/internal/waf"
 	"haproxy-gui/internal/web"
 )
@@ -190,6 +191,13 @@ func buildRoutes(d routeDeps) http.Handler {
 
 	certsHandler := &web.CertsHandler{Certs: d.certs, Templates: d.templates}
 	mux.Handle("GET /certs", chain(certsHandler, requireAuth))
+
+	// The admin VPN: a device added here reaches this server itself, so only
+	// those who manage users may add one.
+	vpnPage := &web.VPNPage{Control: vpn.Control{Script: "/usr/local/sbin/haproxy-gui-vpn", SudoBin: d.cfg.SudoBin}, Audit: d.store, Templates: d.templates}
+	mux.Handle("GET /vpn", chain(http.HandlerFunc(vpnPage.Page), requireAuth, requireManageUsers))
+	mux.Handle("POST /api/vpn/add", chain(http.HandlerFunc(vpnPage.Add), requireAuth, requireManageUsers, auth.RequireCSRF))
+	mux.Handle("POST /api/vpn/remove", chain(http.HandlerFunc(vpnPage.Remove), requireAuth, requireManageUsers, auth.RequireCSRF))
 
 	// /logs and /traffic share one cache, so the log is scanned once at a time.
 	logCache := &traffic.WindowCache{}

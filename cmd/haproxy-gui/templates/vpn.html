@@ -1,0 +1,55 @@
+{{define "vpn.html"}}{{template "chrome_header" .}}{{template "vpn_content" .}}{{template "chrome_footer" .}}{{end}}
+
+{{define "vpn_content"}}
+<h1>{{t .Language "nav_vpn"}}</h1>
+<p class="hint">Perangkat admin yang boleh masuk ke server ini lewat WireGuard. Hanya server ini yang dicapai lewat VPN; internet perangkat tidak ikut lewat.</p>
+{{if .Notice}}<p class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="panel notice-bad" role="alert">{{.Error}}</p>{{end}}
+{{if not .Status.Running}}<p class="panel notice-warn">VPN tidak berjalan di server ini. Pasang sekali dari folder rilis: <code>sudo bash deploy/install-vpn.sh &lt;jaringan/24&gt; &lt;ip-publik&gt;</code></p>{{end}}
+
+{{with .New}}
+<section class="panel notice-ok vpn-new">
+  <h3>Profil untuk {{.Name}}</h3>
+  <p><strong>Simpan sekarang.</strong> Profil ini memuat kunci privat dan tidak bisa ditampilkan lagi.</p>
+  <div class="vpn-profile">
+    <textarea readonly rows="9" aria-label="Profil WireGuard">{{.Config}}</textarea>
+    {{if .QR}}<img src="{{.QR}}" alt="Kode QR profil {{.Name}}" width="260" height="260">{{end}}
+  </div>
+  <p class="hint">Di komputer: salin teks ke file <code>gateway.conf</code>, lalu impor di aplikasi WireGuard. Di ponsel: pindai kode QR.</p>
+</section>
+{{end}}
+
+{{if .Status.Running}}
+<form class="panel stack-form" method="post" action="/api/vpn/add">
+  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+  <label>Nama perangkat <input type="text" name="name" required maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]*" placeholder="laptop-budi"></label>
+  <button type="submit" class="primary">Tambah perangkat</button>
+</form>
+{{end}}
+
+<div class="panel table-scroll">
+  <table>
+    <thead><tr><th>Perangkat</th><th>Alamat VPN</th><th>Jabat tangan terakhir</th><th>Diterima</th><th>Dikirim</th><th>Ditambahkan oleh</th><th></th></tr></thead>
+    <tbody>
+      {{range .Status.Peers}}
+      <tr>
+        <td>{{.Name}}</td>
+        <td>{{.IP}}</td>
+        <td>{{if .LastHandshake.IsZero}}belum pernah{{else}}{{.LastHandshake.Format "02 Jan 15:04"}}{{end}}</td>
+        <td>{{bytes .RxBytes}}</td>
+        <td>{{bytes .TxBytes}}</td>
+        <td>{{.CreatedBy}}</td>
+        <td><form method="post" action="/api/vpn/remove" data-confirm="Cabut {{.Name}}? Sambungannya langsung putus.">
+          <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+          <input type="hidden" name="name" value="{{.Name}}">
+          <button type="submit" class="danger">Cabut</button>
+        </form></td>
+      </tr>
+      {{else}}
+      <tr><td colspan="7">Belum ada perangkat.</td></tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{if .Status.Peers}}<p class="hint">Bila sebuah perangkat tetap "belum pernah" setelah disambungkan, periksa apakah UDP {{.Status.Port}} dibuka di jaringan depan server.</p>{{end}}
+{{end}}

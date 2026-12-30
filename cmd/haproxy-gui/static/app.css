@@ -782,3 +782,11 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .cache-result p { margin: 0; }
 .cache-form textarea { min-height: 0; }
 .cache-path { overflow-wrap: anywhere; min-width: 160px; }
+
+.stack-form label { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0 0 12px; }
+.stack-form input, .stack-form textarea { max-width: 100%; }
+.stack-form textarea { width: 100%; min-height: 0; }
+
+.vpn-profile { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.vpn-profile textarea { flex: 1 1 320px; min-width: 0; min-height: 0; }
+.vpn-profile img { max-width: 100%; height: auto; image-rendering: pixelated; border: 12px solid #fff; border-radius: var(--radius-control); box-sizing: border-box; }

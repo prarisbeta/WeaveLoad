@@ -20,6 +20,7 @@ import (
 	"haproxy-gui/internal/haproxycfg"
 	"haproxy-gui/internal/policy"
 	"haproxy-gui/internal/store"
+	"haproxy-gui/internal/vpn"
 	"haproxy-gui/internal/waf"
 	"haproxy-gui/internal/web"
 )
@@ -260,6 +261,9 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 	cached := cachedConfig(t, string(cfgBytes))
 	cachePage := &web.CachePage{Service: &web.PoolService{Config: fileConfig{cached}, Templates: realTemplates(t)}, Templates: realTemplates(t), LogPath: cacheLog(t)}
 	mux.HandleFunc("GET /cache", cachePage.Page)
+	vpnPage := &web.VPNPage{Control: cannedVPN{}, Audit: noopAudit{}, Templates: realTemplates(t)}
+	mux.HandleFunc("GET /vpn", vpnPage.Page)
+	mux.HandleFunc("POST /api/vpn/add", vpnPage.Add)
 	mux.HandleFunc("GET /cache/{pool}/files", cachePage.Files)
 	mux.HandleFunc("POST /api/cache/{pool}/preview", cachePage.Preview)
 	mux.Handle("POST /api/pools/{name}/members/preview", &web.PoolMemberPreview{PoolService: svc})
@@ -298,6 +302,8 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		{"cache.html", http.MethodGet, "/cache", nil, "Kosongkan cache"},
 		{"cache_pool", http.MethodGet, "/cache", nil, "Atur https_oms"},
 		{"cache_flush_route", http.MethodGet, "/cache", nil, `action="/api/cache-flush"`},
+		{"vpn.html", http.MethodGet, "/vpn", nil, "laptop-budi"},
+		{"vpn_new.html", http.MethodPost, "/api/vpn/add", url.Values{"name": {"ponsel"}}, "data:image/png;base64,"},
 		{"cache_files.html", http.MethodGet, "/cache/https_oms/files", nil, "/assets/app.css"},
 		{"cache_preview.html", http.MethodPost, "/api/cache/https_oms/preview",
 			url.Values{"cache": {"1"}, "ext": {".css"}, "size": {"16"}, "object": {"512"}, "age": {"3600"}},
@@ -412,6 +418,19 @@ func TestPoolPagesRenderWithRealTemplates(t *testing.T) {
 		}
 	}
 }
+
+// cannedVPN is a running tunnel with one device that has connected.
+type cannedVPN struct{}
+
+func (cannedVPN) Status() (vpn.Status, error) {
+	return vpn.Status{Running: true, ServerPublicKey: "q1o6s6o3m0n8sQm3Y0m6o6o3m0n8sQm3Y0m6o6o3m0k=", Endpoint: "103.31.159.8", Port: 51820, ServerIP: "10.77.1.1",
+		Peers: []vpn.DeviceStatus{{Peer: vpn.Peer{Name: "laptop-budi", IP: "10.77.1.2", CreatedBy: "admin@cni.net.id"},
+			PeerStatus: vpn.PeerStatus{LastHandshake: time.Now(), RxBytes: 5 << 20, TxBytes: 9 << 20}}}}, nil
+}
+func (cannedVPN) Add(name, pub, _ string) (vpn.Peer, error) {
+	return vpn.Peer{Name: name, PublicKey: pub, IP: "10.77.1.3"}, nil
+}
+func (cannedVPN) Remove(string) error { return nil }
 
 // cannedWAF is a reachable agent with one rule set and some traffic.
 type cannedWAF struct{}
