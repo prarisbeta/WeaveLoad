@@ -116,6 +116,17 @@ http-response cache-store gui_https_oms if { var(txn.gc) -m bool } !{ res.hdr(Se
 
 Aturan yang tidak boleh dilanggar:
 
+- Hanya respons bertipe statis yang disimpan (CSS, JavaScript, gambar, font,
+  video, audio). Akhiran alamat saja bukan bukti: `/akun/x.css` bisa dijawab
+  halaman pribadi. JSON dan HTML tidak pernah disimpan.
+- Permintaan dengan `Authorization`, `X-Api-Key`, `X-Auth-Token`, atau
+  `X-Access-Token` tidak memakai cache.
+- Cookie sticky yang disisipkan HAProxy sendiri tidak dihitung bila ia
+  satu-satunya cookie.
+- Blok yang penanda akhirnya hilang atau berisi baris tulisan tangan tidak
+  ditulis ulang; GUI menolak dan menjelaskan alasannya.
+- Menghapus pool menghapus blok dan bagian `cache`-nya lebih dulu.
+
 - Blok berada di backend dan paling akhir. `cache-use` di frontend akan
   menjawab sebelum aturan blokir di backend dijalankan. Aturan batas laju
   disisipkan di awal backend, jadi tetap mendahului.

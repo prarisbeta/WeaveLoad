@@ -205,3 +205,61 @@ func TestSetCache_WithRateLimit(t *testing.T) {
 		t.Errorf("removing the cache damaged the limit:\n%s", noCache)
 	}
 }
+
+func TestDeletePool_RemovesItsCache(t *testing.T) {
+	for _, pool := range []string{"http_oms", "https_oms", "empty_pool"} {
+		on := mustCache(t, cacheCfg, pool, cacheSpec(nil))
+		out, err := DeletePool(on, pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out, "gui_") || strings.Contains(out, CacheBegin) || strings.Contains(out, "gc_") {
+			t.Errorf("%s: cache left behind:\n%s", pool, out)
+		}
+	}
+}
+
+func TestSetCache_OnlyStaticContentTypes(t *testing.T) {
+	b := backendText(mustCache(t, cacheCfg, "http_oms", cacheSpec(func(s *CacheSpec) { s.Shared = true })), "http_oms")
+	if !strings.Contains(b, "acl gc_type") || strings.Contains(b, "text/html") || strings.Contains(b, "json") {
+		t.Fatalf("no type list:\n%s", b)
+	}
+	for _, l := range strings.Split(b, "\n") {
+		if strings.Contains(l, "set-header Cache-Control") || strings.Contains(l, "cache-store") {
+			if !strings.Contains(l, " gc_type ") {
+				t.Errorf("type not checked: %s", l)
+			}
+		}
+	}
+	for _, h := range []string{"Authorization", "X-Api-Key", "X-Auth-Token", "X-Access-Token"} {
+		if !strings.Contains(b, "req.hdr("+h+") -m found") {
+			t.Errorf("%s not excluded:\n%s", h, b)
+		}
+	}
+}
+
+func TestSetCache_StickyCookieAloneStillCaches(t *testing.T) {
+	cfg := strings.Replace(cacheCfg, "backend https_oms\n", "backend https_oms\n        cookie SRV insert indirect nocache\n", 1)
+	b := backendText(mustCache(t, cfg, "https_oms", cacheSpec(nil)), "https_oms")
+	for _, want := range []string{"req.cook(SRV) -m found", "req.cook_cnt eq 1", "!gc_auth gc_sticky gc_one_cookie"} {
+		if !strings.Contains(b, want) {
+			t.Errorf("missing %q:\n%s", want, b)
+		}
+	}
+}
+
+func TestSetCache_DamagedBlockIsRefused(t *testing.T) {
+	on := mustCache(t, cacheCfg, "http_oms", cacheSpec(nil))
+	noEnd := strings.Replace(on, cacheIndent+CacheEnd+"\n", "", 1)
+	added := strings.Replace(on, cacheIndent+CacheEnd, cacheIndent+"http-request deny if { path /secret.css }\n"+cacheIndent+CacheEnd, 1)
+	for name, cfg := range map[string]string{"no end": noEnd, "hand line": added} {
+		if len(Parse(cfg).Pools) != 4 {
+			t.Errorf("%s: parser lost pools: %d", name, len(Parse(cfg).Pools))
+		}
+		for _, s := range []CacheSpec{cacheSpec(nil), cacheSpec(func(s *CacheSpec) { s.Cache = false })} {
+			if _, err := SetCache(cfg, "http_oms", s); err == nil {
+				t.Errorf("%s: cache=%v accepted", name, s.Cache)
+			}
+		}
+	}
+}

@@ -40,6 +40,9 @@ func TestSummarize(t *testing.T) {
 		t.Fatal(err)
 	}
 	since := time.Date(2026, 12, 30, 10, 1, 0, 0, time.Local)
+	if err := os.Chtimes(log, since.Add(time.Hour), since.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
 	got, err := Summarize(context.Background(), log, since, map[string][]string{"https_oms": {".css"}})
 	if err != nil {
 		t.Fatal(err)
@@ -66,5 +69,22 @@ func TestSummarize(t *testing.T) {
 	}
 	if files["b.id /a.css"].Hits != 1 {
 		t.Errorf("host not normalised: %+v", p.Files)
+	}
+}
+
+func TestSummarize_SkipsFilesOlderThanSince(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "haproxy.log")
+	now := time.Date(2026, 12, 30, 10, 30, 0, 0, time.Local)
+	for path, mod := range map[string]time.Time{log: now, log + ".1": now.Add(-48 * time.Hour)} {
+		if err := os.WriteFile(path, []byte(line(5, "GET /a.css", "<CACHE>", "a.id", 10)+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, mod, mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := Summarize(context.Background(), log, now.Add(-24*time.Hour), map[string][]string{"https_oms": {".css"}})
+	if err != nil || got["https_oms"].Hits != 1 {
+		t.Errorf("hits = %d, %v", got["https_oms"].Hits, err)
 	}
 }

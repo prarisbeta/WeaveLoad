@@ -617,6 +617,10 @@ func DeletePool(content, pool string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("kelompok %q tidak ditemukan di konfigurasi", pool)
 	}
+	// The cache block and its section go first: lastBodyLine stops short of the
+	// block, which would otherwise move into the section above.
+	content = removeCache(content, pool)
+	p, _ = Parse(content).Pool(pool)
 	lines := strings.Split(content, "\n")
 	start := p.headerLine
 	end := p.lastBodyLine

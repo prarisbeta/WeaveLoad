@@ -3,6 +3,7 @@ package haproxycfg
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,7 +21,14 @@ const (
 	CacheMaxTotalMB = 512
 
 	cacheIndent = "        "
+
+	// staticTypes are the response types the cache may hold. JSON is left out,
+	// so source maps served as JSON are not cached.
+	staticTypes = "text/css text/javascript application/javascript application/x-javascript image/ font/ video/ audio/ application/font application/x-font application/vnd.ms-fontobject"
 )
+
+// credentialHeaders mark a request as belonging to someone.
+var credentialHeaders = []string{"Authorization", "X-Api-Key", "X-Auth-Token", "X-Access-Token"}
 
 // CacheSpec is one pool's cache and compression settings.
 type CacheSpec struct {
@@ -104,6 +112,11 @@ func SetCache(content, pool string, spec CacheSpec) (string, error) {
 	if !ok {
 		return content, fmt.Errorf("kelompok %q tidak ditemukan di konfigurasi", pool)
 	}
+	// Saving rewrites the block, so one that was edited by hand is left alone
+	// rather than have those lines (a deny rule, say) disappear.
+	if err := checkCacheBlock(content, pool); err != nil {
+		return content, err
+	}
 	clean := removeCache(content, pool)
 	if !spec.Cache && !spec.Gzip {
 		return clean, nil
@@ -119,7 +132,7 @@ func SetCache(content, pool string, spec CacheSpec) (string, error) {
 	cr := strings.Contains(content, "\r\n")
 	lines := strings.Split(clean, "\n")
 	out := slices.Clone(lines[:p.lastBodyLine+1])
-	out = append(out, withCR(cacheRules(pool, spec), cr)...)
+	out = append(out, withCR(cacheRules(pool, spec, stickyCookie(clean, pool)), cr)...)
 	out = append(out, lines[p.lastBodyLine+1:]...)
 
 	if spec.Cache {
@@ -150,11 +163,14 @@ func withCR(lines []string, cr bool) []string {
 
 // cacheRules is the block at the end of the backend. It must stay last:
 // cache-use answers from the cache and no later http-request rule runs.
-func cacheRules(pool string, s CacheSpec) []string {
+func cacheRules(pool string, s CacheSpec, sticky string) []string {
 	name := CacheName(pool)
 	lines := []string{fmt.Sprintf("%s cache=%t gzip=%t shared=%t size=%d object=%d age=%d ext=%s domains=%s",
 		CacheBegin, s.Cache, s.Gzip, s.Shared, s.SizeMB, s.ObjectKB, s.MaxAgeSec,
 		strings.Join(s.Extensions, ","), strings.Join(s.Domains, ","))}
+	if sticky != "" {
+		lines[0] += " sticky=" + sticky
+	}
 	if s.Cache {
 		lines = append(lines, "filter cache "+name)
 	}
@@ -170,17 +186,31 @@ func cacheRules(pool string, s CacheSpec) []string {
 		}
 		lines = append(lines,
 			"acl gc_static    path_end -i "+strings.Join(s.Extensions, " "),
-			"acl gc_get       method GET",
-			"acl gc_auth      req.hdr(Authorization) -m found")
-		if !s.Shared {
-			lines = append(lines, "acl gc_cookie    req.hdr(Cookie) -m found")
-			cond = append(cond, "!gc_cookie")
+			"acl gc_get       method GET")
+		for _, h := range credentialHeaders {
+			lines = append(lines, "acl gc_auth      req.hdr("+h+") -m found")
 		}
+		set := "http-request set-var(txn.gc) bool(true) if "
+		if s.Shared {
+			lines = append(lines, set+strings.Join(cond, " "))
+		} else {
+			lines = append(lines, "acl gc_cookie    req.hdr(Cookie) -m found",
+				set+strings.Join(cond, " ")+" !gc_cookie")
+			// The balancer's own cookie says which server, not who: a visitor
+			// carrying only that one is still anonymous.
+			if sticky != "" {
+				lines = append(lines, "acl gc_sticky    req.cook("+sticky+") -m found",
+					"acl gc_one_cookie req.cook_cnt eq 1",
+					set+strings.Join(cond, " ")+" gc_sticky gc_one_cookie")
+			}
+		}
+		// The address alone is not proof: "/account/x.css" can answer with the
+		// visitor's own page. Only static content types are stored.
 		lines = append(lines,
-			"http-request set-var(txn.gc) bool(true) if "+strings.Join(cond, " "),
 			"http-request cache-use "+name+" if { var(txn.gc) -m bool }",
-			fmt.Sprintf(`http-response set-header Cache-Control "public, max-age=%d" if { var(txn.gc) -m bool } { status 200 } !{ res.hdr(Cache-Control) -m found } !{ res.hdr(Set-Cookie) -m found }`, s.MaxAgeSec),
-			"http-response cache-store "+name+" if { var(txn.gc) -m bool } !{ res.hdr(Set-Cookie) -m found } !{ res.hdr(Cache-Control) -m sub -i private no-store no-cache }")
+			"acl gc_type      res.hdr(Content-Type) -m beg -i "+staticTypes,
+			fmt.Sprintf(`http-response set-header Cache-Control "public, max-age=%d" if { var(txn.gc) -m bool } gc_type { status 200 } !{ res.hdr(Cache-Control) -m found } !{ res.hdr(Set-Cookie) -m found }`, s.MaxAgeSec),
+			"http-response cache-store "+name+" if { var(txn.gc) -m bool } gc_type !{ res.hdr(Set-Cookie) -m found } !{ res.hdr(Cache-Control) -m sub -i private no-store no-cache }")
 	}
 	lines = append(lines, CacheEnd)
 	for i := range lines {
@@ -194,10 +224,14 @@ func cacheRules(pool string, s CacheSpec) []string {
 func removeCache(content, pool string) string {
 	lines := strings.Split(content, "\n")
 	out := make([]string, 0, len(lines))
-	section, skip := "", false
+	section, skip, inTop := "", false, false
 	for _, l := range lines {
 		t := strings.TrimSpace(l)
-		if _, ok := sectionHeader(strings.TrimRight(l, "\r")); ok && !skip {
+		kind, header := sectionHeader(strings.TrimRight(l, "\r"))
+		if header && skip && !(inTop && kind == "cache") {
+			skip = false // the end marker is gone: never drop another section
+		}
+		if header && !skip {
 			f := strings.Fields(l)
 			section = ""
 			if f[0] == "backend" && len(f) > 1 {
@@ -207,12 +241,12 @@ func removeCache(content, pool string) string {
 		top := l == strings.TrimLeft(l, " \t")
 		switch {
 		case !skip && strings.HasPrefix(t, CacheBegin) && top && t == CacheBegin+" section="+pool:
-			skip = true
+			skip, inTop = true, true
 			if n := len(out); n > 0 && strings.TrimSpace(out[n-1]) == "" {
 				out = out[:n-1]
 			}
 		case !skip && strings.HasPrefix(t, CacheBegin) && !top && section == pool:
-			skip = true
+			skip, inTop = true, false
 		case skip && t == CacheEnd:
 			skip = false
 		case !skip || directive(l) == "server":
@@ -330,4 +364,65 @@ func CacheText(content, pool string) string {
 		added = append(added, strings.TrimRight(l, "\r"))
 	}
 	return strings.TrimSpace(strings.Join(added, "\n"))
+}
+
+var cookieNameRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
+
+// stickyCookie is the name of the cookie HAProxy itself inserts to keep a
+// visitor on one server, "" when the pool has none. A "prefix" or "rewrite"
+// cookie belongs to the application and does not count.
+func stickyCookie(content, pool string) string {
+	lines, start, end, ok := poolBodyRange(content, pool)
+	if !ok {
+		return ""
+	}
+	for i := start; i <= end && i < len(lines); i++ {
+		f := strings.Fields(lines[i])
+		if len(f) > 2 && f[0] == "cookie" && cookieNameRE.MatchString(f[1]) && slices.Contains(f[2:], "insert") &&
+			!slices.Contains(f[2:], "prefix") && !slices.Contains(f[2:], "rewrite") {
+			return f[1]
+		}
+	}
+	return ""
+}
+
+// checkCacheBlock reports a backend block the GUI cannot safely rewrite: its
+// end marker is missing, or it holds lines the GUI did not write. Server lines
+// are kept by removal, so they do not count.
+func checkCacheBlock(content, pool string) error {
+	p, ok := Parse(content).Pool(pool)
+	if !ok {
+		return nil
+	}
+	spec, ok := CacheOf(content, pool)
+	if !ok {
+		return nil
+	}
+	damaged := fmt.Errorf("blok cache di %s sudah diubah dengan tangan; pindahkan baris tambahan ke atas %q atau pulihkan penanda akhirnya", pool, CacheBegin)
+	ours := map[string]bool{}
+	inside := false
+	for _, l := range strings.Split(content, "\n")[p.headerLine+1:] {
+		if _, next := sectionHeader(strings.TrimRight(l, "\r")); next {
+			break
+		}
+		t := strings.TrimSpace(l)
+		switch {
+		case strings.HasPrefix(t, CacheBegin):
+			sticky := ""
+			for _, f := range strings.Fields(t) {
+				if v, ok := strings.CutPrefix(f, "sticky="); ok {
+					sticky = v
+				}
+			}
+			for _, r := range cacheRules(pool, spec, sticky) {
+				ours[strings.TrimSpace(r)] = true
+			}
+			inside = true
+		case inside && t == CacheEnd:
+			return nil
+		case inside && t != "" && directive(l) != "server" && !ours[t]:
+			return damaged
+		}
+	}
+	return damaged
 }

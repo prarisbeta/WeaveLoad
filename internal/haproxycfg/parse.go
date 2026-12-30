@@ -123,6 +123,9 @@ func Parse(content string) Config {
 		if t := strings.TrimSpace(text); t != text && strings.HasPrefix(t, CacheBegin) {
 			inCache = true
 		}
+		if f := strings.Fields(text); inCache && len(f) > 0 && text[0] != ' ' && text[0] != '\t' && sectionKeywords[f[0]] {
+			inCache = false // the end marker is gone: later sections still count
+		}
 		if inCache {
 			inCache = strings.TrimSpace(text) != CacheEnd
 			if directive(text) != "server" {

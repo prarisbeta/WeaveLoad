@@ -48,6 +48,8 @@ func Summarize(ctx context.Context, logPath string, since time.Time, exts map[st
 	if err != nil {
 		return nil, err
 	}
+	// Rotations last written before the window hold nothing for it.
+	files = slices.DeleteFunc(files, func(f haproxylog.ArchiveFile) bool { return !f.To.IsZero() && f.To.Before(since) })
 	index := map[string]map[[2]string]int{}
 	_, err = haproxylog.ScanArchive(ctx, files, since, time.Time{}, func(l haproxylog.Line) error {
 		want := exts[l.Backend]
