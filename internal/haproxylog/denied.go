@@ -36,6 +36,11 @@ func DeniedCounts(path string, status int, since time.Time, ips map[string]bool)
 		if !strings.Contains(raw, needle) {
 			continue
 		}
+		// Parsing costs far more than reading the client address, and only
+		// listed clients count.
+		if a, ok := clientAddr(raw); !ok || !ips[a.String()] {
+			continue
+		}
 		l := parseLine(raw)
 		if l.StatusCode != status || l.Server != "<NOSRV>" || !ips[l.ClientIP] {
 			continue

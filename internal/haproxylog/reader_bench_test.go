@@ -30,3 +30,19 @@ func BenchmarkReadDay(b *testing.B) {
 		}
 	}
 }
+
+// The blocked tab: a day's log where many lines carry the status, few from a
+// listed address.
+func BenchmarkDeniedCounts(b *testing.B) {
+	path := filepath.Join(b.TempDir(), "haproxy.log")
+	line := strings.Replace(benchLine, " 200 1234 ", " 403 1234 ", 1)
+	if err := os.WriteFile(path, []byte(strings.Repeat(line+"\n", 100000)), 0o600); err != nil {
+		b.Fatal(err)
+	}
+	ips := map[string]bool{"203.0.113.9": true}
+	for i := 0; i < b.N; i++ {
+		if _, err := DeniedCounts(path, 403, time.Time{}, ips); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
