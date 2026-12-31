@@ -266,7 +266,7 @@ func sectionMode(content, pool string) string {
 	defaults, own, kind, name := "tcp", "", "", ""
 	for _, l := range strings.Split(content, "\n") {
 		if k, ok := sectionHeader(strings.TrimRight(l, "\r")); ok {
-			if name == pool && kind == "backend" {
+			if name == pool && (kind == "backend" || kind == "listen") {
 				break
 			}
 			kind, name, own = k, "", ""
@@ -282,7 +282,7 @@ func sectionMode(content, pool string) string {
 			switch {
 			case kind == "defaults":
 				defaults = f[1]
-			case kind == "backend" && name == pool:
+			case (kind == "backend" || kind == "listen") && name == pool:
 				own = f[1]
 			}
 		}
