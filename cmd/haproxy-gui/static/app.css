@@ -692,6 +692,12 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 .geo-rule-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .geo-rule-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .geo-rule-actions form { margin: 0; }
+.geo-rules .notice-warn { border: 1px solid var(--warn); border-radius: 6px; padding: 8px 10px; }
+.geo-list-fields { display: flex; flex-direction: column; gap: 6px; }
+.geo-form .hint { margin: 0; }
+.geo-form:has(#geo-match option[value="rest"]:checked) .geo-list-fields { display: none; }
+.geo-form:not(:has(#geo-match option[value="rest"]:checked)) .geo-rest-note { display: none; }
+.geo-form:has(#geo-scope option[value="all"]:checked) .geo-pools { display: none; }
 .geo-form textarea { min-height: 0; }
 .challenge-form textarea { min-height: 0; max-width: 460px; }
 .geo-form button { align-self: flex-start; margin-top: 8px; }

@@ -975,13 +975,31 @@ document.addEventListener("click", function (e) {
   show(load());
 })();
 
-// A search box with data-filter-list hides the choices that do not match.
+// A search box with data-filter-list hides the choices that do not match, and
+// data-chosen-for names what is ticked, hidden or not.
 document.addEventListener("input", function (evt) {
   var id = evt.target.getAttribute && evt.target.getAttribute("data-filter-list");
   var list = id && document.getElementById(id);
   if (!list) return;
   var query = evt.target.value.trim().toLowerCase();
+  var shown = 0;
   Array.prototype.forEach.call(list.children, function (item) {
     item.hidden = item.textContent.toLowerCase().indexOf(query) < 0;
+    if (!item.hidden) shown++;
   });
+  var empty = list.parentNode.querySelector(".geo-empty");
+  if (empty) empty.hidden = shown > 0;
+});
+// Enter in the search box must not send the whole form.
+document.addEventListener("keydown", function (evt) {
+  if (evt.key === "Enter" && evt.target.hasAttribute && evt.target.hasAttribute("data-filter-list")) evt.preventDefault();
+});
+document.addEventListener("change", function (evt) {
+  var list = evt.target.closest && evt.target.closest("[id]");
+  var out = list && document.querySelector('[data-chosen-for="' + list.id + '"]');
+  if (!out) return;
+  var names = Array.prototype.map.call(list.querySelectorAll("input:checked"), function (box) {
+    return box.parentNode.textContent.trim();
+  });
+  out.textContent = "Dipilih: " + names.join(", ");
 });

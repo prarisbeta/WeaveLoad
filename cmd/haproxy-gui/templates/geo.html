@@ -20,6 +20,7 @@
 {{if not .LoadError}}
 <div class="panel">
   <h3>Aturan</h3>
+  {{if and .CanSave .Rules}}<p><a href="#geo-form">Tambah atau ubah aturan</a></p>{{end}}
   <ul class="geo-rules">
     {{range .Rules}}
     <li>
@@ -38,9 +39,9 @@
       {{if $.CanSave}}
       <div class="geo-rule-actions">
         <a class="btn" href="/security/geo?edit={{.ID}}#geo-form">Ubah</a>
-        <form method="post" action="/api/geo/delete" data-confirm="Hapus aturan ini? HAProxy dimuat ulang.">
+        <form method="post" action="/api/geo/delete" data-confirm="Hapus aturan #{{.ID}}? HAProxy dimuat ulang.">
           <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="return" value="/security/geo"><input type="hidden" name="id" value="{{.ID}}">
-          <button type="submit">Hapus</button>
+          <button type="submit" class="danger">Hapus</button>
         </form>
       </div>
       {{end}}
@@ -71,23 +72,26 @@
         <option value="list" {{if eq .Form.Match "list"}}selected{{end}}>Negara atau jaringan di bawah</option>
         <option value="rest" {{if eq .Form.Match "rest"}}selected{{end}}>Semua pengunjung lain (hanya catat)</option>
       </select>
-      <p class="hint">"Semua pengunjung lain": hampir setiap permintaan akan tercatat, database tumbuh jauh lebih cepat.</p>
+      <p class="hint geo-rest-note">"Semua pengunjung lain": hampir setiap permintaan akan tercatat, database tumbuh jauh lebih cepat.</p>
+      <div class="geo-list-fields">
       <label for="geo-search">Cari negara</label>
       <input id="geo-search" type="search" data-filter-list="geo-countries" autocomplete="off">
       <div id="geo-countries" class="geo-checks geo-countries" role="group" aria-label="Negara">
         {{range .Form.Countries}}<label><input type="checkbox" name="country" value="{{.Code}}" {{if .Chosen}}checked{{end}}> {{.Name}} ({{.Code}})</label>{{end}}
       </div>
+      <p class="hint geo-empty" hidden>Tidak ada negara yang cocok.</p>
+      <p class="hint geo-chosen" aria-live="polite" data-chosen-for="geo-countries">Dipilih: {{range .Form.Countries}}{{if .Chosen}}{{.Name}} ({{.Code}}) {{end}}{{end}}</p>
       <label for="geo-asns">Nomor jaringan (ASN), satu per baris</label>
       <textarea id="geo-asns" name="asns" rows="3" placeholder="AS64500">{{.Form.ASNs}}</textarea>
+      </div>
       <label for="geo-scope">Berlaku di</label>
       <select id="geo-scope" name="scope">
         <option value="all" {{if eq .Form.Scope "all"}}selected{{end}}>Semua pool</option>
         <option value="pools" {{if eq .Form.Scope "pools"}}selected{{end}}>Pool tertentu</option>
       </select>
-      <div class="geo-checks" role="group" aria-label="Pool">
+      <div class="geo-checks geo-pools" role="group" aria-label="Pool">
         {{range .Form.Pools}}<label><input type="checkbox" name="pool" value="{{.Name}}" {{if .Chosen}}checked{{end}}> {{.Name}}</label>{{end}}
       </div>
-      <p class="hint">Centang pool hanya dipakai jika "Pool tertentu" dipilih.</p>
       <button type="submit" class="primary">Simpan aturan</button>
     </fieldset>
   </form>

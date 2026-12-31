@@ -143,6 +143,15 @@ func TestGeoPageListsRules(t *testing.T) {
 	if out := renderGeoRules(t, store.RoleSuperAdmin, "/security/geo", renamed, geoPageRules); !strings.Contains(out, "Masih berlaku di web2") {
 		t.Error("renamed pool not reported")
 	}
+	for _, want := range []string{
+		`class="danger"`, `data-confirm="Hapus aturan #1? HAProxy dimuat ulang."`, `href="#geo-form"`,
+		`class="geo-list-fields"`, `class="geo-checks geo-pools"`, `class="hint geo-rest-note"`,
+		`data-chosen-for="geo-countries">Dipilih: Russia (RU)`, "Tidak ada negara yang cocok",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("design: missing %q", want)
+		}
+	}
 	viewer := renderGeoRules(t, store.RoleViewer, "/security/geo", config, geoPageRules)
 	if !strings.Contains(viewer, "China (CN)") || strings.Contains(viewer, `action="/api/geo`) {
 		t.Error("viewer must see the rules and no forms")
