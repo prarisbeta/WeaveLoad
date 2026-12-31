@@ -169,6 +169,9 @@ var httplogAtRE = regexp.MustCompile("^(?:" + httplogRE.String() + ")")
 func matchHTTPLog(raw string) []string {
 	if i := strings.Index(raw, " ["); i > 0 {
 		start := strings.LastIndexByte(raw[:i], ' ') + 1
+		if m := splitHTTPLog(raw[start:]); m != nil {
+			return m
+		}
 		if m := httplogAtRE.FindStringSubmatch(raw[start:]); m != nil {
 			return m
 		}
