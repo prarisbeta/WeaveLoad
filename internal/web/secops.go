@@ -84,10 +84,13 @@ type attention struct {
 	// action ran and has not expired. It is information, not something that
 	// waits for a decision, so it does not count in Total.
 	Blocked []store.PolicyAction
+	// AlertCount and IncidentCount are the true totals; the lists above stop
+	// at attentionLimit.
+	AlertCount, IncidentCount int
 }
 
 // Total is the number of items waiting for someone.
-func (a attention) Total() int { return len(a.Pending) + len(a.Alerts) + len(a.Incidents) }
+func (a attention) Total() int { return len(a.Pending) + a.AlertCount + a.IncidentCount }
 
 // collectAttention gathers pending policy actions, active alerts and open or
 // investigating incidents, each capped at attentionLimit.
@@ -104,12 +107,18 @@ func collectAttention(s SecopsStore) (attention, error) {
 		return a, err
 	}
 
+	a.AlertCount, err = s.CountActiveAlerts()
+	if err != nil {
+		return a, err
+	}
+
 	for _, status := range []string{"open", "investigating"} {
-		list, _, err := s.ListIncidents(store.IncidentFilter{Status: status, Limit: attentionLimit})
+		list, total, err := s.ListIncidents(store.IncidentFilter{Status: status, Limit: attentionLimit})
 		if err != nil {
 			return a, err
 		}
 		a.Incidents = append(a.Incidents, list...)
+		a.IncidentCount += total
 	}
 	if len(a.Incidents) > attentionLimit {
 		a.Incidents = a.Incidents[:attentionLimit]
@@ -263,7 +272,7 @@ func (h *SecopsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		BlockedAll:    blockedCount,
 		OtherBlocks:   others,
 		Trend:         trend,
-		Tiles:         secopsTiles{Alerts: len(a.Alerts), Incidents: len(a.Incidents), Blocked: blockedCount, Events: trend.Total},
+		Tiles:         secopsTiles{Alerts: a.AlertCount, Incidents: a.IncidentCount, Blocked: blockedCount, Events: trend.Total},
 		Recent:        recentAlerts(a, recentAlertsLimit),
 	})
 }

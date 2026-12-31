@@ -42,7 +42,7 @@
 </div>
 
 <div class="panel" id="recent-alerts">
-  <h3 class="attn-title">Peringatan terbaru <span class="badge badge-warn">{{len .Attention.Alerts}}</span></h3>
+  <h3 class="attn-title">Peringatan terbaru <span class="badge badge-warn">{{num .Attention.AlertCount}}</span></h3>
   {{if .Recent}}
   <div class="table-scroll">
     <table>
@@ -79,8 +79,8 @@
 
 <nav class="pill-tabs" aria-label="Perhatian" role="tablist">
   <a role="tab" class="pill-tab{{if eq .Tab "pending"}} current{{end}}" aria-selected="{{if eq .Tab "pending"}}true{{else}}false{{end}}" href="/secops?tab=pending">Aksi menunggu persetujuan <span class="badge badge-warn">{{len .Attention.Pending}}</span></a>
-  <a role="tab" class="pill-tab{{if eq .Tab "alerts"}} current{{end}}" aria-selected="{{if eq .Tab "alerts"}}true{{else}}false{{end}}" href="/secops?tab=alerts">Peringatan aktif <span class="badge badge-warn">{{len .Attention.Alerts}}</span></a>
-  <a role="tab" class="pill-tab{{if eq .Tab "incidents"}} current{{end}}" aria-selected="{{if eq .Tab "incidents"}}true{{else}}false{{end}}" href="/secops?tab=incidents">Insiden terbuka <span class="badge badge-warn">{{len .Attention.Incidents}}</span></a>
+  <a role="tab" class="pill-tab{{if eq .Tab "alerts"}} current{{end}}" aria-selected="{{if eq .Tab "alerts"}}true{{else}}false{{end}}" href="/secops?tab=alerts">Peringatan aktif <span class="badge badge-warn">{{num .Attention.AlertCount}}</span></a>
+  <a role="tab" class="pill-tab{{if eq .Tab "incidents"}} current{{end}}" aria-selected="{{if eq .Tab "incidents"}}true{{else}}false{{end}}" href="/secops?tab=incidents">Insiden terbuka <span class="badge badge-warn">{{num .Attention.IncidentCount}}</span></a>
   <a role="tab" class="pill-tab{{if eq .Tab "blocked"}} current{{end}}" aria-selected="{{if eq .Tab "blocked"}}true{{else}}false{{end}}" href="/secops?tab=blocked">IP diblokir <span class="badge">{{.BlockedAll}}</span></a>
 </nav>
 

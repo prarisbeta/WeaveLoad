@@ -11,6 +11,7 @@ import (
 // AlertLister is the subset of store needed to list and acknowledge alerts.
 type AlertLister interface {
 	ListActiveAlerts(limit int) ([]store.Alert, error)
+	CountActiveAlerts() (int, error)
 	AckAlert(id int64, userEmail string) error
 }
 

@@ -29,4 +29,7 @@ func TestListActiveAlerts_NewestActiveOnlyUpToLimit(t *testing.T) {
 	if len(got) != 2 || got[0].ID != ids[3] || got[1].ID != ids[1] {
 		t.Fatalf("got %+v", got)
 	}
+	if n, err := s.CountActiveAlerts(); err != nil || n != 3 {
+		t.Fatalf("count = %d, %v; want 3", n, err)
+	}
 }

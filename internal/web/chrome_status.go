@@ -15,7 +15,10 @@ import (
 type ChromeStatus struct {
 	Known     bool
 	Connected bool
-	Attention int
+	Attention int // Pending + Alerts + Incidents
+	Pending   int
+	Alerts    int
+	Incidents int
 	ShowBell  bool
 }
 
@@ -67,6 +70,7 @@ func NewChromeProbe(stats StatsSource, attn SecopsStore, ttl time.Duration, now 
 				a, err := collectAttention(attn)
 				if err == nil {
 					cached.Attention = a.Total()
+					cached.Pending, cached.Alerts, cached.Incidents = len(a.Pending), a.AlertCount, a.IncidentCount
 				}
 			}
 			at = now()

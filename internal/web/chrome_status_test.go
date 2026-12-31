@@ -37,7 +37,8 @@ func (f *fakeAttn) ListActiveAlerts(limit int) ([]store.Alert, error) {
 	}
 	return out, nil
 }
-func (f *fakeAttn) AckAlert(int64, string) error { return nil }
+func (f *fakeAttn) CountActiveAlerts() (int, error) { return f.alerts, nil }
+func (f *fakeAttn) AckAlert(int64, string) error    { return nil }
 func (f *fakeAttn) ListIncidents(store.IncidentFilter) ([]store.Incident, int, error) {
 	return nil, 0, nil
 }
@@ -78,6 +79,15 @@ func TestChromeProbe_CountsAttention(t *testing.T) {
 	p := NewChromeProbe(&probeStats{}, &fakeAttn{pending: 2, alerts: 1}, 0, time.Now)
 	if s := p(probeReq(store.RolePlatformAdmin)); !s.ShowBell || s.Attention != 3 {
 		t.Fatalf("want bell with 3, got %+v", s)
+	}
+}
+
+// The list is cut at attentionLimit; the badge must not be.
+func TestChromeProbe_CountsPastTheListLimit(t *testing.T) {
+	p := NewChromeProbe(&probeStats{}, &fakeAttn{alerts: attentionLimit + 70}, 0, time.Now)
+	s := p(probeReq(store.RolePlatformAdmin))
+	if s.Attention != attentionLimit+70 || s.Alerts != attentionLimit+70 {
+		t.Fatalf("want %d, got %+v", attentionLimit+70, s)
 	}
 }
 

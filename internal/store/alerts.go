@@ -41,6 +41,13 @@ func (s *Store) ListActiveAlerts(limit int) ([]Alert, error) {
 	return s.queryAlerts(`WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT ?`, limit)
 }
 
+// CountActiveAlerts is how many alerts nobody has handled, past any list limit.
+func (s *Store) CountActiveAlerts() (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT count(*) FROM alerts WHERE status = 'active'`).Scan(&n)
+	return n, err
+}
+
 // queryAlerts selects alerts with the given WHERE/ORDER tail.
 func (s *Store) queryAlerts(tail string, args ...any) ([]Alert, error) {
 	rows, err := s.db.Query(`SELECT id, rule, severity, subject, message, status, created_at, COALESCE(acked_at,''), COALESCE(acked_by,''),

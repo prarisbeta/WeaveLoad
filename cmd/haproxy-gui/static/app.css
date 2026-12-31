@@ -111,8 +111,12 @@ a { color: var(--accent); }
 .app-header { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 10px 24px 0; min-width: 0; }
 .status-badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); }
 .status-badge.bad { background: var(--bad-soft); color: var(--bad); }
-.bell { position: relative; text-decoration: none; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); }
-.bell-count { position: absolute; top: 4px; right: 4px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--bad); color: var(--surface); font-size: 11px; text-align: center; }
+.header-btn { width: 44px; height: 44px; min-height: 44px; padding: 0; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); cursor: pointer; }
+.header-btn:hover { background: var(--surface-2); }
+.icon-sun, :root[data-theme="light"] .icon-moon { display: none; }
+:root[data-theme="light"] .icon-sun { display: block; }
+.bell { position: relative; text-decoration: none; }
+.bell-count { position: absolute; top: -6px; right: -6px; line-height: 18px; font-variant-numeric: tabular-nums; min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--bad); color: var(--surface); font-size: 11px; text-align: center; }
 .account-menu { position: relative; }
 .account-menu > summary { list-style: none; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
 .account-body { position: absolute; right: 0; top: 100%; z-index: 20; min-width: 220px; max-width: min(90vw, 320px); padding: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
