@@ -144,6 +144,22 @@ func SetGeoRules(content string, frontends []string, rules []GeoRule) (string, e
 			byPool[p] = append(byPool[p], r)
 		}
 	}
+	// Stripping an open fence would take whole sections with it.
+	open := false
+	for _, l := range strings.Split(content, "\n") {
+		_, header := sectionHeader(strings.TrimRight(l, "\r"))
+		switch {
+		case strings.Contains(l, GeoBegin):
+			open = true
+		case strings.Contains(l, GeoEnd):
+			open = false
+		case open && header:
+			return content, fmt.Errorf("penanda %q hilang di konfigurasi, perbaiki dulu di halaman Konfigurasi", GeoEnd)
+		}
+	}
+	if open {
+		return content, fmt.Errorf("penanda %q hilang di konfigurasi, perbaiki dulu di halaman Konfigurasi", GeoEnd)
+	}
 	lines := stripFenced(strings.Split(content, "\n"), GeoBegin, GeoEnd)
 	if block := geoBlockOf(all); block != nil {
 		out, err := insertFenced(content, lines, frontends, block, BlocklistEnd)
@@ -261,6 +277,29 @@ func GeoApplied(content string) map[int][]string {
 					out[id] = append(out[id], name)
 				}
 			}
+		}
+	}
+	return out
+}
+
+// GeoBlocks maps each section to its geo block, without layer marks and
+// indentation, to compare what runs with what the stored rules would write.
+func GeoBlocks(content string) map[string]string {
+	out := map[string]string{}
+	name, in := "", false
+	for _, l := range strings.Split(StripLayerMarks(content), "\n") {
+		l = strings.TrimSpace(l)
+		f := strings.Fields(l)
+		if len(f) > 0 && sectionKeywords[f[0]] && !in {
+			name = strings.Join(f, " ")
+		}
+		switch {
+		case strings.Contains(l, GeoBegin):
+			in = true
+		case strings.Contains(l, GeoEnd):
+			in = false
+		case in:
+			out[name] += l + "\n"
 		}
 	}
 	return out

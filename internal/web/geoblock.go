@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log"
+	"maps"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -111,6 +112,7 @@ type geoView struct {
 	Rules                    []geoRuleRow
 	Form                     geoRuleForm
 	Ready, CanSave, MarksOff bool
+	Drift                    bool // the config does not do what the rules say
 	Database, BuiltAt, Error string
 }
 
@@ -143,13 +145,22 @@ func (g *GeoBlock) View(r *http.Request, c Chrome, notice string) *geoView {
 
 	var eligible []string
 	applied := map[int][]string{}
-	if content, err := g.Service.Config.Active(); err == nil {
+	content, err := g.Service.Config.Active()
+	if err != nil {
+		// Without the config neither pools nor what is applied can be told.
+		v.LoadError, v.CanSave, all.Rules = "konfigurasi aktif tidak bisa dibaca: "+err.Error(), false, nil
+	} else {
 		names := publicFrontends(content)
 		eligible, applied = haproxycfg.GeoPools(content, names), haproxycfg.GeoApplied(content)
 		v.MarksOff = !haproxycfg.HasLayerMarks(content)
 		// The block of the old setting carries no rule number.
 		if all.Legacy && len(applied[1]) == 0 && haproxycfg.GeoMode(content) != "off" {
 			applied[1] = names
+		}
+		// A config from before the first save has the old block, not ours.
+		if !all.Legacy && v.LoadError == "" {
+			want, err := g.generate(content, all)
+			v.Drift = err != nil || !maps.Equal(haproxycfg.GeoBlocks(want), haproxycfg.GeoBlocks(content))
 		}
 	}
 
@@ -165,7 +176,7 @@ func (g *GeoBlock) View(r *http.Request, c Chrome, notice string) *geoView {
 				row.Missing = append(row.Missing, pool)
 			}
 		}
-		row.Inactive = len(rule.Pools) > 0 && len(row.Pools) == 0
+		row.Inactive = len(rule.Pools) > 0 && len(row.Pools) == 0 && len(row.AppliedIn) == 0
 		v.Rules = append(v.Rules, row)
 	}
 
@@ -351,6 +362,9 @@ func (g *GeoBlock) selfBlock(r *http.Request, ranges []netip.Prefix) error {
 	}
 	if !slices.ContainsFunc(ranges, func(p netip.Prefix) bool { return p.Contains(ip) }) || allowed(g.AllowPath, ip) {
 		return nil
+	}
+	if !g.ready() {
+		return fmt.Errorf("IP Anda %s masuk daftar; tambahkan ke allowlist dulu", ip)
 	}
 	info := g.Lists.Lookup(ip.String())
 	return fmt.Errorf("IP Anda %s (%s, AS%d) masuk daftar; tambahkan ke allowlist dulu", ip, info.CountryName, info.ASN)
@@ -663,6 +677,58 @@ func (g *GeoBlock) remove(r *http.Request, id int) error {
 		return err
 	}
 	return g.commit(r, next, lists, content, updated, "geo.rule.delete", geoLine(all.Rules[at]))
+}
+
+// sync writes the stored rules into the config again, after a restore or a hand
+// edit. It can switch a deny back on, so every deny list is checked against the
+// admin's address first. The caller holds Service.mu.
+func (g *GeoBlock) sync(r *http.Request) error {
+	all, err := g.rules()
+	if err != nil {
+		return err
+	}
+	content, err := g.Service.Config.Active()
+	if err != nil {
+		return fmt.Errorf("konfigurasi aktif tidak bisa dibaca: %w", err)
+	}
+	next, lists := all, map[string][]byte{}
+	if err := g.adoptLegacy(&next, lists); err != nil {
+		return err
+	}
+	for _, rule := range all.Rules {
+		if rule.Action != "deny" {
+			continue
+		}
+		raw, err := os.ReadFile(g.listFile(all, rule.ID))
+		if err != nil {
+			return fmt.Errorf("daftar aturan #%d tidak bisa dibaca: %w", rule.ID, err)
+		}
+		var ranges []netip.Prefix
+		for _, line := range strings.Fields(string(raw)) {
+			if p, err := netip.ParsePrefix(line); err == nil {
+				ranges = append(ranges, p)
+			}
+		}
+		if err := g.selfBlock(r, ranges); err != nil {
+			return fmt.Errorf("aturan #%d: %w", rule.ID, err)
+		}
+	}
+	updated, err := g.generate(content, next)
+	if err != nil {
+		return err
+	}
+	return g.commit(r, next, lists, content, updated, "geo.rule.sync", fmt.Sprintf("config rewritten from %d rules", len(next.Rules)))
+}
+
+// Sync serves POST /api/geo/sync.
+func (g *GeoBlock) Sync(w http.ResponseWriter, r *http.Request) {
+	g.Service.mu.Lock()
+	defer g.Service.mu.Unlock()
+	if err := g.sync(r); err != nil {
+		redirectPolicy(w, r, "Gagal: "+err.Error())
+		return
+	}
+	redirectPolicy(w, r, "Konfigurasi disamakan dengan aturan.")
 }
 
 // Save serves POST /api/geo.

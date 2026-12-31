@@ -244,6 +244,7 @@ func buildRoutes(d routeDeps) http.Handler {
 	mux.Handle("GET /security/geo", chain(http.HandlerFunc(geoBlock.Page), requireAuth, requireViewSecurity))
 	mux.Handle("POST /api/geo", chain(http.HandlerFunc(geoBlock.Save), requireAuth, requireManageConfig, auth.RequireCSRF))
 	mux.Handle("POST /api/geo/delete", chain(http.HandlerFunc(geoBlock.Delete), requireAuth, requireManageConfig, auth.RequireCSRF))
+	mux.Handle("POST /api/geo/sync", chain(http.HandlerFunc(geoBlock.Sync), requireAuth, requireManageConfig, auth.RequireCSRF))
 	cache := &web.CachePage{Service: pools, Templates: d.templates, LogPath: d.cfg.LogPath}
 	if d.runtime != nil {
 		cache.Show = d.runtime.ShowCache

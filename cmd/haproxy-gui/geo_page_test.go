@@ -49,6 +49,7 @@ func TestGeoRoutePermissions(t *testing.T) {
 		`mux.Handle("GET /security/geo", chain(http.HandlerFunc(geoBlock.Page), requireAuth, requireViewSecurity))`,
 		`mux.Handle("POST /api/geo", chain(http.HandlerFunc(geoBlock.Save), requireAuth, requireManageConfig, auth.RequireCSRF))`,
 		`mux.Handle("POST /api/geo/delete", chain(http.HandlerFunc(geoBlock.Delete), requireAuth, requireManageConfig, auth.RequireCSRF))`,
+		`mux.Handle("POST /api/geo/sync", chain(http.HandlerFunc(geoBlock.Sync), requireAuth, requireManageConfig, auth.RequireCSRF))`,
 	} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("routes.go misses %s", want)
@@ -121,7 +122,7 @@ func TestGeoPageListsRules(t *testing.T) {
 	got := renderGeoRules(t, store.RoleSuperAdmin, "/security/geo?edit=2", config, geoPageRules)
 	for _, want := range []string{
 		"Tolak (403)", "Hanya catat", "Semua pool", "China (CN)", "AS64500", "Diterapkan di web", "Belum diterapkan",
-		"Pool tidak ada: gone", "Tidak aktif", "29 Dec 2026 10:20", "Ubah aturan #2", `name="id" value="2"`,
+		"Pool tidak ada atau tidak bisa diberi aturan: gone", "Tidak aktif", "29 Dec 2026 10:20", "Ubah aturan #2", `name="id" value="2"`,
 		`value="RU" checked`, `name="pool" value="web"`, `name="pool" value="api"`, `action="/api/geo/delete"`,
 		"hampir setiap permintaan akan tercatat, database tumbuh jauh lebih cepat.", `data-filter-list="geo-countries"`,
 	} {
@@ -135,6 +136,13 @@ func TestGeoPageListsRules(t *testing.T) {
 		}
 	}
 
+	if !strings.Contains(got, "tidak sama dengan aturan tersimpan") || !strings.Contains(got, `action="/api/geo/sync"`) {
+		t.Error("drift not reported")
+	}
+	renamed := strings.Replace(config, "\nbackend web\n", "\nbackend web2\n", 1)
+	if out := renderGeoRules(t, store.RoleSuperAdmin, "/security/geo", renamed, geoPageRules); !strings.Contains(out, "Masih berlaku di web2") {
+		t.Error("renamed pool not reported")
+	}
 	viewer := renderGeoRules(t, store.RoleViewer, "/security/geo", config, geoPageRules)
 	if !strings.Contains(viewer, "China (CN)") || strings.Contains(viewer, `action="/api/geo`) {
 		t.Error("viewer must see the rules and no forms")
@@ -143,7 +151,11 @@ func TestGeoPageListsRules(t *testing.T) {
 	if !strings.Contains(noDB, "<fieldset disabled") || !strings.Contains(noDB, `action="/api/geo/delete"`) {
 		t.Error("without a database: form off, delete still there")
 	}
-	if bad := renderGeoRules(t, store.RoleSuperAdmin, "/security/geo", config, "{"); !strings.Contains(bad, "aturan tersimpan tidak bisa dibaca") {
+	bad := renderGeoRules(t, store.RoleSuperAdmin, "/security/geo", config, "{")
+	if strings.Contains(bad, "Belum ada aturan") {
+		t.Error("unreadable rules shown as none")
+	}
+	if !strings.Contains(bad, "aturan tersimpan tidak bisa dibaca") {
 		t.Error("unreadable rules not reported")
 	}
 }

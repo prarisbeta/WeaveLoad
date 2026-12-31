@@ -7,7 +7,17 @@
 {{if .Error}}<p class="panel notice-bad" role="alert">Daftar tidak disusun ulang, yang lama tetap dipakai: {{.Error}}</p>{{end}}
 {{if not .Ready}}<p class="panel notice-warn">Database GeoIP belum dimuat. Setel <code>KONSOLGW_GEOIP=dbip</code> di <code>/etc/haproxy-gui/env</code>, lalu mulai ulang GUI.</p>{{end}}
 {{if and .MarksOff .Rules}}<p class="panel notice-warn">Pencatatan lapisan mati, jadi penolakan tetap jalan tetapi tidak dihitung. <a href="/">Aktifkan di Ringkasan</a>.</p>{{end}}
+{{if .Drift}}
+<div class="panel notice-warn" role="alert">
+  <p>Konfigurasi HAProxy tidak sama dengan aturan tersimpan (mungkin dipulihkan atau disunting). Menyimpan, menghapus, atau menyamakan menulis ulang konfigurasi sesuai daftar di bawah.</p>
+  {{if .CanSave}}<form method="post" action="/api/geo/sync" data-confirm="Samakan konfigurasi dengan aturan tersimpan? HAProxy dimuat ulang.">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="return" value="/security/geo">
+    <button type="submit">Samakan</button>
+  </form>{{end}}
+</div>
+{{end}}
 
+{{if not .LoadError}}
 <div class="panel">
   <h3>Aturan</h3>
   <ul class="geo-rules">
@@ -23,7 +33,7 @@
       {{if .Networks}}<p>Jaringan: {{range $i, $n := .Networks}}{{if $i}}, {{end}}{{$n}}{{end}}</p>{{end}}
       {{end}}
       <p>Cakupan: {{if .Pools}}{{range $i, $n := .Pools}}{{if $i}}, {{end}}{{$n}}{{end}}{{else if .Missing}}tidak ada{{else}}Semua pool{{end}}</p>
-      {{if .Missing}}<p class="notice-warn">Pool tidak ada: {{range $i, $n := .Missing}}{{if $i}}, {{end}}{{$n}}{{end}}</p>{{end}}
+      {{if .Missing}}<p class="notice-warn">Pool tidak ada atau tidak bisa diberi aturan: {{range $i, $n := .Missing}}{{if $i}}, {{end}}{{$n}}{{end}}{{if .AppliedIn}}. Masih berlaku di {{range $i, $n := .AppliedIn}}{{if $i}}, {{end}}{{$n}}{{end}}, akan dicabut saat disimpan{{end}}</p>{{end}}
       <p class="hint">{{if eq .Match "list"}}{{.Ranges}} rentang IP. {{end}}<a href="/security?layer={{if eq .Action "deny"}}geo{{else}}geolog{{end}}">{{if eq .Action "deny"}}Lihat yang ditolak{{else}}Lihat yang tercatat{{end}}</a></p>
       {{if $.CanSave}}
       <div class="geo-rule-actions">
@@ -41,6 +51,7 @@
   </ul>
   <p class="hint">{{if .BuiltAt}}Daftar disusun {{.BuiltAt}}. {{end}}{{if .Database}}Database tertanggal {{.Database}}.{{end}}</p>
 </div>
+{{end}}
 
 {{if .CanSave}}
 <div class="panel" id="geo-form">

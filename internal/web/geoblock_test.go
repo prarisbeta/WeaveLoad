@@ -472,3 +472,60 @@ func TestISOCountries(t *testing.T) {
 		t.Errorf("%d countries, want 249", len(seen))
 	}
 }
+
+func (f *geoFixture) view() *geoView {
+	return f.g.View(httptest.NewRequest("GET", "/", nil), Chrome{}, "")
+}
+
+// A restored or hand edited config is reported, and Sync writes the rules back.
+func TestGeoDriftAndSync(t *testing.T) {
+	f := newGeoFixture(t)
+	f.must(t, geoForm("deny", "ID", "web"))
+	if f.view().Drift {
+		t.Fatal("drift right after a save")
+	}
+	applied := f.cfg.active
+	f.post(f.g.Delete, url.Values{"id": {"1"}})
+	f.cfg.active = applied // an earlier backup was restored
+	if !f.view().Drift {
+		t.Fatal("restored rule not reported")
+	}
+	if notice := f.post(f.g.Sync, url.Values{}); strings.HasPrefix(notice, "Gagal") {
+		t.Fatal(notice)
+	}
+	if strings.Contains(f.cfg.active, haproxycfg.GeoBegin) || f.view().Drift {
+		t.Error("not synced")
+	}
+}
+
+func TestGeoSyncRefusesOwnIP(t *testing.T) {
+	f := newGeoFixture(t)
+	f.must(t, geoForm("deny", "SG"))
+	drafts := len(f.cfg.savedDrafts)
+	f.cfg.active = geoTestCfg
+	notice := f.post(f.g.Sync, url.Values{}, func(r *http.Request) { r.RemoteAddr = "198.51.100.7:9" })
+	if !strings.Contains(notice, "198.51.100.7") || len(f.cfg.savedDrafts) != drafts {
+		t.Errorf("%q", notice)
+	}
+}
+
+// A renamed pool keeps its block: the row must say it is still in force.
+func TestGeoRenamedPoolStillApplied(t *testing.T) {
+	f := newGeoFixture(t)
+	f.must(t, geoForm("deny", "ID", "web"))
+	f.cfg.active = strings.Replace(f.cfg.active, "\nbackend web\n", "\nbackend web2\n", 1)
+	v := f.view()
+	if v.Rules[0].Inactive || len(v.Rules[0].AppliedIn) != 1 || v.Rules[0].AppliedIn[0] != "web2" || !v.Drift {
+		t.Errorf("%+v drift=%v", v.Rules[0], v.Drift)
+	}
+}
+
+func TestGeoViewReportsUnreadableConfig(t *testing.T) {
+	f := newGeoFixture(t)
+	f.must(t, geoForm("deny", "ID", "web"))
+	f.cfg.activeErr = errors.New("permission denied")
+	v := f.view()
+	if !strings.Contains(v.LoadError, "permission denied") || len(v.Rules) != 0 || v.CanSave {
+		t.Errorf("%+v", v)
+	}
+}

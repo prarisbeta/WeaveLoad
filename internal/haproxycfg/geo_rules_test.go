@@ -258,3 +258,25 @@ func TestWriteGeoSample(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A fence that lost its end marker must not take later sections with it.
+func TestSetGeoRulesRefusesOpenFence(t *testing.T) {
+	broken := strings.Replace(mustRules(t, geoCfg, logAll, denyWeb), "        "+GeoEnd+"\n", "", 1)
+	if out, err := SetGeoRules(broken, geoFront, nil); err == nil || out != broken {
+		t.Fatalf("accepted: %v\n%s", err, out)
+	}
+}
+
+func TestGeoBlocks(t *testing.T) {
+	on := mustRules(t, geoCfg, denyWeb, logAll)
+	marked, err := EnsureLayerMarks(on, geoFront)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(GeoBlocks(on), GeoBlocks(strings.ReplaceAll(marked, "\n", "\r\n"))) {
+		t.Error("marks or CRLF count as a difference")
+	}
+	if reflect.DeepEqual(GeoBlocks(on), GeoBlocks(mustRules(t, geoCfg, logAll))) || len(GeoBlocks(geoCfg)) != 0 {
+		t.Error("difference not seen")
+	}
+}
