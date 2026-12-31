@@ -1,6 +1,7 @@
 package haproxycfg
 
 import (
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -210,5 +211,50 @@ func TestGeoRulesLayerMarks(t *testing.T) {
 	}
 	if denies != 2 {
 		t.Errorf("denies = %d", denies)
+	}
+}
+
+// geoSample is a whole config HAProxy can run, for a check outside Go:
+// GEO_CFG_OUT=<file> go test -run TestWriteGeoSample ./internal/haproxycfg/
+const geoSample = `global
+    stats socket ipv4@*:9999 level admin
+
+defaults
+    mode http
+    timeout connect 2s
+    timeout client 5s
+    timeout server 5s
+
+frontend http_in
+    bind :8080
+    use_backend api if { path_beg /api }
+    default_backend web
+
+frontend origin
+    bind 127.0.0.1:8001
+    http-request return status 200 content-type "text/css" string "ok" hdr Cache-Control "public, max-age=60"
+
+backend web
+    server a 127.0.0.1:8001
+
+backend api
+    server b 127.0.0.1:8001
+`
+
+func TestWriteGeoSample(t *testing.T) {
+	path := os.Getenv("GEO_CFG_OUT")
+	if path == "" {
+		t.Skip("GEO_CFG_OUT not set")
+	}
+	deny, logged := denyWeb, logAll
+	deny.File, logged.File = "/m/geo_1.lst", "/m/geo_2.lst"
+	out := mustRules(t, geoSample, deny, logged, restAll)
+	out = mustCache(t, out, "web", cacheSpec(func(s *CacheSpec) { s.Domains = nil }))
+	out, err := EnsureLayerMarks(out, geoFront)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(out), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }

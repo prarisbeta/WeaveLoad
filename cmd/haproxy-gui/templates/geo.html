@@ -22,7 +22,7 @@
       {{if .Countries}}<p>Negara: {{range $i, $n := .Countries}}{{if $i}}, {{end}}{{$n}}{{end}}</p>{{end}}
       {{if .Networks}}<p>Jaringan: {{range $i, $n := .Networks}}{{if $i}}, {{end}}{{$n}}{{end}}</p>{{end}}
       {{end}}
-      <p>Cakupan: {{if or .Pools .Missing}}{{range $i, $n := .Pools}}{{if $i}}, {{end}}{{$n}}{{end}}{{else}}Semua pool{{end}}</p>
+      <p>Cakupan: {{if .Pools}}{{range $i, $n := .Pools}}{{if $i}}, {{end}}{{$n}}{{end}}{{else if .Missing}}tidak ada{{else}}Semua pool{{end}}</p>
       {{if .Missing}}<p class="notice-warn">Pool tidak ada: {{range $i, $n := .Missing}}{{if $i}}, {{end}}{{$n}}{{end}}</p>{{end}}
       <p class="hint">{{if eq .Match "list"}}{{.Ranges}} rentang IP. {{end}}<a href="/security?layer={{if eq .Action "deny"}}geo{{else}}geolog{{end}}">{{if eq .Action "deny"}}Lihat yang ditolak{{else}}Lihat yang tercatat{{end}}</a></p>
       {{if $.CanSave}}
