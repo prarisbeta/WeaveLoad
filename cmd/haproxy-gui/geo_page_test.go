@@ -48,6 +48,7 @@ func TestGeoRoutePermissions(t *testing.T) {
 	for _, want := range []string{
 		`mux.Handle("GET /security/geo", chain(http.HandlerFunc(geoBlock.Page), requireAuth, requireViewSecurity))`,
 		`mux.Handle("POST /api/geo", chain(http.HandlerFunc(geoBlock.Save), requireAuth, requireManageConfig, auth.RequireCSRF))`,
+		`mux.Handle("POST /api/geo/delete", chain(http.HandlerFunc(geoBlock.Delete), requireAuth, requireManageConfig, auth.RequireCSRF))`,
 	} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("routes.go misses %s", want)
@@ -55,66 +56,94 @@ func TestGeoRoutePermissions(t *testing.T) {
 	}
 }
 
-func TestGeoPageWarnsWhenConfigDiffers(t *testing.T) {
-	raw, err := templatesFS.ReadFile("templates/geo.html")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(raw), "ne .Mode .Setting.Mode") {
-		t.Error("no warning when the config and the saved choice differ")
-	}
-}
-
 type geoSaved string
 
-func (s geoSaved) GetSetting(string) (string, error) { return string(s), nil }
-func (geoSaved) SetSetting(string, string) error     { return nil }
+func (s geoSaved) GetSetting(key string) (string, error) {
+	if key == "geo_rules" && s != "" {
+		return string(s), nil
+	}
+	return "", store.ErrNotFound
+}
+func (geoSaved) SetSetting(string, string) error { return nil }
 
-// The page says whether the block is in force, and for which countries.
-func TestGeoPageSaysWhatIsApplied(t *testing.T) {
+const geoPageCfg = `defaults
+    mode http
+
+frontend https_gui_in
+    bind :9443
+    default_backend gui
+
+frontend http_in
+    bind :80
+    default_backend web
+
+backend web
+    server a 10.0.0.2:80 check
+
+backend api
+    server b 10.0.0.3:80 check
+
+backend raw
+    mode tcp
+    server c 10.0.0.4:25
+
+backend gui
+    server g 127.0.0.1:9900
+`
+
+const geoPageRules = `{"next_id":4,"built_at":"2026-12-29T10:20:00Z","rules":[
+{"id":1,"action":"deny","match":"list","countries":["CN"],"asns":[64500],"pools":["web"],"ranges":12},
+{"id":2,"action":"log","match":"list","countries":["RU"],"ranges":3},
+{"id":3,"action":"log","match":"rest","pools":["gone"]}]}`
+
+func renderGeoRules(t *testing.T, role store.Role, target, config, saved string) string {
+	t.Helper()
 	tpl, err := template.New("").Funcs(web.TemplateFuncs()).ParseFS(templatesFS, "templates/*.html")
 	if err != nil {
 		t.Fatal(err)
 	}
-	render := func(config, saved string) string {
-		g := &web.GeoBlock{Service: &web.PoolService{Config: fileConfig{content: config}}, Settings: geoSaved(saved), Templates: tpl}
-		var out bytes.Buffer
-		v := g.View(httptest.NewRequest("GET", "/security/geo", nil), web.Chrome{User: store.User{Role: store.RoleViewer}}, "")
-		if err := tpl.ExecuteTemplate(&out, "geo_content", v); err != nil {
-			t.Fatal(err)
-		}
-		return out.String()
-	}
-	const off = "frontend http_in\n    bind :80\n"
-	logging, err := haproxycfg.SetGeoBlock(off, []string{"http_in"}, "log")
-	if err != nil {
+	g := &web.GeoBlock{Service: &web.PoolService{Config: fileConfig{content: config}}, Settings: geoSaved(saved), Templates: tpl}
+	var out bytes.Buffer
+	v := g.View(httptest.NewRequest("GET", target, nil), web.Chrome{User: store.User{Role: role}}, "")
+	if err := tpl.ExecuteTemplate(&out, "geo_content", v); err != nil {
 		t.Fatal(err)
 	}
-	deny, err := haproxycfg.SetGeoBlock(off, []string{"http_in"}, "deny")
-	if err != nil {
-		t.Fatal(err)
-	}
-	const saved = `{"mode":"log","countries":["RU","CN"],"asns":[64500],"ranges":12,"built_at":"2026-12-29T10:20:00Z"}`
+	return out.String()
+}
 
-	got := render(logging, saved)
-	for _, want := range []string{"Diterapkan: hanya mencatat", "Belum ada yang ditolak", "Negara (2)", "China (CN)", "Russia (RU)", "Jaringan (1)", "AS64500", "29 Dec 2026 10:20", `href="/security?layer=geolog"`} {
+// The page says what each rule does, where, and whether it is in force.
+func TestGeoPageListsRules(t *testing.T) {
+	config, err := haproxycfg.SetGeoRules(geoPageCfg, []string{"http_in"},
+		[]haproxycfg.GeoRule{{ID: 1, Action: "deny", Match: "list", Pools: []string{"web"}, File: "/m/geo_1.lst"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := renderGeoRules(t, store.RoleSuperAdmin, "/security/geo?edit=2", config, geoPageRules)
+	for _, want := range []string{
+		"Tolak (403)", "Hanya catat", "Semua pool", "China (CN)", "AS64500", "Diterapkan di web", "Belum diterapkan",
+		"Pool tidak ada: gone", "Tidak aktif", "29 Dec 2026 10:20", "Ubah aturan #2", `name="id" value="2"`,
+		`value="RU" checked`, `name="pool" value="web"`, `name="pool" value="api"`, `action="/api/geo/delete"`,
+		"hampir setiap permintaan akan tercatat, database tumbuh jauh lebih cepat.", `data-filter-list="geo-countries"`,
+	} {
 		if !strings.Contains(got, want) {
-			t.Errorf("log mode: missing %q", want)
+			t.Errorf("missing %q", want)
 		}
 	}
-	got = render(deny, strings.Replace(saved, `"log"`, `"deny"`, 1))
-	for _, want := range []string{"Diterapkan: menolak", "403", "China (CN)", `href="/security?layer=geo"`} {
-		if !strings.Contains(got, want) {
-			t.Errorf("deny mode: missing %q", want)
+	for _, bad := range []string{`name="pool" value="gui"`, `name="pool" value="raw"`, "style="} {
+		if strings.Contains(got, bad) {
+			t.Errorf("has %q", bad)
 		}
 	}
-	got = render(off, saved)
-	for _, want := range []string{"Belum diterapkan", "Tidak ada negara yang diblokir", "Pilihan tersimpan", "Russia (RU)"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("off: missing %q", want)
-		}
+
+	viewer := renderGeoRules(t, store.RoleViewer, "/security/geo", config, geoPageRules)
+	if !strings.Contains(viewer, "China (CN)") || strings.Contains(viewer, `action="/api/geo`) {
+		t.Error("viewer must see the rules and no forms")
 	}
-	if got = render(off, ""); strings.Contains(got, "Pilihan tersimpan") {
-		t.Error("nothing was saved")
+	noDB := renderGeoRules(t, store.RoleSuperAdmin, "/security/geo", config, geoPageRules)
+	if !strings.Contains(noDB, "<fieldset disabled") || !strings.Contains(noDB, `action="/api/geo/delete"`) {
+		t.Error("without a database: form off, delete still there")
+	}
+	if bad := renderGeoRules(t, store.RoleSuperAdmin, "/security/geo", config, "{"); !strings.Contains(bad, "aturan tersimpan tidak bisa dibaca") {
+		t.Error("unreadable rules not reported")
 	}
 }

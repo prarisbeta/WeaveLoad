@@ -5,6 +5,15 @@ import (
 	"testing"
 )
 
+// SetGeoBlock is one rule for all pools in the given mode, "off" for none.
+func SetGeoBlock(content string, frontends []string, mode string) (string, error) {
+	var rules []GeoRule
+	if mode != "off" {
+		rules = []GeoRule{{ID: 1, Action: mode, Match: "list", File: GeoFile}}
+	}
+	return SetGeoRules(content, frontends, rules)
+}
+
 func mustGeo(t *testing.T, content, mode string) string {
 	t.Helper()
 	out, err := SetGeoBlock(content, publicFronts, mode)

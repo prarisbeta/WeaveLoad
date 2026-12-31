@@ -72,8 +72,9 @@
   <h2>Blokir negara &amp; jaringan</h2>
   <ol>
     <li>Database GeoIP harus dimuat: <code>KONSOLGW_GEOIP=dbip</code> di <code>/etc/haproxy-gui/env</code>, lalu mulai ulang GUI.</li>
-    <li>Buka <a href="/security/geo">Blokir negara &amp; jaringan</a>, pilih mode <strong>Hanya catat</strong>, pilih negara atau isi ASN, lalu <strong>Terapkan</strong>.</li>
-    <li>Lihat dampaknya di <a href="/security">Serangan</a>. Baru ganti ke <strong>Tolak (403)</strong>.</li>
+    <li>Buka <a href="/security/geo">Blokir negara &amp; jaringan</a>, tambah aturan dengan aksi <strong>Hanya catat</strong>, pilih negara atau isi ASN, pilih berlaku di semua pool atau pool tertentu, lalu <strong>Simpan aturan</strong>.</li>
+    <li>Lihat dampaknya di <a href="/security">Serangan</a>. Baru tekan <strong>Ubah</strong> dan ganti aksinya ke <strong>Tolak (403)</strong>.</li>
+    <li>Bisa sampai 20 aturan sekaligus, misalnya tolak satu negara di satu pool dan catat negara lain di semua pool. Jika keduanya cocok, tolak yang menang.</li>
   </ol>
   <p class="hint">Jangan memilih negara atau jaringan tempat kamu mengakses server.</p>
 </div>

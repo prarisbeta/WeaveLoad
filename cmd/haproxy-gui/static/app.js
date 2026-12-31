@@ -974,3 +974,14 @@ document.addEventListener("click", function (e) {
   name.addEventListener("keydown", function (e) { if (e.key === "Enter") save(); });
   show(load());
 })();
+
+// A search box with data-filter-list hides the choices that do not match.
+document.addEventListener("input", function (evt) {
+  var id = evt.target.getAttribute && evt.target.getAttribute("data-filter-list");
+  var list = id && document.getElementById(id);
+  if (!list) return;
+  var query = evt.target.value.trim().toLowerCase();
+  Array.prototype.forEach.call(list.children, function (item) {
+    item.hidden = item.textContent.toLowerCase().indexOf(query) < 0;
+  });
+});

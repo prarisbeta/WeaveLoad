@@ -25,6 +25,8 @@ import (
 	"haproxy-gui/internal/store"
 )
 
+const geoMaxRules = 20
+
 const (
 	// shortcut: a million ranges costs HAProxy about 200 MB, more than that
 	// needs a server sized for it.
@@ -33,7 +35,7 @@ const (
 	geoSettingKey = "geo_block"
 )
 
-// GeoBlockSetting is what the admin chose and what was last built from it.
+// GeoBlockSetting is the single choice older versions stored; rules() reads it.
 type GeoBlockSetting struct {
 	Mode      string    `json:"mode"`
 	Countries []string  `json:"countries,omitempty"`
@@ -77,72 +79,118 @@ func (g *GeoBlock) now() time.Time {
 
 func (g *GeoBlock) ready() bool { return g.Lists != nil && g.Lists.Loaded() }
 
-func (g *GeoBlock) setting() GeoBlockSetting {
-	s := GeoBlockSetting{Mode: "off"}
-	if g.Settings != nil {
-		if raw, err := g.Settings.GetSetting(geoSettingKey); err == nil {
-			_ = json.Unmarshal([]byte(raw), &s)
-		}
-	}
-	return s
-}
-
-func (g *GeoBlock) keep(s GeoBlockSetting) error {
-	raw, err := json.Marshal(s)
-	if err != nil {
-		return err
-	}
-	return g.Settings.SetSetting(geoSettingKey, string(raw))
-}
-
 type geoCountry struct {
 	Code, Name string
 	Chosen     bool
 }
 
+type geoPoolChoice struct {
+	Name   string
+	Chosen bool
+}
+
+// geoRuleRow is one rule as the list shows it.
+type geoRuleRow struct {
+	ID                                             int
+	Action, Match                                  string
+	Countries, Networks, Pools, Missing, AppliedIn []string
+	Ranges                                         int
+	Inactive                                       bool // every pool it names is gone
+}
+
+type geoRuleForm struct {
+	ID                         int
+	Action, Match, Scope, ASNs string
+	Countries                  []geoCountry
+	Pools                      []geoPoolChoice
+}
+
 type geoView struct {
 	Chrome
-	Notice    string
-	Setting   GeoBlockSetting
-	Form      GeoBlockSetting // what the form shows
-	Mode      string          // what the active config does
-	Ready     bool
-	CanSave   bool
-	MarksOff  bool
-	Countries []geoCountry
-	ASNs      string
-	// The saved choice by name: what is in force when Mode is not off.
-	SavedCountries, SavedNetworks []string
-	BuiltAt                       string
-	Database                      string
+	Notice, LoadError        string
+	Rules                    []geoRuleRow
+	Form                     geoRuleForm
+	Ready, CanSave, MarksOff bool
+	Database, BuiltAt, Error string
+}
+
+func countryNames(codes []string) []string {
+	var out []string
+	for _, country := range isoCountries {
+		if slices.Contains(codes, country.Code) {
+			out = append(out, country.Name+" ("+country.Code+")")
+		}
+	}
+	return out
 }
 
 // View is the data of the page.
 func (g *GeoBlock) View(r *http.Request, c Chrome, notice string) *geoView {
-	v := &geoView{
-		Chrome: c, Notice: notice, Setting: g.setting(), Mode: "off", Ready: g.ready(),
-		CanSave: c.User.Role.Can(store.CapManageConfig), MarksOff: true,
+	v := &geoView{Chrome: c, Notice: notice, Ready: g.ready(), CanSave: c.User.Role.Can(store.CapManageConfig)}
+	all, err := g.rules()
+	if err != nil {
+		v.LoadError, v.CanSave, all = err.Error(), false, GeoRules{}
 	}
+	v.Error = all.Error
+	if !all.BuiltAt.IsZero() {
+		v.BuiltAt = all.BuiltAt.Format("02 Jan 2006 15:04")
+	}
+	if v.Ready {
+		if built := g.Lists.Built(); !built.IsZero() {
+			v.Database = built.Format("02 Jan 2006")
+		}
+	}
+
+	var eligible []string
+	applied := map[int][]string{}
 	if content, err := g.Service.Config.Active(); err == nil {
-		v.Mode, v.MarksOff = haproxycfg.GeoMode(content), !haproxycfg.HasLayerMarks(content)
+		names := publicFrontends(content)
+		eligible, applied = haproxycfg.GeoPools(content, names), haproxycfg.GeoApplied(content)
+		v.MarksOff = !haproxycfg.HasLayerMarks(content)
+		// The block of the old setting carries no rule number.
+		if all.Legacy && len(applied[1]) == 0 && haproxycfg.GeoMode(content) != "off" {
+			applied[1] = names
+		}
 	}
-	v.Form = v.Setting
+
+	for _, rule := range all.Rules {
+		row := geoRuleRow{
+			ID: rule.ID, Action: rule.Action, Match: rule.Match, Ranges: rule.Ranges, AppliedIn: applied[rule.ID],
+			Countries: countryNames(rule.Countries), Networks: asNames(rule.ASNs),
+		}
+		for _, pool := range rule.Pools {
+			if slices.Contains(eligible, pool) {
+				row.Pools = append(row.Pools, pool)
+			} else {
+				row.Missing = append(row.Missing, pool)
+			}
+		}
+		row.Inactive = len(rule.Pools) > 0 && len(row.Pools) == 0
+		v.Rules = append(v.Rules, row)
+	}
+
+	// The form is a new rule, the one being edited, or a refused choice.
+	form := GeoRuleSetting{GeoRule: haproxycfg.GeoRule{Action: "log", Match: "list"}}
+	edit, _ := strconv.Atoi(r.URL.Query().Get("edit"))
+	if i := slices.IndexFunc(all.Rules, func(x GeoRuleSetting) bool { return x.ID == edit }); i >= 0 {
+		form = all.Rules[i]
+	}
+	scope := "all"
+	if len(form.Pools) > 0 {
+		scope = "pools"
+	}
 	if cookie, err := r.Cookie(geoDraft); err == nil {
-		var draft GeoBlockSetting
+		var draft geoDraftChoice
 		if raw, err := url.QueryUnescape(cookie.Value); err == nil && json.Unmarshal([]byte(raw), &draft) == nil {
-			v.Form = draft
+			form, scope = draft.GeoRuleSetting, draft.Scope
 		}
 	}
+	v.Form = geoRuleForm{ID: form.ID, Action: form.Action, Match: form.Match, Scope: scope, ASNs: strings.Join(asNames(form.ASNs), "\n")}
 	for _, country := range isoCountries {
-		v.Countries = append(v.Countries, geoCountry{country.Code, country.Name, slices.Contains(v.Form.Countries, country.Code)})
-	}
-	for _, country := range isoCountries {
-		if slices.Contains(v.Setting.Countries, country.Code) {
-			v.SavedCountries = append(v.SavedCountries, country.Name+" ("+country.Code+")")
-		}
+		v.Form.Countries = append(v.Form.Countries, geoCountry{country.Code, country.Name, slices.Contains(form.Countries, country.Code)})
 	}
 	// Chosen ones first, so the choice is visible without scrolling the list.
-	slices.SortStableFunc(v.Countries, func(a, b geoCountry) int {
+	slices.SortStableFunc(v.Form.Countries, func(a, b geoCountry) int {
 		switch {
 		case a.Chosen == b.Chosen:
 			return 0
@@ -151,15 +199,8 @@ func (g *GeoBlock) View(r *http.Request, c Chrome, notice string) *geoView {
 		}
 		return 1
 	})
-	v.SavedNetworks = asNames(v.Setting.ASNs)
-	v.ASNs = strings.Join(asNames(v.Form.ASNs), "\n")
-	if !v.Setting.BuiltAt.IsZero() {
-		v.BuiltAt = v.Setting.BuiltAt.Format("02 Jan 2006 15:04")
-	}
-	if v.Ready {
-		if built := g.Lists.Built(); !built.IsZero() {
-			v.Database = built.Format("02 Jan 2006")
-		}
+	for _, pool := range eligible {
+		v.Form.Pools = append(v.Form.Pools, geoPoolChoice{pool, slices.Contains(form.Pools, pool)})
 	}
 	return v
 }
@@ -179,14 +220,42 @@ func (g *GeoBlock) Page(w http.ResponseWriter, r *http.Request) {
 	renderTemplate(w, g.Templates, "geo.html", view)
 }
 
+// geoDraftChoice is a refused choice, kept so the form can show it again.
+type geoDraftChoice struct {
+	GeoRuleSetting
+	Scope string `json:"scope"`
+}
+
 // geoChoice reads the form.
-func geoChoice(r *http.Request) (GeoBlockSetting, error) {
+func geoChoice(r *http.Request) (geoDraftChoice, error) {
+	var s geoDraftChoice
 	if err := r.ParseForm(); err != nil {
-		return GeoBlockSetting{}, errors.New("formulir tidak bisa dibaca")
+		return s, errors.New("formulir tidak bisa dibaca")
 	}
-	s := GeoBlockSetting{Mode: r.PostForm.Get("mode")}
-	if s.Mode != "off" && s.Mode != "log" && s.Mode != "deny" {
-		return s, errors.New("mode tidak dikenal")
+	s.ID, _ = strconv.Atoi(r.PostForm.Get("id"))
+	s.Action, s.Match, s.Scope = r.PostForm.Get("action"), r.PostForm.Get("match"), r.PostForm.Get("scope")
+	switch {
+	case s.Action != "log" && s.Action != "deny":
+		return s, errors.New("aksi tidak dikenal")
+	case s.Match != "list" && s.Match != "rest":
+		return s, errors.New("sasaran tidak dikenal")
+	case s.Scope != "all" && s.Scope != "pools":
+		return s, errors.New("cakupan tidak dikenal")
+	case s.Match == "rest" && s.Action != "log":
+		return s, errors.New("\"semua pengunjung lain\" hanya boleh dicatat, tidak boleh ditolak")
+	}
+	if s.Scope == "pools" {
+		for _, pool := range r.PostForm["pool"] {
+			if !slices.Contains(s.Pools, pool) {
+				s.Pools = append(s.Pools, pool)
+			}
+		}
+		if len(s.Pools) == 0 {
+			return s, errors.New("pilih minimal satu pool")
+		}
+	}
+	if s.Match == "rest" {
+		return s, nil
 	}
 	for _, code := range r.PostForm["country"] {
 		code = strings.ToUpper(strings.TrimSpace(code))
@@ -211,17 +280,17 @@ func geoChoice(r *http.Request) (GeoBlockSetting, error) {
 }
 
 // build returns the ranges of a choice.
-func (g *GeoBlock) build(s GeoBlockSetting) ([]netip.Prefix, error) {
+func (g *GeoBlock) build(s GeoRuleSetting, limit int) ([]netip.Prefix, error) {
 	if !g.ready() {
 		return nil, errors.New("database GeoIP belum dimuat, setel KONSOLGW_GEOIP=dbip")
 	}
 	if len(s.Countries) == 0 && len(s.ASNs) == 0 {
 		return nil, errors.New("pilih minimal satu negara atau ASN")
 	}
-	ranges, err := g.Lists.Prefixes(s.Countries, s.ASNs, geoLimit)
+	ranges, err := g.Lists.Prefixes(s.Countries, s.ASNs, limit)
 	switch {
 	case errors.Is(err, geoip.ErrTooManyPrefixes):
-		return nil, errors.New("pilihan menghasilkan lebih dari 1.000.000 rentang IP")
+		return nil, errors.New("seluruh aturan menghasilkan lebih dari 1.000.000 rentang IP")
 	case errors.Is(err, geoip.ErrNoDatabase):
 		return nil, errors.New("database negara atau ASN untuk pilihan ini tidak dimuat, periksa KONSOLGW_GEOIP")
 	case err != nil:
@@ -312,61 +381,79 @@ func writeList(path string, data []byte) error {
 // errApplied marks a failure after HAProxy already took the new rule.
 var errApplied = errors.New("aturan sudah diterapkan")
 
-// install writes the list (nil ranges leave it alone) and applies the config
-// with the block in the given mode. On failure the old list comes back.
-// The caller holds Service.mu.
-func (g *GeoBlock) install(r *http.Request, mode, line string, ranges []netip.Prefix) error {
-	content, err := g.Service.Config.Active()
-	if err != nil {
-		return fmt.Errorf("konfigurasi aktif tidak bisa dibaca: %w", err)
+// generate writes the rules of next into content.
+func (g *GeoBlock) generate(content string, next GeoRules) (string, error) {
+	rules := make([]haproxycfg.GeoRule, len(next.Rules))
+	for i, rule := range next.Rules {
+		rules[i] = rule.GeoRule
+		if rule.Match == "list" {
+			rules[i].File = g.listFile(next, rule.ID)
+		}
 	}
-	names := publicFrontends(content)
-	if len(names) == 0 && mode != "off" {
-		return errors.New("tidak ada frontend publik di konfigurasi")
-	}
-	updated, err := haproxycfg.SetGeoBlock(content, names, mode)
-	if err != nil {
-		return err
-	}
-	if haproxycfg.GeoMode(updated) != mode {
-		return errors.New("tidak ada frontend HTTP publik yang bisa diberi aturan")
-	}
+	return haproxycfg.SetGeoRules(content, publicFrontends(content), rules)
+}
 
-	restore := func() error { return nil }
-	if ranges != nil {
-		old, err := os.ReadFile(g.ListPath)
+// commit writes the changed lists, applies updated and keeps next. lists maps
+// path to new content; a failed apply puts every old file back and loads content
+// again. The caller holds Service.mu.
+func (g *GeoBlock) commit(r *http.Request, next GeoRules, lists map[string][]byte, content, updated, action, line string) error {
+	old := map[string][]byte{}
+	restore := func() error {
+		if len(old) == 0 {
+			return nil
+		}
+		for path, data := range old {
+			if err := writeList(path, data); err != nil {
+				return fmt.Errorf(" Daftar lama tidak bisa dikembalikan: %w", err)
+			}
+		}
+		// The apply helper reloads on its own roll-back while the new lists are
+		// still on disk, so the old config is applied once more after them.
+		res, ok, fail := g.Service.apply(r, "geo.restore", "frontend", "previous geo lists loaded again", content)
+		switch {
+		case fail != nil && !fail.applied:
+			return fmt.Errorf(" Daftar lama belum dimuat ulang: %s", fail.msg)
+		case fail == nil && !ok:
+			return fmt.Errorf(" Daftar lama belum dimuat ulang: %s", res.Message)
+		}
+		return nil
+	}
+	for path, data := range lists {
+		before, err := os.ReadFile(path)
 		if errors.Is(err, fs.ErrNotExist) {
-			old = []byte{}
+			before = []byte{}
 		} else if err != nil {
 			return fmt.Errorf("daftar lama tidak bisa dibaca: %w", err)
 		}
-		if err := writeList(g.ListPath, geoFile(ranges)); err != nil {
+		if err := writeList(path, data); err != nil {
+			// Nothing was applied yet, so the files alone go back.
+			for p, d := range old {
+				err = errors.Join(err, writeList(p, d))
+			}
 			return fmt.Errorf("daftar tidak bisa ditulis: %w", err)
 		}
-		// The apply helper reloads on its own roll-back while the new list is
-		// still on disk, so the old config is applied once more after it.
-		restore = func() error {
-			if err := writeList(g.ListPath, old); err != nil {
-				return fmt.Errorf(" Daftar lama tidak bisa dikembalikan: %w", err)
-			}
-			res, ok, fail := g.Service.apply(r, "geo.restore", "frontend", "previous geo list loaded again", content)
-			switch {
-			case fail != nil && !fail.applied:
-				return fmt.Errorf(" Daftar lama belum dimuat ulang: %s", fail.msg)
-			case fail == nil && !ok:
-				return fmt.Errorf(" Daftar lama belum dimuat ulang: %s", res.Message)
-			}
-			return nil
-		}
+		old[path] = before
 	}
 
-	if ranges == nil && updated == content {
-		u, _ := auth.UserFromContext(r.Context())
-		return g.Service.Audit.Record(store.AuditEntry{UserEmail: u.Email, RemoteIP: clientIP(r), Action: "geo.block", Target: "frontend", Detail: line})
+	keep := func() error {
+		if err := g.keepRules(next); err != nil {
+			return fmt.Errorf("aturan sudah diterapkan tetapi pilihan tidak tersimpan: %w", err)
+		}
+		return nil
 	}
-	res, ok, fail := g.Service.applyConfig(r, "geo.block", "frontend", line, updated)
+	if len(lists) == 0 && updated == content {
+		u, _ := auth.UserFromContext(r.Context())
+		if err := g.Service.Audit.Record(store.AuditEntry{UserEmail: u.Email, RemoteIP: clientIP(r), Action: action, Target: "frontend", Detail: line}); err != nil {
+			return err
+		}
+		return keep()
+	}
+	res, ok, fail := g.Service.applyConfig(r, action, "frontend", line, updated)
 	switch {
 	case fail != nil && fail.applied:
+		if err := keep(); err != nil {
+			return err
+		}
 		return fmt.Errorf("%w, tetapi: %s", errApplied, fail.msg)
 	case fail != nil:
 		if err := restore(); err != nil {
@@ -379,60 +466,95 @@ func (g *GeoBlock) install(r *http.Request, mode, line string, ranges []netip.Pr
 		}
 		return errors.New(res.Message + " Tidak ada yang berubah.")
 	}
+	return keep()
+}
+
+func geoLine(s GeoRuleSetting) string {
+	pools := "all"
+	if len(s.Pools) > 0 {
+		pools = strings.Join(s.Pools, ",")
+	}
+	return fmt.Sprintf("rule=%d action=%s match=%s countries=%s asns=%v pools=%s ranges=%d",
+		s.ID, s.Action, s.Match, strings.Join(s.Countries, ","), s.ASNs, pools, s.Ranges)
+}
+
+// adoptLegacy copies the single list of the old setting to the first rule's own
+// file, so the next config can name it without building it again.
+func (g *GeoBlock) adoptLegacy(next *GeoRules, lists map[string][]byte) error {
+	if !next.Legacy {
+		return nil
+	}
+	data, err := os.ReadFile(g.ListPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		data = []byte{}
+	} else if err != nil {
+		return fmt.Errorf("daftar lama tidak bisa dibaca: %w", err)
+	}
+	next.Legacy = false
+	lists[g.listFile(*next, 1)] = data
 	return nil
 }
 
-func geoLine(s GeoBlockSetting) string {
-	return fmt.Sprintf("geo mode=%s countries=%s asns=%v ranges=%d", s.Mode, strings.Join(s.Countries, ","), s.ASNs, s.Ranges)
-}
-
-// Rebuild makes the list again from the current database and reloads HAProxy
-// when it changed. Whatever goes wrong, the old list stays and the page says so.
+// Rebuild makes the lists again from the current database and reloads HAProxy
+// when one changed. It never rewrites rules, so a config that was restored or
+// edited by hand keeps what it does. Whatever goes wrong, every old list stays
+// and the page says so.
 func (g *GeoBlock) Rebuild() error {
 	g.Service.mu.Lock()
 	defer g.Service.mu.Unlock()
-	s := g.setting()
-	if s.Mode == "off" {
+	all, err := g.rules()
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(all.Rules, func(x GeoRuleSetting) bool { return x.Match == "list" }) {
 		return nil
 	}
 	content, err := g.Service.Config.Active()
 	if err != nil {
 		return err
 	}
-	// The config says what runs: it may have been restored or edited by hand,
-	// and a rebuild must never turn a log mode back into refusing.
-	mode := haproxycfg.GeoMode(content)
-	if mode == "off" {
+	if haproxycfg.GeoMode(content) == "off" {
 		return nil
 	}
-	failed := func(err error) error {
-		s.Error = err.Error()
-		return errors.Join(err, g.keep(s))
+	next := all
+	next.Rules = slices.Clone(all.Rules)
+	lists, total := map[string][]byte{}, 0
+	for i, rule := range next.Rules {
+		if rule.Match != "list" {
+			continue
+		}
+		ranges, err := g.build(rule, geoLimit-total)
+		if err != nil {
+			all.Error = fmt.Sprintf("aturan #%d: %s", rule.ID, err)
+			return errors.Join(err, g.keepRules(all))
+		}
+		total += len(ranges)
+		next.Rules[i].Ranges = len(ranges)
+		path, data := g.listFile(all, rule.ID), geoFile(ranges)
+		if old, err := os.ReadFile(path); err != nil || !bytes.Equal(old, data) {
+			lists[path] = data
+		}
 	}
-	ranges, err := g.build(s)
-	if err != nil {
-		return failed(err)
-	}
-	if old, err := os.ReadFile(g.ListPath); err == nil && bytes.Equal(old, geoFile(ranges)) {
-		if s.Error == "" && s.Mode == mode {
+	next.Error = ""
+	if len(lists) == 0 {
+		if all.Error == "" {
 			return nil
 		}
-		s.Mode, s.Error = mode, ""
-		return g.keep(s)
+		return g.keepRules(next)
 	}
+	next.BuiltAt = g.now()
 	r, err := http.NewRequest(http.MethodPost, "/api/geo", nil)
 	if err != nil {
 		return err
 	}
 	r = r.WithContext(auth.WithUser(r.Context(), store.User{Email: "system"}, store.Session{}))
-	next := s
-	next.Mode, next.Ranges, next.BuiltAt, next.Error = mode, len(ranges), g.now(), ""
 	// shortcut: a list HAProxy refuses is tried again every hour, back off if
 	// that ever shows up in the logs.
-	if err := g.install(r, mode, geoLine(next), ranges); err != nil && !errors.Is(err, errApplied) {
-		return failed(err)
+	if err := g.commit(r, next, lists, content, content, "geo.block", fmt.Sprintf("rebuilt %d lists, ranges=%d", len(lists), total)); err != nil && !errors.Is(err, errApplied) {
+		all.Error = err.Error()
+		return errors.Join(err, g.keepRules(all))
 	}
-	return g.keep(next)
+	return nil
 }
 
 // Run rebuilds every interval until ctx ends.
@@ -451,57 +573,140 @@ func (g *GeoBlock) Run(ctx context.Context, interval time.Duration) {
 	}
 }
 
+// save adds the chosen rule, or replaces the one with its number. The caller
+// holds Service.mu.
+func (g *GeoBlock) save(r *http.Request, rule GeoRuleSetting) (GeoRuleSetting, error) {
+	all, err := g.rules()
+	if err != nil {
+		return rule, err
+	}
+	next := all
+	next.Rules = slices.Clone(all.Rules)
+	at := slices.IndexFunc(next.Rules, func(x GeoRuleSetting) bool { return x.ID == rule.ID })
+	action := "geo.rule.edit"
+	switch {
+	case rule.ID != 0 && at < 0:
+		return rule, errors.New("aturan tidak ditemukan, mungkin sudah dihapus")
+	case at < 0 && len(next.Rules) >= geoMaxRules:
+		return rule, fmt.Errorf("paling banyak %d aturan", geoMaxRules)
+	case at < 0:
+		action = "geo.rule.add"
+		rule.ID, at = next.NextID, len(next.Rules)
+		next.NextID++
+		next.Rules = append(next.Rules, rule)
+	}
+	content, err := g.Service.Config.Active()
+	if err != nil {
+		return rule, fmt.Errorf("konfigurasi aktif tidak bisa dibaca: %w", err)
+	}
+	eligible := haproxycfg.GeoPools(content, publicFrontends(content))
+	for _, pool := range rule.Pools {
+		if !slices.Contains(eligible, pool) {
+			return rule, fmt.Errorf("pool %q tidak bisa diberi aturan", pool)
+		}
+	}
+	lists := map[string][]byte{}
+	if err := g.adoptLegacy(&next, lists); err != nil {
+		return rule, err
+	}
+	if rule.Match == "list" {
+		others := 0
+		for i, x := range next.Rules {
+			if i != at {
+				others += x.Ranges
+			}
+		}
+		ranges, err := g.build(rule, max(0, geoLimit-others))
+		if err == nil && rule.Action == "deny" {
+			err = g.selfBlock(r, ranges)
+		}
+		if err != nil {
+			return rule, err
+		}
+		rule.Ranges, next.BuiltAt = len(ranges), g.now()
+		lists[g.listFile(next, rule.ID)] = geoFile(ranges)
+	}
+	next.Rules[at], next.Error = rule, ""
+	updated, err := g.generate(content, next)
+	if err != nil {
+		return rule, err
+	}
+	if len(haproxycfg.GeoApplied(updated)[rule.ID]) == 0 {
+		return rule, errors.New("tidak ada frontend HTTP publik yang bisa diberi aturan")
+	}
+	return rule, g.commit(r, next, lists, content, updated, action, geoLine(rule))
+}
+
+// remove deletes a rule. It builds no list, so it works without the database.
+// The rule's list file stays: a config snapshot may still name it.
+func (g *GeoBlock) remove(r *http.Request, id int) error {
+	all, err := g.rules()
+	if err != nil {
+		return err
+	}
+	at := slices.IndexFunc(all.Rules, func(x GeoRuleSetting) bool { return x.ID == id })
+	if at < 0 {
+		return errors.New("aturan tidak ditemukan, mungkin sudah dihapus")
+	}
+	content, err := g.Service.Config.Active()
+	if err != nil {
+		return fmt.Errorf("konfigurasi aktif tidak bisa dibaca: %w", err)
+	}
+	next := all
+	next.Rules = slices.Delete(slices.Clone(all.Rules), at, at+1)
+	lists := map[string][]byte{}
+	if err := g.adoptLegacy(&next, lists); err != nil {
+		return err
+	}
+	updated, err := g.generate(content, next)
+	if err != nil {
+		return err
+	}
+	return g.commit(r, next, lists, content, updated, "geo.rule.delete", geoLine(all.Rules[at]))
+}
+
 // Save serves POST /api/geo.
 func (g *GeoBlock) Save(w http.ResponseWriter, r *http.Request) {
-	var s GeoBlockSetting
-	fail := func(err error) {
+	choice, err := geoChoice(r)
+	var rule GeoRuleSetting
+	if err == nil {
+		g.Service.mu.Lock()
+		defer g.Service.mu.Unlock()
+		rule, err = g.save(r, choice.GeoRuleSetting)
+	}
+	if err != nil {
 		// Keep the choice in the form; picking countries again is tedious.
-		if raw, marshalErr := json.Marshal(s); marshalErr == nil && len(raw) < 3000 {
+		if raw, marshalErr := json.Marshal(choice); marshalErr == nil && len(raw) < 3000 {
 			http.SetCookie(w, &http.Cookie{
 				Name: geoDraft, Value: url.QueryEscape(string(raw)), Path: "/security/geo",
 				MaxAge: 60, HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode,
 			})
 		}
 		redirectPolicy(w, r, "Gagal: "+err.Error())
+		return
 	}
-	s, err := geoChoice(r)
+	switch {
+	case rule.Match == "rest":
+		redirectPolicy(w, r, "Aturan disimpan. Mencatat semua permintaan.")
+	case rule.Action == "log":
+		redirectPolicy(w, r, fmt.Sprintf("Aturan disimpan. Mencatat %d rentang IP, belum ada yang ditolak.", rule.Ranges))
+	default:
+		redirectPolicy(w, r, fmt.Sprintf("Aturan disimpan. Menolak %d rentang IP.", rule.Ranges))
+	}
+}
+
+// Delete serves POST /api/geo/delete.
+func (g *GeoBlock) Delete(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.FormValue("id"))
 	if err != nil {
-		fail(err)
+		redirectPolicy(w, r, "Gagal: aturan tidak ditemukan")
 		return
 	}
 	g.Service.mu.Lock()
 	defer g.Service.mu.Unlock()
-
-	var ranges []netip.Prefix
-	if s.Mode != "off" {
-		if ranges, err = g.build(s); err == nil && s.Mode == "deny" {
-			err = g.selfBlock(r, ranges)
-		}
-		if err != nil {
-			fail(err)
-			return
-		}
-		s.Ranges, s.BuiltAt = len(ranges), g.now()
-	}
-	installed := g.install(r, s.Mode, geoLine(s), ranges)
-	if installed != nil && !errors.Is(installed, errApplied) {
-		fail(installed)
+	if err := g.remove(r, id); err != nil {
+		redirectPolicy(w, r, "Gagal: "+err.Error())
 		return
 	}
-	if err := g.keep(s); err != nil {
-		fail(fmt.Errorf("aturan sudah diterapkan tetapi pilihan tidak tersimpan: %w", err))
-		return
-	}
-	if installed != nil {
-		fail(installed)
-		return
-	}
-	switch s.Mode {
-	case "off":
-		redirectPolicy(w, r, "Blokir negara dan jaringan dimatikan.")
-	case "log":
-		redirectPolicy(w, r, fmt.Sprintf("Mode catat aktif untuk %d rentang IP. Belum ada yang ditolak.", s.Ranges))
-	default:
-		redirectPolicy(w, r, fmt.Sprintf("Menolak %d rentang IP.", s.Ranges))
-	}
+	redirectPolicy(w, r, "Aturan dihapus.")
 }

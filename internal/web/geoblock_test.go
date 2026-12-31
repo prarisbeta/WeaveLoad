@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -63,9 +64,25 @@ type geoFixture struct {
 	lists    *fakeGeoLists
 }
 
+const geoTestCfg = `defaults
+    mode http
+
+frontend http_in
+    bind :80
+    use_backend api if { path_beg /api }
+    default_backend web
+
+backend web
+    balance roundrobin
+    server a 10.0.0.2:80 check
+
+backend api
+    server b 10.0.0.3:80 check
+`
+
 func newGeoFixture(t *testing.T) *geoFixture {
 	t.Helper()
-	active, _ := haproxycfg.EnsureServerStatePersistence(layersCfg)
+	active, _ := haproxycfg.EnsureServerStatePersistence(geoTestCfg)
 	cfg := &fakeConfigStore{active: active, validateRes: cfgfile.ValidateResult{OK: true}, applyRes: cfgfile.ApplyResult{OK: true}}
 	f := &geoFixture{
 		cfg: cfg, audit: &fakeAudit{}, settings: memSettings{},
@@ -80,7 +97,8 @@ func newGeoFixture(t *testing.T) *geoFixture {
 	return f
 }
 
-func (f *geoFixture) save(form url.Values, edit ...func(*http.Request)) string {
+// post runs a handler and returns its notice. An applied draft becomes active.
+func (f *geoFixture) post(h http.HandlerFunc, form url.Values, edit ...func(*http.Request)) string {
 	r := httptest.NewRequest(http.MethodPost, "/api/geo", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.RemoteAddr = "203.0.113.5:1000"
@@ -88,7 +106,11 @@ func (f *geoFixture) save(form url.Values, edit ...func(*http.Request)) string {
 		e(r)
 	}
 	w := httptest.NewRecorder()
-	f.g.Save(w, r)
+	drafts := len(f.cfg.savedDrafts)
+	h(w, r)
+	if f.cfg.applyRes.OK && len(f.cfg.savedDrafts) > drafts {
+		f.cfg.active = f.cfg.savedDrafts[len(f.cfg.savedDrafts)-1]
+	}
 	for _, c := range w.Result().Cookies() {
 		if c.Name == "policy_notice" {
 			s, _ := url.QueryUnescape(c.Value)
@@ -98,76 +120,156 @@ func (f *geoFixture) save(form url.Values, edit ...func(*http.Request)) string {
 	return ""
 }
 
-func (f *geoFixture) list() string {
-	b, _ := os.ReadFile(f.g.ListPath)
+func (f *geoFixture) save(form url.Values, edit ...func(*http.Request)) string {
+	return f.post(f.g.Save, form, edit...)
+}
+
+func (f *geoFixture) must(t *testing.T, form url.Values) {
+	t.Helper()
+	if notice := f.save(form); strings.HasPrefix(notice, "Gagal") {
+		t.Fatal(notice)
+	}
+}
+
+func (f *geoFixture) file(name string) string {
+	b, _ := os.ReadFile(filepath.Join(filepath.Dir(f.g.ListPath), name))
 	return string(b)
 }
 
-func geoForm(mode, country, asns string) url.Values {
-	v := url.Values{"mode": {mode}, "asns": {asns}, "return": {"/security/geo"}}
+func (f *geoFixture) all(t *testing.T) GeoRules {
+	t.Helper()
+	all, err := f.g.rules()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return all
+}
+
+// geoForm is a list rule for the given pools, or for all pools without any.
+func geoForm(action, country string, pools ...string) url.Values {
+	v := url.Values{"action": {action}, "match": {"list"}, "scope": {"all"}, "return": {"/security/geo"}}
 	if country != "" {
 		v["country"] = []string{country}
+	}
+	if len(pools) > 0 {
+		v.Set("scope", "pools")
+		v["pool"] = pools
 	}
 	return v
 }
 
-func TestGeoSaveDenyThenOff(t *testing.T) {
+func with(v url.Values, key, value string) url.Values {
+	v.Set(key, value)
+	return v
+}
+
+func TestGeoDenyAndLogTogether(t *testing.T) {
 	f := newGeoFixture(t)
-	notice := f.save(geoForm("deny", "ID", "AS64500\n64500"))
-	if failed := strings.HasPrefix(notice, "Gagal"); failed {
-		t.Fatal(notice)
+	f.must(t, geoForm("deny", "ID", "web"))
+	f.must(t, geoForm("log", "SG"))
+	if got := f.file("geo_1.lst"); got != "1.0.0.0/24\n2001:db9::/32\n" {
+		t.Errorf("geo_1 = %q", got)
 	}
-	if got := f.list(); got != "1.0.0.0/24\n2001:db9::/32\n9.9.9.0/24\n" {
-		t.Errorf("list = %q", got)
+	if got := f.file("geo_2.lst"); got != "198.51.100.0/24\n" {
+		t.Errorf("geo_2 = %q", got)
 	}
-	if len(f.cfg.savedDrafts) != 1 || haproxycfg.GeoMode(f.cfg.savedDrafts[0]) != "deny" {
-		t.Fatalf("drafts = %v", f.cfg.savedDrafts)
+	want := map[int][]string{1: {"web"}, 2: {"http_in"}}
+	if got := haproxycfg.GeoApplied(f.cfg.active); !reflect.DeepEqual(got, want) {
+		t.Errorf("applied %v", got)
 	}
-	if s := f.g.setting(); s.Mode != "deny" || s.Ranges != 3 || len(s.ASNs) != 1 || s.Countries[0] != "ID" {
-		t.Errorf("setting = %+v", s)
-	}
-	detail := f.audit.entries[len(f.audit.entries)-1].Detail
-	for _, want := range []string{"mode=deny", "ID", "64500", "3"} {
-		if !strings.Contains(detail, want) {
-			t.Errorf("audit %q misses %q", detail, want)
+	entry := f.audit.entries[len(f.audit.entries)-1]
+	for _, part := range []string{"rule=2", "action=log", "SG", "pools=all", "ranges=1"} {
+		if !strings.Contains(entry.Detail, part) {
+			t.Errorf("audit %q misses %q", entry.Detail, part)
 		}
 	}
-	f.cfg.active = f.cfg.savedDrafts[0]
-	f.save(geoForm("off", "ID", ""))
-	if len(f.cfg.savedDrafts) != 2 || haproxycfg.GeoMode(f.cfg.savedDrafts[1]) != "off" {
-		t.Errorf("off did not remove the block: %v", f.cfg.savedDrafts)
+	if entry.Action != "geo.rule.add" {
+		t.Errorf("action %q", entry.Action)
+	}
+}
+
+func TestGeoEditRule(t *testing.T) {
+	f := newGeoFixture(t)
+	f.must(t, geoForm("deny", "ID"))
+	f.must(t, with(geoForm("log", "ID"), "id", "1"))
+	if all := f.all(t); len(all.Rules) != 1 || all.Rules[0].Action != "log" || haproxycfg.GeoMode(f.cfg.active) != "log" {
+		t.Errorf("%+v", all)
+	}
+}
+
+func TestGeoEditMissingRule(t *testing.T) {
+	f := newGeoFixture(t)
+	notice := f.save(with(geoForm("log", "ID"), "id", "9"))
+	if !strings.Contains(notice, "aturan tidak ditemukan") || len(f.cfg.savedDrafts) != 0 || len(f.settings) != 0 {
+		t.Errorf("%q", notice)
+	}
+}
+
+func TestGeoDelete(t *testing.T) {
+	f := newGeoFixture(t)
+	f.must(t, geoForm("deny", "ID", "web"))
+	f.must(t, geoForm("log", "SG"))
+	f.lists.loaded = false
+	if notice := f.post(f.g.Delete, url.Values{"id": {"1"}, "return": {"/security/geo"}}); notice != "Aturan dihapus." {
+		t.Fatal(notice)
+	}
+	all := f.all(t)
+	if len(all.Rules) != 1 || all.Rules[0].ID != 2 || f.file("geo_1.lst") == "" {
+		t.Errorf("%+v", all)
+	}
+	if strings.Contains(f.cfg.active, "geo_1.lst") {
+		t.Error("rule 1 still in the config")
+	}
+	f.lists.loaded = true
+	f.must(t, geoForm("log", "ID"))
+	if got := f.all(t).Rules[1].ID; got != 3 {
+		t.Errorf("id %d used again", got)
 	}
 }
 
 func TestGeoSaveRefusals(t *testing.T) {
+	many := func(f *geoFixture, n, ranges int) {
+		all := GeoRules{NextID: n + 1}
+		for i := 1; i <= n; i++ {
+			all.Rules = append(all.Rules, GeoRuleSetting{GeoRule: haproxycfg.GeoRule{ID: i, Action: "log", Match: "list"}, Ranges: ranges})
+		}
+		if err := f.g.keepRules(all); err != nil {
+			panic(err)
+		}
+	}
+	rest := with(geoForm("deny", ""), "match", "rest")
 	cases := map[string]struct {
 		form  url.Values
 		setup func(*geoFixture)
 		edit  func(*http.Request)
 		want  string
 	}{
-		"unknown mode":    {form: geoForm("maybe", "ID", "")},
-		"unknown country": {form: geoForm("log", "XX", "")},
-		"bad ASN":         {form: geoForm("log", "ID", "abc")},
-		"nothing chosen":  {form: geoForm("deny", "", "")},
-		"zero ranges":     {form: geoForm("log", "AD", "")},
-		"too many":        {form: geoForm("log", "ID", ""), setup: func(f *geoFixture) { f.lists.err = geoip.ErrTooManyPrefixes }, want: "1.000.000"},
-		"no database":     {form: geoForm("log", "ID", ""), setup: func(f *geoFixture) { f.lists.loaded = false }, want: "KONSOLGW_GEOIP"},
-		"database error":  {form: geoForm("log", "ID", ""), setup: func(f *geoFixture) { f.lists.err = errors.New("corrupt") }},
-		"own IP":          {form: geoForm("deny", "SG", ""), edit: func(r *http.Request) { r.RemoteAddr = "198.51.100.7:9" }, want: "198.51.100.7"},
-		"own IP forwarded": {form: geoForm("deny", "SG", ""), want: "198.51.100.8", edit: func(r *http.Request) {
+		"deny rest":       {form: rest, want: "tidak boleh ditolak"},
+		"unknown action":  {form: geoForm("maybe", "ID")},
+		"unknown country": {form: geoForm("log", "XX")},
+		"bad ASN":         {form: with(geoForm("log", "ID"), "asns", "abc")},
+		"nothing chosen":  {form: geoForm("deny", "")},
+		"unknown pool":    {form: geoForm("log", "ID", "gone"), want: "gone"},
+		"no pool":         {form: with(geoForm("log", "ID"), "scope", "pools"), want: "minimal satu pool"},
+		"21st rule":       {form: geoForm("log", "ID"), setup: func(f *geoFixture) { many(f, 20, 0) }, want: "20"},
+		"total ranges":    {form: geoForm("log", "ID"), setup: func(f *geoFixture) { many(f, 2, 500000) }, want: "1.000.000"},
+		"zero ranges":     {form: geoForm("log", "AD")},
+		"no database":     {form: geoForm("log", "ID"), setup: func(f *geoFixture) { f.lists.loaded = false }, want: "KONSOLGW_GEOIP"},
+		"database error":  {form: geoForm("log", "ID"), setup: func(f *geoFixture) { f.lists.err = errors.New("corrupt") }},
+		"own IP":          {form: geoForm("deny", "SG", "web"), edit: func(r *http.Request) { r.RemoteAddr = "198.51.100.7:9" }, want: "198.51.100.7"},
+		"own IP forwarded": {form: geoForm("deny", "SG"), want: "198.51.100.8", edit: func(r *http.Request) {
 			r.RemoteAddr = "127.0.0.1:9"
 			r.Header.Add("X-Forwarded-For", "8.8.8.8") // sent by the client
 			r.Header.Add("X-Forwarded-For", "198.51.100.8")
 		}},
-		"unknown own IP": {form: geoForm("deny", "ID", ""), edit: func(r *http.Request) { r.RemoteAddr = "127.0.0.1:9" }},
+		"unknown own IP": {form: geoForm("deny", "ID"), edit: func(r *http.Request) { r.RemoteAddr = "127.0.0.1:9" }},
 	}
 	for name, c := range cases {
 		f := newGeoFixture(t)
-		os.WriteFile(f.g.ListPath, []byte("old\n"), 0o664)
 		if c.setup != nil {
 			c.setup(f)
 		}
+		before := f.settings[geoRulesKey]
 		edit := c.edit
 		if edit == nil {
 			edit = func(*http.Request) {}
@@ -176,31 +278,185 @@ func TestGeoSaveRefusals(t *testing.T) {
 		if !strings.HasPrefix(notice, "Gagal") || !strings.Contains(notice, c.want) {
 			t.Errorf("%s: notice %q", name, notice)
 		}
-		if len(f.cfg.savedDrafts) != 0 || f.list() != "old\n" || len(f.settings) != 0 {
+		if len(f.cfg.savedDrafts) != 0 || f.file("geo_1.lst") != "" || f.settings[geoRulesKey] != before {
 			t.Errorf("%s: something changed", name)
 		}
 	}
 }
 
-func TestGeoSaveOwnIPOnAllowlist(t *testing.T) {
+func TestGeoSaveOwnIP(t *testing.T) {
+	from := func(r *http.Request) { r.RemoteAddr = "198.51.100.7:9" }
 	f := newGeoFixture(t)
+	if notice := f.save(geoForm("log", "SG"), from); strings.HasPrefix(notice, "Gagal") {
+		t.Error("log refused: ", notice)
+	}
 	os.WriteFile(f.g.AllowPath, []byte("# office\n198.51.100.0/28\n"), 0o664)
-	notice := f.save(geoForm("deny", "SG", ""), func(r *http.Request) { r.RemoteAddr = "198.51.100.7:9" })
-	if strings.HasPrefix(notice, "Gagal") {
-		t.Error(notice)
+	if notice := f.save(geoForm("deny", "SG"), from); strings.HasPrefix(notice, "Gagal") {
+		t.Error("allowlisted refused: ", notice)
 	}
 }
 
 func TestGeoSaveApplyFailureRestores(t *testing.T) {
 	f := newGeoFixture(t)
+	f.must(t, geoForm("log", "ID"))
+	settings, active, drafts := f.settings[geoRulesKey], f.cfg.active, len(f.cfg.savedDrafts)
 	f.cfg.applyRes = cfgfile.ApplyResult{OK: false}
-	os.WriteFile(f.g.ListPath, []byte("old\n"), 0o664)
-	f.settings[geoSettingKey] = `{"mode":"log","ranges":7}`
-	if notice := f.save(geoForm("deny", "ID", "")); !strings.HasPrefix(notice, "Gagal") {
+	if notice := f.save(with(geoForm("log", "SG"), "id", "1")); !strings.HasPrefix(notice, "Gagal") {
 		t.Error(notice)
 	}
-	if f.list() != "old\n" || f.g.setting().Ranges != 7 {
-		t.Errorf("not restored: %q %+v", f.list(), f.g.setting())
+	if f.file("geo_1.lst") != "1.0.0.0/24\n2001:db9::/32\n" || f.settings[geoRulesKey] != settings {
+		t.Errorf("not restored: %q", f.file("geo_1.lst"))
+	}
+	if len(f.cfg.savedDrafts) != drafts+2 || f.cfg.savedDrafts[drafts+1] != active {
+		t.Errorf("old config not applied again: %d drafts", len(f.cfg.savedDrafts)-drafts)
+	}
+}
+
+func TestGeoSaveAuditFailureAfterApplyKeepsList(t *testing.T) {
+	f := newGeoFixture(t)
+	f.audit.failErr = errors.New("database is locked")
+	notice := f.save(geoForm("deny", "ID"))
+	if !strings.HasPrefix(notice, "Gagal") {
+		t.Error(notice)
+	}
+	// HAProxy already runs the new rule, so the list and setting stay.
+	if f.file("geo_1.lst") == "" || len(f.all(t).Rules) != 1 || len(f.cfg.savedDrafts) != 1 {
+		t.Errorf("list %q, drafts %d", f.file("geo_1.lst"), len(f.cfg.savedDrafts))
+	}
+}
+
+func legacyGeo(t *testing.T) *geoFixture {
+	t.Helper()
+	f := newGeoFixture(t)
+	f.settings[geoSettingKey] = `{"mode":"deny","countries":["ID"],"ranges":1}`
+	os.WriteFile(f.g.ListPath, []byte("1.2.3.0/24\n"), 0o664)
+	return f
+}
+
+func TestGeoFirstSaveMovesLegacyList(t *testing.T) {
+	f := legacyGeo(t)
+	f.must(t, geoForm("log", "SG"))
+	all := f.all(t)
+	if all.Legacy || len(all.Rules) != 2 || f.file("geo_1.lst") != "1.2.3.0/24\n" {
+		t.Errorf("%+v, geo_1 %q", all, f.file("geo_1.lst"))
+	}
+	if !strings.Contains(f.cfg.active, "geo_1.lst") || strings.Contains(f.cfg.active, "geo_block.lst") {
+		t.Error("config still names the old list")
+	}
+}
+
+// The block an older version wrote has no rule number but is in force.
+func TestGeoLegacyShowsApplied(t *testing.T) {
+	f := legacyGeo(t)
+	f.cfg.active = strings.Replace(geoTestCfg, "    bind :80\n", "    bind :80\n    "+haproxycfg.GeoBegin+"\n    http-request deny if { src -f x }\n    "+haproxycfg.GeoEnd+"\n", 1)
+	v := f.g.View(httptest.NewRequest("GET", "/", nil), Chrome{}, "")
+	if len(v.Rules) != 1 || len(v.Rules[0].AppliedIn) == 0 {
+		t.Errorf("%+v", v.Rules)
+	}
+}
+
+func TestRebuildAppliesOnlyWhenChanged(t *testing.T) {
+	f := newGeoFixture(t)
+	f.must(t, geoForm("log", "ID"))
+	if err := f.g.Rebuild(); err != nil || len(f.cfg.savedDrafts) != 1 {
+		t.Fatalf("same database applied again: %v, %d drafts", err, len(f.cfg.savedDrafts))
+	}
+	f.lists.byCode["ID"] = []string{"1.0.1.0/24"}
+	if err := f.g.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	if f.file("geo_1.lst") != "1.0.1.0/24\n" || len(f.cfg.savedDrafts) != 2 || f.all(t).Rules[0].Ranges != 1 {
+		t.Errorf("list %q, drafts %d", f.file("geo_1.lst"), len(f.cfg.savedDrafts))
+	}
+	if u := f.audit.entries[len(f.audit.entries)-1].UserEmail; u != "system" {
+		t.Errorf("audit user %q", u)
+	}
+}
+
+func TestRebuildNeverChangesRules(t *testing.T) {
+	f := newGeoFixture(t)
+	f.must(t, geoForm("deny", "ID"))
+	// A backup where the rule only recorded was restored.
+	restored, err := haproxycfg.SetGeoRules(f.cfg.active, []string{"http_in"},
+		[]haproxycfg.GeoRule{{ID: 1, Action: "log", Match: "list", File: f.g.listFile(f.all(t), 1)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.cfg.active = restored
+	f.lists.byCode["ID"] = []string{"1.0.1.0/24"}
+	if err := f.g.Rebuild(); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.cfg.savedDrafts[len(f.cfg.savedDrafts)-1]; got != restored || f.file("geo_1.lst") != "1.0.1.0/24\n" {
+		t.Errorf("config changed or list not rebuilt:\n%s", got)
+	}
+}
+
+func TestRebuildAllOrNothing(t *testing.T) {
+	f := newGeoFixture(t)
+	f.must(t, geoForm("log", "ID"))
+	f.must(t, geoForm("log", "SG"))
+	drafts := len(f.cfg.savedDrafts)
+	f.lists.byCode["ID"], f.lists.byCode["SG"] = []string{"1.0.1.0/24"}, nil
+	if err := f.g.Rebuild(); err == nil {
+		t.Fatal("no error")
+	}
+	if f.file("geo_1.lst") != "1.0.0.0/24\n2001:db9::/32\n" || len(f.cfg.savedDrafts) != drafts || !strings.Contains(f.all(t).Error, "#2") {
+		t.Errorf("geo_1 %q, error %q", f.file("geo_1.lst"), f.all(t).Error)
+	}
+	f.lists.byCode["SG"] = []string{"198.51.100.0/24"}
+	if err := f.g.Rebuild(); err != nil || f.all(t).Error != "" {
+		t.Errorf("error not cleared: %v", err)
+	}
+}
+
+func TestRebuildDoesNothingWithoutRules(t *testing.T) {
+	f := newGeoFixture(t)
+	if err := f.g.Rebuild(); err != nil || len(f.cfg.savedDrafts) != 0 || len(f.settings) != 0 {
+		t.Errorf("%v", err)
+	}
+}
+
+func TestRulesUnreadableTouchesNothing(t *testing.T) {
+	f := newGeoFixture(t)
+	f.settings[geoRulesKey] = "{"
+	f.save(geoForm("log", "ID"))
+	f.post(f.g.Delete, url.Values{"id": {"1"}})
+	if err := f.g.Rebuild(); err == nil {
+		t.Error("rebuild did not report it")
+	}
+	if len(f.cfg.savedDrafts) != 0 || f.settings[geoRulesKey] != "{" {
+		t.Error("something changed")
+	}
+	if v := f.g.View(httptest.NewRequest("GET", "/", nil), Chrome{}, ""); v.LoadError == "" || v.CanSave {
+		t.Errorf("view %+v", v)
+	}
+}
+
+func TestGeoFailedSaveKeepsChoiceInForm(t *testing.T) {
+	f := newGeoFixture(t)
+	f.lists.err = geoip.ErrTooManyPrefixes
+	form := with(geoForm("log", "SG", "web"), "asns", "AS64500")
+	r := httptest.NewRequest(http.MethodPost, "/api/geo", strings.NewReader(form.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	f.g.Save(w, r)
+	next := httptest.NewRequest(http.MethodGet, "/security/geo", nil)
+	for _, c := range w.Result().Cookies() {
+		next.AddCookie(c)
+	}
+	v := f.g.View(next, Chrome{}, takeFlash(httptest.NewRecorder(), next))
+	chosen := []string{}
+	for _, c := range v.Form.Countries {
+		if c.Chosen {
+			chosen = append(chosen, c.Code)
+		}
+	}
+	if v.Form.Action != "log" || v.Form.Scope != "pools" || v.Form.ASNs != "AS64500" || len(chosen) != 1 || chosen[0] != "SG" {
+		t.Errorf("form lost: %+v %v", v.Form.ASNs, chosen)
+	}
+	if len(v.Rules) != 0 {
+		t.Errorf("a failed choice must not count as saved: %+v", v.Rules)
 	}
 }
 
@@ -214,126 +470,5 @@ func TestISOCountries(t *testing.T) {
 	}
 	if len(seen) != 249 {
 		t.Errorf("%d countries, want 249", len(seen))
-	}
-}
-
-func TestRebuildAppliesOnlyWhenChanged(t *testing.T) {
-	f := newGeoFixture(t)
-	f.save(geoForm("log", "ID", ""))
-	f.cfg.active = f.cfg.savedDrafts[0]
-	if err := f.g.Rebuild(); err != nil || len(f.cfg.savedDrafts) != 1 {
-		t.Fatalf("same database applied again: %v, %d drafts", err, len(f.cfg.savedDrafts))
-	}
-	f.lists.byCode["ID"] = []string{"1.0.1.0/24"}
-	if err := f.g.Rebuild(); err != nil {
-		t.Fatal(err)
-	}
-	if f.list() != "1.0.1.0/24\n" || len(f.cfg.savedDrafts) != 2 || f.g.setting().Ranges != 1 {
-		t.Errorf("list %q, drafts %d, setting %+v", f.list(), len(f.cfg.savedDrafts), f.g.setting())
-	}
-	if u := f.audit.entries[len(f.audit.entries)-1].UserEmail; u != "system" {
-		t.Errorf("audit user %q", u)
-	}
-}
-
-func TestRebuildKeepsFileOnError(t *testing.T) {
-	f := newGeoFixture(t)
-	f.save(geoForm("deny", "ID", ""))
-	f.cfg.active = f.cfg.savedDrafts[0]
-	before := f.list()
-	for name, broke := range map[string]func(){
-		"unreadable": func() { f.lists.err = errors.New("corrupt") },
-		"empty":      func() { f.lists.err, f.lists.byCode["ID"] = nil, nil },
-	} {
-		broke()
-		if err := f.g.Rebuild(); err == nil {
-			t.Errorf("%s: no error", name)
-		}
-		if f.list() != before || len(f.cfg.savedDrafts) != 1 || f.g.setting().Error == "" {
-			t.Errorf("%s: list %q, setting %+v", name, f.list(), f.g.setting())
-		}
-	}
-	f.lists.err, f.lists.byCode["ID"] = nil, []string{"1.0.0.0/24", "2001:db9::/32"}
-	if err := f.g.Rebuild(); err != nil || f.g.setting().Error != "" {
-		t.Errorf("error not cleared: %v %+v", err, f.g.setting())
-	}
-}
-
-func TestRebuildDoesNothingWhenOff(t *testing.T) {
-	f := newGeoFixture(t)
-	if err := f.g.Rebuild(); err != nil || len(f.cfg.savedDrafts) != 0 || f.list() != "" {
-		t.Errorf("off: %v", err)
-	}
-}
-
-func TestGeoSaveAuditFailureAfterApplyKeepsList(t *testing.T) {
-	f := newGeoFixture(t)
-	f.audit.failErr = errors.New("database is locked")
-	notice := f.save(geoForm("deny", "ID", ""))
-	if !strings.HasPrefix(notice, "Gagal") {
-		t.Error(notice)
-	}
-	// HAProxy already runs the new rule, so the list and setting stay.
-	if !strings.Contains(f.list(), "1.0.0.0/24") || f.g.setting().Mode != "deny" || len(f.cfg.savedDrafts) != 1 {
-		t.Errorf("list %q, setting %+v, drafts %d", f.list(), f.g.setting(), len(f.cfg.savedDrafts))
-	}
-}
-
-func TestGeoSaveApplyFailureReloadsOldList(t *testing.T) {
-	f := newGeoFixture(t)
-	f.cfg.applyRes = cfgfile.ApplyResult{OK: false}
-	f.save(geoForm("deny", "ID", ""))
-	if len(f.cfg.savedDrafts) != 2 || f.cfg.savedDrafts[1] != f.cfg.active {
-		t.Errorf("old config not applied again after restoring the list: %d drafts", len(f.cfg.savedDrafts))
-	}
-}
-
-func TestRebuildFollowsModeInConfig(t *testing.T) {
-	f := newGeoFixture(t)
-	f.save(geoForm("deny", "ID", ""))
-	// A log mode backup was restored from the config page.
-	restored, err := haproxycfg.SetGeoBlock(f.cfg.savedDrafts[0], []string{"http_in"}, "log")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.cfg.active = restored
-	v := f.g.View(httptest.NewRequest("GET", "/", nil), Chrome{}, "")
-	if v.Mode != "log" || v.Setting.Mode != "deny" {
-		t.Fatalf("view %q %q", v.Mode, v.Setting.Mode)
-	}
-	f.lists.byCode["ID"] = []string{"1.0.1.0/24"}
-	if err := f.g.Rebuild(); err != nil {
-		t.Fatal(err)
-	}
-	if got := haproxycfg.GeoMode(f.cfg.savedDrafts[len(f.cfg.savedDrafts)-1]); got != "log" || f.g.setting().Mode != "log" {
-		t.Errorf("rebuild switched to %q, setting %q", got, f.g.setting().Mode)
-	}
-}
-
-func TestGeoFailedSaveKeepsChoiceInForm(t *testing.T) {
-	f := newGeoFixture(t)
-	f.lists.err = geoip.ErrTooManyPrefixes
-	form := geoForm("log", "SG", "AS64500")
-	r := httptest.NewRequest(http.MethodPost, "/api/geo", strings.NewReader(form.Encode()))
-	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	w := httptest.NewRecorder()
-	f.g.Save(w, r)
-	next := httptest.NewRequest(http.MethodGet, "/security/geo", nil)
-	for _, c := range w.Result().Cookies() {
-		next.AddCookie(c)
-	}
-	page := httptest.NewRecorder()
-	v := f.g.View(next, Chrome{}, takeFlash(page, next))
-	chosen := []string{}
-	for _, c := range v.Countries {
-		if c.Chosen {
-			chosen = append(chosen, c.Code)
-		}
-	}
-	if v.Form.Mode != "log" || v.ASNs != "AS64500" || len(chosen) != 1 || chosen[0] != "SG" {
-		t.Errorf("form lost: mode %q asns %q countries %v", v.Form.Mode, v.ASNs, chosen)
-	}
-	if v.Setting.Mode != "off" {
-		t.Errorf("a failed choice must not count as saved: %+v", v.Setting)
 	}
 }

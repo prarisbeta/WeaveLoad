@@ -146,7 +146,7 @@ func TestSummaryListShares(t *testing.T) {
 
 func TestSummaryGeoCard(t *testing.T) {
 	for mode, want := range map[string]string{"off": "off", "log": "watch", "deny": "on"} {
-		cfg, err := haproxycfg.SetGeoBlock("frontend http_in\n    bind :80\n", []string{"http_in"}, mode)
+		cfg, err := haproxycfg.SetGeoRules("frontend http_in\n    bind :80\n", []string{"http_in"}, geoRulesOf(mode))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -191,4 +191,11 @@ func TestLayerOrder(t *testing.T) {
 			t.Errorf("%s: %q, want %q", name, s, c.want)
 		}
 	}
+}
+
+func geoRulesOf(mode string) []haproxycfg.GeoRule {
+	if mode == "off" {
+		return nil
+	}
+	return []haproxycfg.GeoRule{{ID: 1, Action: mode, Match: "list", File: haproxycfg.GeoFile}}
 }

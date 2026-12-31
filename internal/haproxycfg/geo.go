@@ -18,39 +18,6 @@ const (
 	geoWatch = "set-var(txn.gui_layer) str(geolog)"
 )
 
-// geoLines is the fenced block. As with the blocklist, a request that comes
-// through Cloudflare is judged by CF-Connecting-IP and any other by its
-// source address. In log mode it only marks the request.
-func geoLines(mode string) []string {
-	action := "deny deny_status 403"
-	if mode == "log" {
-		action = geoWatch
-	}
-	match := func(sample string) string {
-		return "{ " + sample + " -f " + GeoFile + " } !{ " + sample + " -f " + allowlistFile + " } " + notACME
-	}
-	out := append([]string{GeoBegin, "acl gui_geo_cf src " + CloudflareCIDRs}, acmeLines...)
-	return append(out,
-		"http-request "+action+" if !gui_geo_cf "+match("src"),
-		"http-request "+action+" if gui_geo_cf "+match("req.hdr_ip(CF-Connecting-IP)"),
-		GeoEnd)
-}
-
-// SetGeoBlock puts the rule into every named frontend that speaks HTTP, after
-// the blocklist and before the routing lines. Mode "off" removes it.
-func SetGeoBlock(content string, frontends []string, mode string) (string, error) {
-	switch mode {
-	case "off", "log", "deny":
-	default:
-		return content, fmt.Errorf("unknown geo mode %q", mode)
-	}
-	lines := stripFenced(strings.Split(content, "\n"), GeoBegin, GeoEnd)
-	if mode == "off" {
-		return strings.Join(lines, "\n"), nil
-	}
-	return insertFenced(content, lines, frontends, geoLines(mode), BlocklistEnd)
-}
-
 // insertFenced puts block into every named frontend that speaks HTTP: after
 // the last of the after markers, else before the routing lines. content is
 // what lines came from and what is returned on error.

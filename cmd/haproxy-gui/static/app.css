@@ -680,7 +680,18 @@ a.flow-card:hover, .flow-layer.is-selected .flow-card { border-color: var(--acce
 
 /* Blokir negara & jaringan */
 .geo-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-width: 460px; min-width: 0; }
-.geo-form select[multiple] { height: auto; }
+.geo-form input[type="checkbox"] { width: auto; margin: 0; }
+.geo-checks { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.geo-checks label { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; font-weight: 400; }
+.geo-countries { flex-direction: column; flex-wrap: nowrap; max-height: 16rem; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; padding: 0 10px; }
+.geo-countries label[hidden] { display: none; }
+.geo-rules { list-style: none; margin: 0; padding: 0; }
+.geo-rules li { padding: 12px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.geo-rules li:first-child { border-top: 0; padding-top: 0; }
+.geo-rules p { margin: 4px 0; }
+.geo-rule-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.geo-rule-actions { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.geo-rule-actions form { margin: 0; }
 .geo-form textarea { min-height: 0; }
 .challenge-form textarea { min-height: 0; max-width: 460px; }
 .geo-form button { align-self: flex-start; margin-top: 8px; }

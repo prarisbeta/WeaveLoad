@@ -3,58 +3,84 @@
 {{define "geo_content"}}
 <h1>{{t .Language "nav_geo"}}</h1>
 {{if .Notice}}<p class="panel {{if failed .Notice}}notice-bad{{else}}notice-ok{{end}}" role="status">{{.Notice}}</p>{{end}}
-{{if .Setting.Error}}<p class="panel notice-bad" role="alert">Daftar tidak disusun ulang, yang lama tetap dipakai: {{.Setting.Error}}</p>{{end}}
+{{if .LoadError}}<p class="panel notice-bad" role="alert">{{.LoadError}}. Tidak ada yang diubah sampai ini diperbaiki.</p>{{end}}
+{{if .Error}}<p class="panel notice-bad" role="alert">Daftar tidak disusun ulang, yang lama tetap dipakai: {{.Error}}</p>{{end}}
 {{if not .Ready}}<p class="panel notice-warn">Database GeoIP belum dimuat. Setel <code>KONSOLGW_GEOIP=dbip</code> di <code>/etc/haproxy-gui/env</code>, lalu mulai ulang GUI.</p>{{end}}
-{{if ne .Mode .Setting.Mode}}<p class="panel notice-warn">Konfigurasi HAProxy tidak sama dengan pilihan yang tersimpan di bawah (mungkin dipulihkan atau disunting). Tekan Terapkan untuk menyamakannya.</p>{{end}}
-{{if and .MarksOff (ne .Mode "off")}}<p class="panel notice-warn">Pencatatan lapisan mati, jadi penolakan tetap jalan tetapi tidak dihitung. <a href="/">Aktifkan di Ringkasan</a>.</p>{{end}}
+{{if and .MarksOff .Rules}}<p class="panel notice-warn">Pencatatan lapisan mati, jadi penolakan tetap jalan tetapi tidak dihitung. <a href="/">Aktifkan di Ringkasan</a>.</p>{{end}}
 
 <div class="panel">
-  <h3>Status</h3>
-  {{if eq .Mode "deny"}}
-  <p><span class="badge badge-down">Diterapkan: menolak</span></p>
-  <p>Pengunjung dari daftar di bawah dijawab 403. <a href="/security?layer=geo">Lihat yang ditolak</a></p>
-  {{else if eq .Mode "log"}}
-  <p><span class="badge badge-maint">Diterapkan: hanya mencatat</span></p>
-  <p>Belum ada yang ditolak. Permintaan dari daftar di bawah hanya dicatat. <a href="/security?layer=geolog">Lihat yang tercatat</a></p>
-  {{else}}
-  <p><span class="badge badge-nocheck">Belum diterapkan</span></p>
-  <p>Tidak ada negara yang diblokir atau dicatat saat ini.</p>
-  {{end}}
-  {{if or .SavedCountries .SavedNetworks}}
-  {{if eq .Mode "off"}}<p class="hint">Pilihan tersimpan (belum berlaku):</p>{{end}}
-  <p><strong>Negara ({{len .SavedCountries}}):</strong> {{range $i, $n := .SavedCountries}}{{if $i}}, {{end}}{{$n}}{{else}}tidak ada{{end}}</p>
-  <p><strong>Jaringan ({{len .SavedNetworks}}):</strong> {{range $i, $n := .SavedNetworks}}{{if $i}}, {{end}}{{$n}}{{else}}tidak ada{{end}}</p>
-  {{end}}
-  <p class="hint">{{if ne .Mode "off"}}{{.Setting.Ranges}} rentang IP. {{end}}{{if .BuiltAt}}Daftar disusun {{.BuiltAt}}. {{end}}{{if .Database}}Database tertanggal {{.Database}}.{{end}}</p>
+  <h3>Aturan</h3>
+  <ul class="geo-rules">
+    {{range .Rules}}
+    <li>
+      <p class="geo-rule-head">
+        <strong>#{{.ID}}</strong>
+        {{if eq .Action "deny"}}<span class="badge badge-down">Tolak (403)</span>{{else}}<span class="badge badge-maint">Hanya catat</span>{{end}}
+        {{if .Inactive}}<span class="badge badge-nocheck">Tidak aktif</span>{{else if .AppliedIn}}<span class="geo-applied">Diterapkan di {{range $i, $n := .AppliedIn}}{{if $i}}, {{end}}{{$n}}{{end}}</span>{{else}}<span class="badge badge-nocheck">Belum diterapkan</span>{{end}}
+      </p>
+      {{if eq .Match "rest"}}<p>Semua pengunjung yang tidak ditolak aturan lain.</p>{{else}}
+      {{if .Countries}}<p>Negara: {{range $i, $n := .Countries}}{{if $i}}, {{end}}{{$n}}{{end}}</p>{{end}}
+      {{if .Networks}}<p>Jaringan: {{range $i, $n := .Networks}}{{if $i}}, {{end}}{{$n}}{{end}}</p>{{end}}
+      {{end}}
+      <p>Cakupan: {{if or .Pools .Missing}}{{range $i, $n := .Pools}}{{if $i}}, {{end}}{{$n}}{{end}}{{else}}Semua pool{{end}}</p>
+      {{if .Missing}}<p class="notice-warn">Pool tidak ada: {{range $i, $n := .Missing}}{{if $i}}, {{end}}{{$n}}{{end}}</p>{{end}}
+      <p class="hint">{{if eq .Match "list"}}{{.Ranges}} rentang IP. {{end}}<a href="/security?layer={{if eq .Action "deny"}}geo{{else}}geolog{{end}}">{{if eq .Action "deny"}}Lihat yang ditolak{{else}}Lihat yang tercatat{{end}}</a></p>
+      {{if $.CanSave}}
+      <div class="geo-rule-actions">
+        <a class="btn" href="/security/geo?edit={{.ID}}#geo-form">Ubah</a>
+        <form method="post" action="/api/geo/delete" data-confirm="Hapus aturan ini? HAProxy dimuat ulang.">
+          <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="return" value="/security/geo"><input type="hidden" name="id" value="{{.ID}}">
+          <button type="submit">Hapus</button>
+        </form>
+      </div>
+      {{end}}
+    </li>
+    {{else}}
+    <li>Belum ada aturan. Tidak ada negara yang diblokir atau dicatat.</li>
+    {{end}}
+  </ul>
+  <p class="hint">{{if .BuiltAt}}Daftar disusun {{.BuiltAt}}. {{end}}{{if .Database}}Database tertanggal {{.Database}}.{{end}}</p>
+</div>
 
-  {{if .CanSave}}
-  {{if and (not .Ready) (ne .Mode "off")}}
-  <form method="post" action="/api/geo" data-confirm="Matikan blokir negara dan jaringan? HAProxy dimuat ulang.">
-    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="return" value="/security/geo"><input type="hidden" name="mode" value="off">
-    <button type="submit">Matikan</button>
-  </form>
-  {{end}}
-  <h3>Ubah pilihan</h3>
-  <p class="hint">Perubahan di bawah belum berlaku sampai Anda menekan Terapkan.</p>
-  <form class="geo-form" method="post" action="/api/geo" data-confirm="Terapkan pilihan ini? HAProxy dimuat ulang.">
+{{if .CanSave}}
+<div class="panel" id="geo-form">
+  <h3>{{if .Form.ID}}Ubah aturan #{{.Form.ID}}{{else}}Tambah aturan{{end}}</h3>
+  {{if .Form.ID}}<p><a href="/security/geo">Batal, buat aturan baru</a></p>{{end}}
+  <form class="geo-form" method="post" action="/api/geo" data-confirm="Simpan aturan ini? HAProxy dimuat ulang.">
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="return" value="/security/geo">
+    <input type="hidden" name="id" value="{{if .Form.ID}}{{.Form.ID}}{{end}}">
     <fieldset{{if not .Ready}} disabled{{end}}>
-      <label for="geo-mode">Mode</label>
-      <select id="geo-mode" name="mode">
-        <option value="off" {{if eq .Form.Mode "off"}}selected{{end}}>Mati</option>
-        <option value="log" {{if eq .Form.Mode "log"}}selected{{end}}>Hanya catat</option>
-        <option value="deny" {{if eq .Form.Mode "deny"}}selected{{end}}>Tolak (403)</option>
+      <label for="geo-action">Aksi</label>
+      <select id="geo-action" name="action">
+        <option value="log" {{if eq .Form.Action "log"}}selected{{end}}>Hanya catat</option>
+        <option value="deny" {{if eq .Form.Action "deny"}}selected{{end}}>Tolak (403)</option>
       </select>
-      <label for="geo-country">Negara (tahan Ctrl untuk memilih lebih dari satu)</label>
-      <select id="geo-country" name="country" multiple size="12">
-        {{range .Countries}}<option value="{{.Code}}" {{if .Chosen}}selected{{end}}>{{.Name}} ({{.Code}})</option>{{end}}
+      <label for="geo-match">Sasaran</label>
+      <select id="geo-match" name="match">
+        <option value="list" {{if eq .Form.Match "list"}}selected{{end}}>Negara atau jaringan di bawah</option>
+        <option value="rest" {{if eq .Form.Match "rest"}}selected{{end}}>Semua pengunjung lain (hanya catat)</option>
       </select>
+      <p class="hint">"Semua pengunjung lain": hampir setiap permintaan akan tercatat, database tumbuh jauh lebih cepat.</p>
+      <label for="geo-search">Cari negara</label>
+      <input id="geo-search" type="search" data-filter-list="geo-countries" autocomplete="off">
+      <div id="geo-countries" class="geo-checks geo-countries" role="group" aria-label="Negara">
+        {{range .Form.Countries}}<label><input type="checkbox" name="country" value="{{.Code}}" {{if .Chosen}}checked{{end}}> {{.Name}} ({{.Code}})</label>{{end}}
+      </div>
       <label for="geo-asns">Nomor jaringan (ASN), satu per baris</label>
-      <textarea id="geo-asns" name="asns" rows="4" placeholder="AS64500">{{.ASNs}}</textarea>
-      <button type="submit" class="primary">Terapkan</button>
+      <textarea id="geo-asns" name="asns" rows="3" placeholder="AS64500">{{.Form.ASNs}}</textarea>
+      <label for="geo-scope">Berlaku di</label>
+      <select id="geo-scope" name="scope">
+        <option value="all" {{if eq .Form.Scope "all"}}selected{{end}}>Semua pool</option>
+        <option value="pools" {{if eq .Form.Scope "pools"}}selected{{end}}>Pool tertentu</option>
+      </select>
+      <div class="geo-checks" role="group" aria-label="Pool">
+        {{range .Form.Pools}}<label><input type="checkbox" name="pool" value="{{.Name}}" {{if .Chosen}}checked{{end}}> {{.Name}}</label>{{end}}
+      </div>
+      <p class="hint">Centang pool hanya dipakai jika "Pool tertentu" dipilih.</p>
+      <button type="submit" class="primary">Simpan aturan</button>
     </fieldset>
   </form>
   <p class="hint">Database gratis tidak selalu tepat, dan VPN melewati blokir negara. Mulai dengan "Hanya catat" untuk melihat dampaknya.</p>
-  {{end}}
 </div>
+{{end}}
 {{end}}
